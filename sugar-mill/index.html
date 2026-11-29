@@ -587,7 +587,7 @@ mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.5, 10), M(0xf2efe6), 8, 7.6, 8);
   const caneGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6);
   const pile = new THREE.InstancedMesh(caneGeo, M(0x9bb04a), 18); scene.add(pile);
   const d = new THREE.Object3D();
-  for (let i = 0; i < 18; i++) { d.position.set(3.4 + (i % 6) * 0.1, 0.06 + Math.floor(i / 6) * 0.08, -4.2 + (i % 3) * 0.12); d.rotation.set(0, 0.3, Math.PI / 2); d.updateMatrix(); pile.setMatrixAt(i, d.matrix); }
+  for (let i = 0; i < 18; i++) { d.position.set(4.15 + (i % 6) * 0.09 + Math.floor(i / 6) * 0.045, 0.045 + Math.floor(i / 6) * 0.075, -3.2 + (i % 2) * 0.1); d.rotation.set(Math.PI / 2, 0, 0); d.updateMatrix(); pile.setMatrixAt(i, d.matrix); }
   const sackGeo = new THREE.CylinderGeometry(0.26, 0.3, 0.5, 8);
   const sacks = new THREE.InstancedMesh(sackGeo, M(0xe9dfc4), 7); scene.add(sacks);
   const sp = [[3.6, 0.25, 4.1], [4.2, 0.25, 4.1], [4.2, 0.25, 3.5], [3.9, 0.75, 4.0], [4.3, 0.75, 3.6], [-4.1, 0.25, -4.1], [-4.1, 0.25, -3.5]];
@@ -745,51 +745,52 @@ notePanel.position.set(0, 1.3, -0.04); note.add(notePanel);
 app.onUpdate(() => { app.camera.getWorldPosition(camP); note.rotation.y = Math.atan2(camP.x - note.position.x, camP.z - note.position.z); });
 
 // ---------- ① 壓榨機（前面）：三輥式，甘蔗從上方斜槽滑進滾輪之間，往下壓出 ----------
+const AX = 1.9; // 壓榨機放在右前方，讓出中間走去月台的通道（五分車才看得到）
 const metal = M(0x8a8f8c, { metalness: 0.5, roughness: 0.45, flatShading: true });
 const greenIron = M(0x5f7a5a, { roughness: 0.7 });
-mesh(new THREE.BoxGeometry(1.8, 0.5, 0.8), M(0xb4ada0), 0, 0.25, -3.0); // 水泥機座
-mesh(new THREE.BoxGeometry(0.28, 0.8, 0.62), greenIron, -0.65, 0.9, -3.0); // 左機架
-mesh(new THREE.BoxGeometry(0.28, 0.8, 0.62), greenIron, 0.65, 0.9, -3.0);  // 右機架
+mesh(new THREE.BoxGeometry(1.8, 0.5, 0.8), M(0xb4ada0), AX, 0.25, -3.0); // 水泥機座
+mesh(new THREE.BoxGeometry(0.28, 0.8, 0.62), greenIron, AX - 0.65, 0.9, -3.0); // 左機架
+mesh(new THREE.BoxGeometry(0.28, 0.8, 0.62), greenIron, AX + 0.65, 0.9, -3.0);  // 右機架
 // 三根滾輪：上輥＋前下輥＋後下輥，軸朝左右（外層 group 擺方向，內層轉動）
 const rollerGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.02, 10);
 const rollers = [[1.1, -3.0], [0.78, -2.82], [0.78, -3.18]].map(([y, z]) => {
-  const g = new THREE.Group(); g.position.set(0, y, z); g.rotation.z = Math.PI / 2; scene.add(g);
+  const g = new THREE.Group(); g.position.set(AX, y, z); g.rotation.z = Math.PI / 2; scene.add(g);
   mesh(rollerGeo, metal, 0, 0, 0, g); return g;
 });
 // 左邊的大齒輪（轉的時候看得到輪輻）
-const gear = new THREE.Group(); gear.position.set(-0.84, 0.95, -3.0); gear.rotation.z = Math.PI / 2; scene.add(gear);
+const gear = new THREE.Group(); gear.position.set(AX - 0.84, 0.95, -3.0); gear.rotation.z = Math.PI / 2; scene.add(gear);
 const gearIn = new THREE.Group(); gear.add(gearIn);
 mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 20), M(0x8a5a3a, { flatShading: true }), 0, 0, 0, gearIn);
 mesh(new THREE.BoxGeometry(0.07, 0.075, 0.72), M(0x5a3a26), 0, 0, 0, gearIn);
 // 後上方的進料斜槽：甘蔗放在這裡，往下滑進上輥和後下輥之間
-const chute = mesh(new THREE.BoxGeometry(1.0, 0.04, 0.6), M(0x6b6f6c, { metalness: 0.3 }), 0, 1.42, -3.47); chute.rotation.x = 0.6;
+const chute = mesh(new THREE.BoxGeometry(1.0, 0.04, 0.6), M(0x6b6f6c, { metalness: 0.3 }), AX, 1.42, -3.47); chute.rotation.x = 0.6;
 // 前面的蔗渣槽
-mesh(new THREE.BoxGeometry(0.95, 0.28, 0.4), M(0x9c958a), 0, 0.14, -2.4);
+mesh(new THREE.BoxGeometry(0.95, 0.28, 0.4), M(0x9c958a), AX, 0.14, -2.4);
 const bagasse = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.018, 0.26), M(0xd8c27a), 40);
-{ const d = new THREE.Object3D(); for (let i = 0; i < 40; i++) { const t = (i % 10) / 10; d.position.set(-0.38 + ((i * 37) % 40) / 40 * 0.76, 0.66 - t * 0.36, -2.62 + t * 0.2); d.rotation.set(1.0 + (i % 5) * 0.12, (i % 7) * 0.3, 0); d.updateMatrix(); bagasse.setMatrixAt(i, d.matrix); } }
+{ const d = new THREE.Object3D(); for (let i = 0; i < 40; i++) { const t = (i % 10) / 10; d.position.set(AX - 0.38 + ((i * 37) % 40) / 40 * 0.76, 0.66 - t * 0.36, -2.62 + t * 0.2); d.rotation.set(1.0 + (i % 5) * 0.12, (i % 7) * 0.3, 0); d.updateMatrix(); bagasse.setMatrixAt(i, d.matrix); } }
 bagasse.count = 0; bagasse.frustumCulled = false; scene.add(bagasse);
-const cart = mesh(new THREE.BoxGeometry(0.9, 0.6, 0.5), M(0x8a6a44), -1.2, 0.3, -2.0);
-const cane = new THREE.Group(); cane.position.set(-1.2, 0.645, -2.0); cane.visible = false; scene.add(cane);
+const cart = mesh(new THREE.BoxGeometry(0.9, 0.6, 0.5), M(0x8a6a44), AX - 1.05, 0.3, -2.15);
+const cane = new THREE.Group(); cane.position.set(AX - 1.05, 0.645, -2.15); cane.visible = false; scene.add(cane);
 const caneClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.12)]; // 壓的時候才開：低於 1.12 公尺（進了滾輪）就看不到
 const caneMat = M(0xa9bb52);
 const caneGeo1 = new THREE.CylinderGeometry(0.045, 0.045, 1.25, 6);
 [[-0.08, 0], [0.08, 0], [0, 0.08]].forEach(([dz, dy]) => { const c = mesh(caneGeo1, caneMat, 0, dy, dz, cane); c.rotation.z = Math.PI / 2; });
 // 右後方的紅色拉桿（立在自己的鐵座上）
-mesh(new THREE.BoxGeometry(0.16, 0.7, 0.16), M(0x333b3f), 1.2, 0.35, -3.2);
-const lever = new THREE.Group(); lever.position.set(1.2, 0.7, -3.2); scene.add(lever);
+mesh(new THREE.BoxGeometry(0.16, 0.7, 0.16), M(0x333b3f), AX + 1.2, 0.35, -3.2);
+const lever = new THREE.Group(); lever.position.set(AX + 1.2, 0.7, -3.2); scene.add(lever);
 mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), M(0x333b3f), 0, 0.25, 0, lever);
 mesh(new THREE.SphereGeometry(0.075, 12, 8), M(0xc8402e), 0, 0.52, 0, lever);
 lever.rotation.x = -0.35;
 // 右前方接蔗汁的桶子
-const bucket = mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.36, 12, 1, true), M(0x8f9aa0, { side: THREE.DoubleSide }), 1.18, 0.18, -2.55);
+const bucket = mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.36, 12, 1, true), M(0x8f9aa0, { side: THREE.DoubleSide }), AX + 1.18, 0.18, -2.55);
 const bJuiceGeo = new THREE.CylinderGeometry(0.2, 0.18, 0.32, 12); bJuiceGeo.translate(0, 0.16, 0);
-const bJuice = mesh(bJuiceGeo, M(0x8b7a3a), 1.18, 0.01, -2.55); bJuice.scale.y = 0.01; bJuice.visible = false;
-board('A', -1.35, 1.95, -3.5, 0, -0.9, '① 壓榨機\n（還沒輪到這一站）');
+const bJuice = mesh(bJuiceGeo, M(0x8b7a3a), AX + 1.18, 0.01, -2.55); bJuice.scale.y = 0.01; bJuice.visible = false;
+board('A', AX, 2.15, -3.95, 1.6, -1.0, '① 壓榨機\n（還沒輪到這一站）');
 
 app.interact(cane, { name: 'a:cane', onSelect: () => {
   if (!guard('A') || S.caneIn) return;
   S.caneIn = true; sfx.tap(); app.unInteract(cane);
-  const from = cane.position.clone(), to = V(0, 1.54, -3.55);
+  const from = cane.position.clone(), to = V(AX, 1.54, -3.55);
   tween(0.7, k => { cane.position.lerpVectors(from, to, k); cane.position.y += Math.sin(k * Math.PI) * 0.3; });
   show('A', '甘蔗放上進料槽了。\n拉一下右邊的紅色拉桿，滾輪會把甘蔗往下捲進去。');
 } });
@@ -804,7 +805,7 @@ app.interact(lever, { name: 'a:lever', onSelect: () => {
   tween(0.3, k => { lever.rotation.x = -0.35 + k * 0.9; }, () => tween(0.4, k => { lever.rotation.x = 0.55 - k * 0.9; }));
   bJuice.visible = true;
   caneMat.clippingPlanes = caneClip; caneMat.needsUpdate = true;
-  const p0 = cane.position.clone(), p1 = V(0, 1.2, -3.2), p2 = V(0, 0.55, -3.1);
+  const p0 = cane.position.clone(), p1 = V(AX, 1.2, -3.2), p2 = V(AX, 0.55, -3.1);
   tween(2.6, k => {
     rollers.forEach((r, i) => { r.children[0].rotation.y += (i ? -0.2 : 0.2); });
     gearIn.rotation.y += 0.05;
@@ -979,7 +980,7 @@ app.interact(bag, { name: 'd:bag', onSelect: () => {
 board('D', -3.75, 1.95, 0.0, -1.7, 0, '④ 結晶與分蜜\n（還沒輪到這一站）');
 
 // ---------- 月台：卸甘蔗、裝糖包、發車 ----------
-board('P', 0, 2.2, -7.3, 0, -3.8, '⓪ 月台\n五分車載著甘蔗進廠了。\n點第一節車上的甘蔗，把它卸到壓榨機旁的推車。');
+board('P', 0, 2.2, -7.3, 0, -3.8, '⓪ 月台\n五分車載著甘蔗進廠了。\n先點地上「月台」的藍色圓圈走過來，再點第一節車上的甘蔗卸貨。');
 const goBtn = app.button('📯 拉汽笛發車', () => {
   if (!guard('P', 'E') || S.departed) return;
   if (!S.loaded) { show('P', '車上還空著。\n先點後面那節空車廂，把糖包裝上去。', 'bad'); sfx.bad(); return; }
@@ -1008,7 +1009,7 @@ app.interact(car2, { name: 't:load', onSelect: () => {
 
 // ---------- 傳送點 ----------
 const spotHitGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.6, 12), spotHitMat = new THREE.MeshBasicMaterial({ visible: false });
-const SPOTS = { P: [0, -3.8, 0, '月台'], A: [0, -0.9, 0, '壓榨機'], B: [1.7, 0, -Math.PI / 2, '澄清槽'], C: [0, 1.7, Math.PI, '煮糖鍋'], D: [-1.7, 0, Math.PI / 2, '結晶・分蜜'] };
+const SPOTS = { P: [0, -3.8, 0, '月台'], A: [1.6, -1.0, 0, '壓榨機'], B: [1.7, 0, -Math.PI / 2, '澄清槽'], C: [0, 1.7, Math.PI, '煮糖鍋'], D: [-1.7, 0, Math.PI / 2, '結晶・分蜜'] };
 for (const [k, [x, z, face, label]] of Object.entries(SPOTS)) {
   const h = app.hotspot(x, z, { name: 'spot:' + k, label, face, onArrive: () => { S.at = k; } });
   // 加一個看不見的高圓柱當點擊範圍：圓圈離得遠、從斜上方看時也點得中
@@ -1030,7 +1031,7 @@ const introG = app.intro({
   title: INTRO_T, text: INTRO_X, h: 0.66, size: 36,
   onStart: () => {
     S.started = true; ac(); whistle();
-    talk('阿堂師傅：「五分車到了！先去前面月台卸甘蔗。工場裡四站圍著你：前面壓榨、右邊澄清、後面煮糖、左邊結晶。卡住了就點我，或轉身看看筆記板。」', '好，開工', null, { h: 0.72, size: 34 });
+    talk('阿堂師傅：「五分車到了！往前走到月台，把甘蔗卸下來。工場裡四站圍著你：前面壓榨、右邊澄清、後面煮糖、左邊結晶。卡住了就點我，或轉身看看筆記板。」', '好，開工', null, { h: 0.72, size: 34 });
   },
 });
 introG.children[0].setText(`${INTRO_T}\n${INTRO_X}`, { bg: SOLID }); solid(introG);
