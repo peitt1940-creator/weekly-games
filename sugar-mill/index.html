@@ -664,7 +664,7 @@ app.onUpdate(dt => {
 
 // ---------- 遊戲狀態 ----------
 const S = {
-  started: false, ended: false, dlg: null, at: 'center', step: 'P',
+  started: false, ended: false, dlg: null, packReady: false, at: 'center', step: 'P',
   unloaded: false, loaded: false, departed: false, caneIn: false, crushed: false, limed: false, level: 0, spoonAt3: false, cooked: false, seeded: false, spun: false, bagged: false,
   mistakes: [],
 };
@@ -745,7 +745,7 @@ const HINT = {
   P: '五分車停在月台。點地上「月台」的藍色圓圈走過去，再點車上的甘蔗把它卸下來。',
   E: '把糖包裝上五分車的空車廂，再拉汽笛發車。',
   A: '先把推車上的甘蔗放到壓榨機上面的進料槽，再拉紅色拉桿。',
-  B: '蔗汁裡有泥沙和雜質。工場中間的筆記板上寫著要加什麼。',
+  B: '蔗汁裡有泥沙和雜質。抬頭看選單下面的「🎒 筆記」，裡面寫著要加什麼。',
   C: '開火慢慢煮，看泡泡變化。拿木杓挑挑看，能牽出細絲就停火。',
   D: '糖漿要先長出糖粒，離心機才甩得出糖。',
 };
@@ -755,11 +755,29 @@ app.interact(npc, { name: 'npc', onSelect: () => {
   talk(`阿堂師傅：「${HINT[S.step]}」`, '知道了');
 } });
 
-// ---------- 工場中間的筆記板：要轉頭找才看得到的線索 ----------
-const note = new THREE.Group(); note.position.set(-0.75, 0, 0.95); scene.add(note);
-mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6), M(0x6b4a2e), 0, 0.5, 0, note);
-const notePanel = billboard(app.panel({ text: '師傅的筆記\n・蔗汁加石灰，雜質會抱成團沉下去\n・糖漿煮到會「牽絲」就停火\n・先放糖種，再開離心機', w: 1.0, h: 0.72, size: 34, bg: '#fff6d6', border: '#6b4a2e' })); notePanel.material.side = THREE.FrontSide;
-notePanel.position.set(0, 1.3, -0.04); note.add(notePanel);
+// ---------- 筆記背包：開場介紹後收進背包，按鈕掛在「☰ 選單」下面，隨時可以打開 ----------
+const NOTE_TEXT = '師傅的筆記\n・蔗汁加石灰，雜質會沉下去\n・糖漿煮到會「牽絲」就停火\n・先放糖種，再開離心機';
+const menuAnchor = app.rig.getObjectByName('menuAnchor');
+const menuOpenBtn = menuAnchor.children.find(c => c.name === 'menu:open');
+const packBtn = app.button('🎒 筆記', () => {
+  if (!S.started || S.ended) return;
+  sfx.tap(); talk(NOTE_TEXT, '收進背包', null, { h: 0.72, size: 36, bg: '#fff6d6' });
+  // 筆記打開在目前視線上（抬頭按的時候不用再低頭找），仰角最多約 25 度
+  const g = app.dialog, cp = new THREE.Vector3(), cq = new THREE.Quaternion();
+  app.camera.getWorldPosition(cp); app.camera.getWorldQuaternion(cq);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cq);
+  const pitch = Math.max(-0.3, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+  const hz = new THREE.Vector2(f.x, f.z); if (hz.lengthSq() < 1e-4) hz.set(0, -1); hz.normalize();
+  const cam = app.camera, hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+  const d = app.isXR() ? 1.1 : Math.max(1.6, (1.1 * 0.6) / Math.tan(hHalf)); // 手機直式畫面窄：放遠一點，整塊看得到
+  g.position.set(cp.x + hz.x * Math.cos(pitch) * d, cp.y + Math.sin(pitch) * d - 0.1, cp.z + hz.y * Math.cos(pitch) * d);
+  if (!app.isXR() && window.__VR) window.__VR.look(app.camera.rotation.y, pitch);
+}, { name: 'pack:open', w: 0.4, h: 0.14, size: 36, bg: '#fff6d6' });
+// 放在選單鈕正下方（仰角約 51 度），手機直式畫面也看得到
+const PACK_ELEV = 51 * Math.PI / 180;
+packBtn.position.set(0, Math.sin(PACK_ELEV) * 1.3, -Math.cos(PACK_ELEV) * 1.3); packBtn.rotation.x = PACK_ELEV;
+packBtn.visible = false; menuAnchor.add(packBtn);
+app.onUpdate(() => { packBtn.visible = S.packReady && menuOpenBtn.visible; });
 
 // ---------- ① 壓榨機（前面）：三輥式，甘蔗從上方斜槽滑進滾輪之間，往下壓出 ----------
 const AX = 1.9; // 壓榨機放在右前方，讓出中間走去月台的通道（五分車才看得到）
@@ -844,9 +862,9 @@ const tJuice = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 16), tJuiceMat,
 mesh(new THREE.BoxGeometry(0.45, 0.85, 1.25), M(0x8a6a44), 3.3, 0.425, -0.85);
 const jarGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.24, 12);
 const JARS = [
-  { key: 'salt', label: '鹽', color: 0xd8dde2, z: -0.45, msg: '加了鹽，蔗汁還是混濁，嚐起來還變鹹了。\n看看工場中間的筆記板，再選一次。' },
+  { key: 'salt', label: '鹽', color: 0xd8dde2, z: -0.45, msg: '加了鹽，蔗汁還是混濁，嚐起來還變鹹了。\n打開「🎒 筆記」看看，再選一次。' },
   { key: 'lime', label: '石灰', color: 0xf7f7f2, z: -0.85 },
-  { key: 'flour', label: '麵粉', color: 0xf0e4c4, z: -1.25, msg: '麵粉一加，蔗汁變得糊糊的，雜質沒沉下去。\n看看工場中間的筆記板，再選一次。' },
+  { key: 'flour', label: '麵粉', color: 0xf0e4c4, z: -1.25, msg: '麵粉一加，蔗汁變得糊糊的，雜質沒沉下去。\n打開「🎒 筆記」看看，再選一次。' },
 ];
 for (const j of JARS) {
   const g = new THREE.Group(); g.position.set(3.2, 0.97, j.z); scene.add(g);
@@ -1046,11 +1064,14 @@ function finish() {
 
 // ---------- 開場 ----------
 const INTRO_T = '糖廠學徒的一天', INTRO_X = '你是糖廠新來的學徒。\n五分車正載著甘蔗進廠。跟著阿堂師傅把甘蔗做成砂糖，再裝車送出去。';
+{ const vb = document.getElementById('enterVR'); const tip = vb && vb.parentElement && vb.parentElement.lastElementChild; if (tip && tip !== vb) tip.style.display = 'none'; }
 const introG = app.intro({
   title: INTRO_T, text: INTRO_X, h: 0.66, size: 36,
   onStart: () => {
     S.started = true; ac(); whistle();
-    talk('阿堂師傅：「五分車到了！先到月台把甘蔗卸下來，再照順序做：壓榨機、澄清槽、煮糖鍋、結晶・分蜜。每站做完，就點地上下一站名字的藍色圓圈。卡住了就點我，或看看工場中間的筆記板。」', '好，開工', null, { h: 0.72, size: 34 });
+    talk('阿堂師傅：「五分車到了！先到月台把甘蔗卸下來，再照順序做：壓榨機、澄清槽、煮糖鍋、結晶・分蜜。每站做完，就點地上下一站名字的藍色圓圈。卡住了就點我。」', '好，開工', () => {
+      talk(`${NOTE_TEXT}\n（收進背包後，抬頭看「☰ 選單」下面的「🎒 筆記」就能再打開）`, '收進背包', () => { S.packReady = true; sfx.ok(); }, { h: 0.85, size: 34, bg: '#fff6d6' });
+    }, { h: 0.72, size: 34 });
   },
 });
 introG.children[0].setText(`${INTRO_T}\n${INTRO_X}`, { bg: SOLID }); solid(introG);
