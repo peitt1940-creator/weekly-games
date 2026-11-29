@@ -744,7 +744,7 @@ app.onUpdate(dt => {
 const HINT = {
   P: '五分車停在月台。點地上「月台」的藍色圓圈走過去，再點車上的甘蔗把它卸下來。',
   E: '把糖包裝上五分車的空車廂，再拉汽笛發車。',
-  A: '先把推車上的甘蔗放到壓榨機上面的進料槽，再拉紅色拉桿。',
+  A: '先把推車上的甘蔗直直插進壓榨機上面的進料口，再拉紅色拉桿。',
   B: '蔗汁裡有泥沙和雜質。抬頭看選單下面的「🎒 筆記」，裡面寫著要加什麼。',
   C: '開火慢慢煮，看泡泡變化。拿木杓挑挑看，能牽出細絲就停火。',
   D: '糖漿要先長出糖粒，離心機才甩得出糖。',
@@ -797,8 +797,9 @@ const gear = new THREE.Group(); gear.position.set(AX - 0.84, 0.95, -3.0); gear.r
 const gearIn = new THREE.Group(); gear.add(gearIn);
 mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 20), M(0x8a5a3a, { flatShading: true }), 0, 0, 0, gearIn);
 mesh(new THREE.BoxGeometry(0.07, 0.075, 0.72), M(0x5a3a26), 0, 0, 0, gearIn);
-// 後上方的進料斜槽：甘蔗放在這裡，往下滑進上輥和後下輥之間
-const chute = mesh(new THREE.BoxGeometry(1.0, 0.04, 0.6), M(0x6b6f6c, { metalness: 0.3 }), AX, 1.42, -3.47); chute.rotation.x = 0.6;
+// 上方的進料口：左右兩片直立導板立在機架上，甘蔗直立插在中間，下端對準上輥和後下輥之間的縫
+const guideGeo = new THREE.BoxGeometry(0.04, 0.45, 0.2), guideMat = M(0x6b6f6c, { metalness: 0.3 });
+mesh(guideGeo, guideMat, AX - 0.53, 1.525, -3.21); mesh(guideGeo, guideMat, AX + 0.53, 1.525, -3.21);
 // 前面的蔗渣槽
 mesh(new THREE.BoxGeometry(0.95, 0.28, 0.4), M(0x9c958a), AX, 0.14, -2.4);
 const bagasse = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.018, 0.26), M(0xd8c27a), 40);
@@ -820,18 +821,18 @@ lever.rotation.x = -0.35;
 const bucket = mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.36, 12, 1, true), M(0x8f9aa0, { side: THREE.DoubleSide }), AX + 1.18, 0.18, -2.55);
 const bJuiceGeo = new THREE.CylinderGeometry(0.2, 0.18, 0.32, 12); bJuiceGeo.translate(0, 0.16, 0);
 const bJuice = mesh(bJuiceGeo, M(0x8b7a3a), AX + 1.18, 0.01, -2.55); bJuice.scale.y = 0.01; bJuice.visible = false;
-board('A', AX, 2.15, -3.95);
+board('A', AX + 1.15, 2.3, -3.95); // 放在機器右後上方，不被直立的甘蔗擋住
 
 app.interact(cane, { name: 'a:cane', onSelect: () => {
   if (!guard('A') || S.caneIn) return;
   S.caneIn = true; sfx.tap(); app.unInteract(cane);
-  const from = cane.position.clone(), to = V(AX, 1.54, -3.55);
-  tween(0.7, k => { cane.position.lerpVectors(from, to, k); cane.position.y += Math.sin(k * Math.PI) * 0.3; });
-  show('A', '甘蔗放上進料槽了。\n拉一下紅色拉桿，滾輪會把甘蔗往下捲進去。');
+  const from = cane.position.clone(), to = V(AX, 1.6, -3.28); // 直立後下端約在 0.97 公尺，剛好卡進滾輪縫
+  tween(0.7, k => { cane.position.lerpVectors(from, to, k); cane.position.y += Math.sin(k * Math.PI) * 0.4; cane.rotation.z = k * Math.PI / 2; });
+  show('A', '甘蔗直直插進進料口了。\n拉一下紅色拉桿，滾輪會把甘蔗往下捲進去。');
 } });
 app.interact(lever, { name: 'a:lever', onSelect: () => {
   if (!guard('A')) return;
-  if (!S.caneIn) { wrong('A', '滾輪空轉，什麼也沒壓到。\n先把推車上的甘蔗放到上面的進料槽。', '甘蔗還沒放就拉桿'); return; }
+  if (!S.caneIn) { wrong('A', '滾輪空轉，什麼也沒壓到。\n先把推車上的甘蔗插進上面的進料口。', '甘蔗還沒放就拉桿'); return; }
   if (S.crushed) return;
   S.crushed = true; S.step = 'B'; sfx.crush();
   activate('B'); show('B', '② 澄清槽\n蔗汁裡混著泥沙和碎渣。\n從架上選一罐粉末加進去，讓雜質沉下去。');
@@ -840,11 +841,11 @@ app.interact(lever, { name: 'a:lever', onSelect: () => {
   tween(0.3, k => { lever.rotation.x = -0.35 + k * 0.9; }, () => tween(0.4, k => { lever.rotation.x = 0.55 - k * 0.9; }));
   bJuice.visible = true;
   caneMat.clippingPlanes = caneClip; caneMat.needsUpdate = true;
-  const p0 = cane.position.clone(), p1 = V(AX, 1.2, -3.2), p2 = V(AX, 0.55, -3.1);
+  const p0 = cane.position.clone(), p2 = V(AX, 0.45, -3.28); // 直直往下，整根被滾輪吃進去
   tween(2.6, k => {
     rollers.forEach((r, i) => { r.children[0].rotation.y += (i ? -0.2 : 0.2); });
     gearIn.rotation.y += 0.05;
-    if (k < 0.35) cane.position.lerpVectors(p0, p1, k / 0.35); else cane.position.lerpVectors(p1, p2, (k - 0.35) / 0.65);
+    cane.position.lerpVectors(p0, p2, k);
     if (k > 0.98) cane.visible = false;
     bagasse.count = Math.round(Math.max(0, k - 0.3) / 0.7 * 40);
     bJuice.scale.y = Math.max(0.01, k);
@@ -1034,7 +1035,7 @@ app.interact(car1, { name: 't:unload', onSelect: () => {
   const to = cane.position.clone(); cane.position.copy(from); cane.visible = true;
   tween(0.45, k => { cane.position.lerpVectors(from, to, k); cane.position.y += Math.sin(k * Math.PI) * 0.5; });
   show('P', '甘蔗卸好了，放在壓榨機旁的推車上。\n下一站：點地上「壓榨機」的藍色圓圈。', 'good');
-  activate('A'); show('A', '① 壓榨機\n把甘蔗壓出甜甜的蔗汁。\n點推車上的甘蔗，把它放到上面的進料槽。');
+  activate('A'); show('A', '① 壓榨機\n把甘蔗壓出甜甜的蔗汁。\n點推車上的甘蔗，把它直直插進上面的進料口。');
 } });
 app.interact(car2, { name: 't:load', onSelect: () => {
   if (!guard('P', 'E') || S.loaded) return;
