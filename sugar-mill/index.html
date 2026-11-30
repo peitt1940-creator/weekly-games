@@ -990,7 +990,7 @@ const spinBtn = app.button('啟動離心機', () => {
     const sp = Math.sin(k * Math.PI) * 0.35; drum.rotation.y += sp; drumBand.position.set(-3.15 + Math.cos(drum.rotation.y) * 0.445, 0.75, -0.6 - Math.sin(drum.rotation.y) * 0.445); drumBand.rotation.y = drum.rotation.y;
     molasses.scale.y = Math.max(0.01, k);
   }, () => {
-    sfx.ok(); nodHead(); drumSugar.visible = true; crystals.count = 0;
+    sfx.ok(); nodHead(); drumSugar.visible = !S.bagged; crystals.count = 0;
     show('D', '深色的糖蜜被甩到旁邊的盤子，\n網子裡留下淺色的砂糖。\n最後，點地上的麻袋把糖裝起來。', 'good');
   });
 }, { name: 'd:spin', w: 0.5, h: 0.16, size: 34 });
@@ -1007,6 +1007,11 @@ app.interact(seed, { name: 'd:seed', onSelect: () => {
   });
 } });
 app.interact(bag, { name: 'd:bag', onSelect: () => {
+  if (S.started && !S.ended && !S.dlg && S.step === 'E' && !S.loaded) {
+    if (!S.carry) { S.carry = true; sfx.tap(); nodHead(); bag.visible = false; bagPile.visible = false; }
+    show('D', '糖包扛在肩上了！\n點地上「月台」的藍色圓圈，\n再點五分車上空著的那節車廂。', 'good');
+    return;
+  }
   if (!guard('D') || S.bagged) return;
   if (!S.spun) { show('D', '袋子還空著，糖還沒做好。\n照順序：放糖種 → 開離心機。', 'bad'); sfx.bad(); return; }
   S.bagged = true; S.step = 'E'; bagPile.visible = true; drumSugar.visible = false; sfx.ok(); nodHead();
@@ -1037,9 +1042,14 @@ app.interact(car1, { name: 't:unload', onSelect: () => {
   show('P', '甘蔗卸好了，放在壓榨機旁的推車上。\n下一站：點地上「壓榨機」的藍色圓圈。', 'good');
   activate('A'); show('A', '① 壓榨機\n把甘蔗壓出甜甜的蔗汁。\n點推車上的甘蔗，把它直直插進上面的進料口。');
 } });
+// 空車廂的點擊範圍加大（看不見的箱子），上方浮一塊「點這裡裝糖包」，輪到裝車時才出現
+{ const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.75, 0.9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.95; car2.add(hit); }
+const loadTag = billboard(app.panel({ text: '📦 點這裡裝糖包', w: 0.9, h: 0.18, size: 40, align: 'center', bg: '#fff6d6', radius: 30 }));
+loadTag.material.side = THREE.FrontSide; loadTag.position.set(0, 1.55, 0); loadTag.visible = false; car2.add(loadTag);
+app.onUpdate(() => { loadTag.visible = S.step === 'E' && !S.loaded; });
 app.interact(car2, { name: 't:load', onSelect: () => {
   if (!guard('P', 'E') || S.loaded) return;
-  S.loaded = true; sfx.pour(); bag.visible = false; bagPile.visible = false;
+  S.loaded = true; S.carry = false; sfx.pour(); bag.visible = false; bagPile.visible = false;
   tween(1.2, k => { sugarLoad.count = Math.max(1, Math.round(k * 6)); }, () => { sfx.ok(); nodHead(); });
   show('P', '糖包全上車了！\n按信號柱上的「拉汽笛發車」。', 'good');
 } });
