@@ -83,27 +83,34 @@ loadAny(['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https:
 const DIRS=['N','E','S','W'],DV={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]},DNAME={N:'北',E:'東',S:'南',W:'西'},ARROW={N:'⬆',E:'➡',S:'⬇',W:'⬅'};
 const SEATS={2:{N:1,E:1,S:2,W:2},3:{N:1,E:2,S:3,W:3},4:{N:1,E:2,S:3,W:4}};
 const PL=[null,{icon:'🐦',name:'1號',hex:'#3b9cff'},{icon:'🦊',name:'2號',hex:'#ff9440'},{icon:'🐢',name:'3號',hex:'#2ecf8c'},{icon:'🐙',name:'4號',hex:'#b48cff'}];
-const LEVELS=[
- {name:'熱身：會滾的彈珠',start:[14,14],goal:[84,84,7],walls:[[42,40,16,20]],holes:[],rivers:[],
-  tip:'按住自己的按鈕，木盤就往那一邊低下去，彈珠會往那邊滾。先試試看，再把彈珠送進右下角的家。',
+const TIERS=[
+ {name:'熱身：會滾的彈珠',tip:'按住自己的按鈕，木盤就往那一邊低，彈珠會往那邊滾。這個遊戲碰到牆就算失敗，要回到起點。先慢慢試，把彈珠送進家。',
   talk:'剛剛是誰先發現彈珠快撞牆了？下一關要不要先約好一個「停」的暗號？'},
- {name:'S 形小路',start:[12,12],goal:[86,86,7],walls:[[0,30,72,5],[28,62,72,5]],holes:[],rivers:[],
-  tip:'路會轉兩個彎。轉彎前要先讓彈珠慢下來，慢下來要靠「對面」的人幫忙。',
+ {name:'轉彎小路',tip:'路會轉好幾個彎。轉彎前要先讓彈珠慢下來，慢下來要靠「對面」的人幫忙。',
   talk:'轉彎的時候，是誰說要換方向？大家是同時想到，還是有人先開口？'},
- {name:'洞洞路',start:[10,50],goal:[90,50,6],walls:[[0,0,100,22],[0,78,100,22]],holes:[[30,40,6],[30,62,6],[50,50,6],[70,36,6],[70,64,6]],rivers:[],
-  tip:'路上有五個洞，掉下去就要回到起點。太快會來不及轉，太慢又會卡住。',
-  talkFall:'這關掉下去 {n} 次。是太快了，還是有人往錯的方向按？那時候大家說了什麼？',
-  talk:'一次都沒掉！你們是怎麼控制速度的？是誰在注意洞的位置？'},
- {name:'停穩打卡',start:[50,90],goal:[22,22,6],walls:[[38,38,24,24]],holes:[[50,12,5],[12,50,5]],rivers:[],checkpoints:[[22,78],[78,78],[78,22]],
-  tip:'依照 1 → 2 → 3 的順序，讓彈珠在每個打卡圈裡「停住」一秒。三個都打卡，家門才會打開。',
+ {name:'洞洞路',tip:'路上有洞，彎道的外側也藏著洞。太快會衝進洞裡，撞到牆也要重來。',
+  talkFall:'這關失敗了 {n} 次。是太快了，還是有人往錯的方向按？那時候大家說了什麼？',
+  talk:'一次都沒失敗！你們是怎麼控制速度的？是誰在注意洞的位置？'},
+ {name:'停穩打卡',tip:'依照 1 → 2 的順序，讓彈珠在每個打卡圈裡「停住」一秒。都打卡了，家門才會打開。',
   talk:'要停在打卡圈裡，一個人辦得到嗎？剛剛是誰負責「踩煞車」？'},
- {name:'大風吹',start:[12,88],goal:[14,12,7],walls:[[0,48,70,5],[30,23,58,5]],holes:[],rivers:[[88,0,12,100]],wind:[22,0],
-  tip:'風一直往東吹，右邊是小河。西邊的人要一直頂住，可是按太久會沒力（按鈕上的力氣條）。沒力的時候要說出來，大家一起找地方停一下。',talk:''}
+ {name:'大風吹',tip:'這關一直有風把彈珠往同一個方向推，看木盤上白線飄的方向。頂風那一邊的人要一直按住，按太久會沒力，沒力的時候要說出來。',
+  talk:'風一直吹的時候，頂風的人是怎麼讓大家知道他快沒力了？'},
+ {name:'長長迷宮',tip:'路變長了，還藏著好幾個洞。出發前先一起把整條路看清楚，再決定誰先按。',
+  talkFall:'這關失敗了 {n} 次。出發前你們有先一起看路線嗎？先看清楚和直接衝，哪一個比較順？',
+  talk:'一次都沒失敗！出發前你們是怎麼分工的？'},
+ {name:'洞洞迷宮',tip:'路更窄、洞更密，中間還有一個打卡點。慢一點，往往比撞牆重來還快。',
+  talk:'這關最常是誰喊停？如果再來一次，你們想換一種說話的方式嗎？'},
+ {name:'終點挑戰',tip:'最長的路、最多的洞、兩個打卡點，還有風。用前面練過的暗號和分工，把最後一顆彈珠送回家。',talk:''}
 ];
+// 關卡題庫：每一關有好幾條路線，每次開始遊戲隨機抽一條（全部用自動駕駛跑過，確定能過關）
+const BANK=[[{"start":[62.5,12.5],"goal":[62.5,87.5,7.5],"walls":[[0,0,50,25],[75,0,25,25],[0,25,50,25],[0,50,75,25],[0,75,50,25]],"holes":[]},{"start":[87.5,37.5],"goal":[37.5,87.5,7.5],"walls":[[0,0,100,25],[0,25,75,25],[0,50,75,25],[0,75,25,25]],"holes":[]},{"start":[37.5,87.5],"goal":[62.5,37.5,7.5],"walls":[[0,0,100,25],[75,25,25,25],[25,50,75,25],[50,75,50,25]],"holes":[]},{"start":[87.5,37.5],"goal":[37.5,37.5,7.5],"walls":[[0,0,100,25],[0,25,25,25],[50,25,25,25],[0,50,25,25],[0,75,100,25]],"holes":[]}],[{"start":[62.5,62.5],"goal":[37.5,37.5,7.5],"walls":[[0,0,100,25],[50,25,50,25],[25,50,25,25],[75,50,25,25],[75,75,25,25]],"holes":[]},{"start":[12.5,12.5],"goal":[87.5,87.5,7.5],"walls":[[75,0,25,25],[0,25,50,25],[0,50,75,25],[0,75,75,25]],"holes":[]},{"start":[87.5,62.5],"goal":[12.5,62.5,7.5],"walls":[[0,0,25,25],[50,25,25,25],[25,50,50,25],[0,75,100,25]],"holes":[]},{"start":[37.5,87.5],"goal":[87.5,37.5,7.5],"walls":[[0,0,25,25],[50,25,25,25],[25,50,75,25],[50,75,50,25]],"holes":[]}],[{"start":[12.5,37.5],"goal":[87.5,62.5,7.5],"walls":[[25,25,50,25],[0,50,75,25],[0,75,100,25]],"holes":[[93.5,6.5,4],[82,37.5,4],[37.5,7,4]]},{"start":[87.5,37.5],"goal":[12.5,62.5,7.5],"walls":[[25,25,50,25],[25,50,75,25],[0,75,100,25]],"holes":[[37.5,18,4],[7,37.5,4],[6.5,6.5,4]]},{"start":[12.5,62.5],"goal":[37.5,12.5,7.5],"walls":[[0,0,25,25],[0,25,75,25],[0,75,100,25]],"holes":[[62.5,57,4],[62.5,7,4],[93.5,6.5,4]]},{"start":[12.5,12.5],"goal":[37.5,62.5,7.5],"walls":[[0,25,75,25],[0,50,25,25],[0,75,100,25]],"holes":[[93.5,6.5,4],[62.5,18,4],[93,37.5,4]]}],[{"start":[62.5,87.5],"goal":[87.5,37.5,7.5],"walls":[[0,0,25,25],[0,25,25,25],[50,25,25,25],[0,50,25,25],[75,50,25,25],[0,75,50,25],[75,75,25,25]],"holes":[[93.5,6.5,4]],"checkpoints":[[37.5,37.5],[62.5,12.5]]},{"start":[87.5,37.5],"goal":[12.5,87.5,7.5],"walls":[[25,25,50,25],[25,50,75,25],[25,75,75,25]],"holes":[[18,62.5,4]],"checkpoints":[[37.5,12.5],[12.5,37.5]]},{"start":[87.5,87.5],"goal":[37.5,87.5,7.5],"walls":[[0,0,100,25],[75,25,25,25],[25,50,25,25],[50,75,25,25]],"holes":[[6.5,31.5,4]],"checkpoints":[[62.5,37.5],[12.5,62.5]]},{"start":[37.5,12.5],"goal":[87.5,12.5,7.5],"walls":[[50,0,25,25],[25,25,50,25],[0,75,100,25]],"holes":[[37.5,68,4]],"checkpoints":[[12.5,62.5],[87.5,62.5]]}],[{"start":[70,50],"goal":[30,50,6],"walls":[[0,0,100,20],[0,20,100,20],[40,40,20,20],[80,40,20,20],[20,60,40,20],[80,60,20,20],[80,80,20,20]],"holes":[[5.6,70,4],[50,94.4,4]],"wind":[-16,0]},{"start":[90,50],"goal":[50,30,6],"walls":[[0,0,100,20],[0,20,40,20],[60,20,40,20],[0,40,20,20],[60,40,20,20],[0,60,20,20],[40,60,20,20],[0,80,20,20],[80,80,20,20]],"holes":[[25.2,94.8,4],[50,94.4,4]],"wind":[16,0]},{"start":[90,70],"goal":[30,30,6],"walls":[[0,0,100,20],[40,20,60,20],[20,40,80,20],[20,60,20,20],[60,80,40,20]],"holes":[[54.8,94.8,4],[5.6,70,4]],"wind":[0,-16]},{"start":[90,90],"goal":[50,10,6],"walls":[[0,0,40,20],[80,0,20,20],[0,20,60,20],[80,20,20,20],[0,40,40,20],[80,40,20,20],[0,60,40,20],[60,60,40,20],[0,80,40,20]],"holes":[[74.8,54.8,4],[45.2,45.2,4]],"wind":[16,0]}],[{"start":[30,10],"goal":[90,30,6],"walls":[[40,0,60,20],[20,20,40,20],[20,40,40,20],[80,40,20,20],[20,60,20,20],[80,60,20,20],[60,80,40,20]],"holes":[[54.8,94.8,4],[45.2,65.2,4],[14.4,50,4],[30,94.4,4]]},{"start":[50,10],"goal":[30,30,6],"walls":[[0,0,40,20],[80,0,20,20],[40,20,20,20],[80,20,20,20],[20,40,20,20],[80,40,20,20],[20,60,20,20],[60,60,40,20],[60,80,40,20]],"holes":[[5.6,70,4],[74.8,54.8,4],[30,94.4,4],[5.2,25.2,4]]},{"start":[10,70],"goal":[50,70,6],"walls":[[0,0,20,20],[80,0,20,20],[40,20,20,20],[20,40,60,20],[20,60,20,20],[60,60,20,20],[0,80,40,20]],"holes":[[85.6,50,4],[94.8,94.8,4],[94.8,25.2,4],[74.8,5.2,4]]},{"start":[70,70],"goal":[50,90,6],"walls":[[20,20,60,20],[20,40,40,20],[20,60,40,20],[80,60,20,20],[60,80,40,20]],"holes":[[50,14.4,4],[5.6,50,4],[70,14.4,4],[14.4,30,4]]}],[{"start":[75,41.67],"goal":[91.67,75,5],"walls":[[0,0,16.67,16.67],[83.33,0,16.67,16.67],[33.33,16.67,33.33,16.67],[83.33,16.67,16.67,16.67],[16.67,33.33,50,16.67],[83.33,33.33,16.67,16.67],[33.33,50,66.67,16.67],[0,66.67,16.67,16.67],[33.33,66.67,16.67,16.67],[0,83.33,16.67,16.67],[66.67,83.33,33.33,16.67]],"holes":[[62.33,95.67,3.33],[54.33,71,3.33],[21,95.67,3.33],[4.33,21,3.33],[29,54.33,3.33],[21.33,75,3.33],[29,29,3.33]],"checkpoints":[[8.33,58.33]]},{"start":[41.67,25],"goal":[91.67,8.33,5],"walls":[[0,0,83.33,16.67],[0,16.67,33.33,16.67],[50,16.67,16.67,16.67],[50,33.33,16.67,16.67],[83.33,33.33,16.67,16.67],[16.67,50,33.33,16.67],[83.33,50,16.67,16.67],[16.67,66.67,16.67,16.67],[66.67,66.67,33.33,16.67],[50,83.33,50,16.67]],"holes":[[4.33,95.67,3.33],[25,88,3.33],[71,21,3.33],[4.33,37.67,3.33],[71.33,41.67,3.33],[79,62.33,3.33],[54.33,54.33,3.33]],"checkpoints":[[41.67,75]]},{"start":[75,8.33],"goal":[8.33,58.33,5],"walls":[[0,0,66.67,16.67],[0,16.67,83.33,16.67],[0,33.33,83.33,16.67],[16.67,50,66.67,16.67],[16.67,66.67,50,16.67],[83.33,83.33,16.67,16.67]],"holes":[[95.67,79,3.33],[71,71,3.33],[88,25,3.33],[12,75,3.33],[41.67,88,3.33],[88,41.67,3.33],[95.33,58.33,3.33]],"checkpoints":[[75,91.67]]},{"start":[25,58.33],"goal":[58.33,91.67,5],"walls":[[50,0,50,16.67],[16.67,16.67,16.67,16.67],[66.67,16.67,33.33,16.67],[33.33,33.33,16.67,16.67],[83.33,33.33,16.67,16.67],[0,50,16.67,16.67],[33.33,50,33.33,16.67],[0,66.67,83.33,16.67],[0,83.33,50,16.67]],"holes":[[25,4.67,3.33],[95.67,95.67,3.33],[37.67,29,3.33],[62.33,21,3.33],[79,37.67,3.33],[75,95.33,3.33],[4.33,45.67,3.33]],"checkpoints":[[58.33,41.67]]}],[{"start":[41.67,8.33],"goal":[75,8.33,5],"walls":[[0,0,16.67,16.67],[50,0,16.67,16.67],[0,16.67,16.67,16.67],[33.33,16.67,50,16.67],[33.33,33.33,50,16.67],[16.67,50,33.33,16.67],[66.67,66.67,33.33,16.67],[0,83.33,100,16.67]],"holes":[[29,45.67,3.33],[41.67,71.33,3.33],[12,58.33,3.33],[95.67,62.33,3.33],[62.33,79,3.33],[21.33,25,3.33],[25,71.33,3.33]],"checkpoints":[[8.33,75],[75,58.33]],"wind":[0,12]},{"start":[8.33,41.67],"goal":[8.33,91.67,5],"walls":[[66.67,0,33.33,16.67],[16.67,16.67,33.33,16.67],[83.33,16.67,16.67,16.67],[16.67,33.33,50,16.67],[0,50,16.67,16.67],[66.67,50,16.67,16.67],[33.33,66.67,16.67,16.67],[16.67,83.33,83.33,16.67]],"holes":[[41.67,62,3.33],[62.33,4.33,3.33],[71,45.67,3.33],[41.67,12,3.33],[62.33,54.33,3.33],[25,4.67,3.33],[29,79,3.33]],"checkpoints":[[75,25],[58.33,75]],"wind":[-12,0]},{"start":[8.33,41.67],"goal":[8.33,8.33,5],"walls":[[66.67,0,33.33,16.67],[0,16.67,50,16.67],[83.33,16.67,16.67,16.67],[16.67,33.33,50,16.67],[16.67,50,66.67,16.67],[66.67,66.67,16.67,16.67],[0,83.33,50,16.67]],"holes":[[4.33,79,3.33],[88,58.33,3.33],[54.33,29,3.33],[41.67,12,3.33],[25,4.67,3.33],[95.67,37.67,3.33],[62.33,71,3.33]],"checkpoints":[[58.33,91.67],[75,25]],"wind":[0,12]},{"start":[8.33,75],"goal":[8.33,8.33,5],"walls":[[33.33,0,66.67,16.67],[0,16.67,16.67,16.67],[33.33,16.67,16.67,16.67],[0,33.33,16.67,16.67],[66.67,33.33,16.67,16.67],[0,50,66.67,16.67],[33.33,66.67,16.67,16.67],[83.33,66.67,16.67,16.67],[0,83.33,16.67,16.67],[66.67,83.33,33.33,16.67]],"holes":[[62.33,95.67,3.33],[41.67,45.33,3.33],[54.33,71,3.33],[95.67,62.33,3.33],[21,45.67,3.33],[54.33,21,3.33],[28.67,25,3.33]],"checkpoints":[[75,75],[58.33,41.67]],"wind":[-12,0]}]];
+const ROUTE_NAME='ABCDEFGH';
+function drawMaps(prev){return BANK.map((list,i)=>{let k=Math.floor(Math.random()*list.length);if(prev&&list.length>1&&k===prev[i])k=(k+1+Math.floor(Math.random()*(list.length-1)))%list.length;return k;});}
+function mapOf(o){return BANK[o.level][(o.maps&&o.maps[o.level])||0];}
 const PERM_OF={start:'flow',go:'flow',next:'flow',retry:'flow',again:'flow',pause:'pause',resume:'pause',redo:'redo'};
 const PERM_NAME={flow:'開始與下一關',pause:'暫停／繼續',redo:'這關重來'};
 const ACT_NAME={start:'開始第一關',go:'出發',next:'下一關',retry:'再試一次',again:'回到等候區',pause:'暫停',resume:'繼續',redo:'這關重來'};
-const R=2.6,ACC=55,DAMP=1.4,VMAX=45,DRAIN=9,RECOVER=22,WAKE=35,TOTAL=720,EXTRA=240,HOLD_MS=900;
+const R=2.6,ACC=45,DAMP=1.6,VMAX=30,DRAIN=9,RECOVER=22,WAKE=35,TOTAL=900,EXTRA=240,HOLD_MS=900;
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const Q=new URLSearchParams(location.search);
@@ -120,21 +127,21 @@ function flash(m){const el=$('#toast');el.textContent=m;el.classList.add('show')
 const rooms=new Map();
 function seatsOf(r){return Array.from({length:r.players},(_,i)=>i+1);}
 function seatOfToken(r,tok){for(const s of seatsOf(r))if(tok&&r.seatOwner[s]===tok)return s;return 0;}
-function newLvStat(){return {time:0,falls:0,tugs:0,bumps:0,exhausts:0};}
+function newLvStat(){return {time:0,falls:0,hits:0,tugs:0,bumps:0,exhausts:0};}
 function resetSta(r){DIRS.forEach(d=>{r.sta[d]=100;r.tired[d]=false;r.holdUntil[d]=0;});}
 function createRoom(players){let code;do{code=rid(4,'ABCDEFGHJKLMNPQRSTUVWXYZ');}while(rooms.has(code));
   const r={code,players,seatOwner:{},clients:new Set(),phase:'lobby',level:0,timeLeft:TOTAL,retries:0,ball:{x:0,y:0,vx:0,vy:0},holdUntil:{},sta:{},tired:{},cpIndex:0,cpTimer:0,spawn:[0,0],falling:0,
-    lvStat:newLvStat(),stats:[],holdSec:{1:0,2:0,3:0,4:0},tugCur:{NS:0,EW:0},tugCounted:{NS:false,EW:false},exhausts:0,fallTotal:0,windT:0,toast:{id:0,msg:''},perms:{flow:false,pause:false,redo:false}};
+    lvStat:newLvStat(),stats:[],holdSec:{1:0,2:0,3:0,4:0},tugCur:{NS:0,EW:0},tugCounted:{NS:false,EW:false},exhausts:0,fallTotal:0,windT:0,toast:{id:0,msg:''},perms:{flow:false,pause:false,redo:false},maps:drawMaps(null),hitTotal:0};
   resetSta(r);rooms.set(code,r);return r;}
 function toastR(r,m){r.toast={id:r.toast.id+1,msg:m};}
-function setupLevel(r){const L=LEVELS[r.level];r.ball={x:L.start[0],y:L.start[1],vx:0,vy:0};r.spawn=L.start.slice();r.cpIndex=0;r.cpTimer=0;r.falling=0;r.lvStat=newLvStat();r.tugCur={NS:0,EW:0};r.tugCounted={NS:false,EW:false};resetSta(r);}
-function resetGame(r){r.level=0;r.timeLeft=TOTAL;r.retries=0;r.stats=[];r.fallTotal=0;r.exhausts=0;r.holdSec={1:0,2:0,3:0,4:0};}
+function setupLevel(r){const L=mapOf(r);r.ball={x:L.start[0],y:L.start[1],vx:0,vy:0};r.spawn=L.start.slice();r.cpIndex=0;r.cpTimer=0;r.falling=0;r.lvStat=newLvStat();r.tugCur={NS:0,EW:0};r.tugCounted={NS:false,EW:false};resetSta(r);}
+function resetGame(r){r.level=0;r.timeLeft=TOTAL;r.retries=0;r.stats=[];r.fallTotal=0;r.hitTotal=0;r.exhausts=0;r.holdSec={1:0,2:0,3:0,4:0};}
 function allSeated(r){return seatsOf(r).every(s=>r.seatOwner[s]);}
 function isOn(r,d,now){return now<r.holdUntil[d];}
 function active(r,d,now){return isOn(r,d,now)&&!r.tired[d];}
 function wallsOf(L){return L.walls.concat([[-10,-10,120,10],[-10,100,120,10],[-10,0,10,100],[100,0,10,100]]);}
 function physStep(r,dt,now){
-  const L=LEVELS[r.level],b=r.ball;
+  const L=mapOf(r),b=r.ball;
   DIRS.forEach(d=>{if(isOn(r,d,now)&&!r.tired[d]){r.sta[d]-=DRAIN*dt;if(r.sta[d]<=0){r.sta[d]=0;r.tired[d]=true;r.exhausts++;r.lvStat.exhausts++;toastR(r,SEATS[r.players][d]+'號（'+DNAME[d]+'）沒力了，先放開休息一下');}}
     else{r.sta[d]=Math.min(100,r.sta[d]+RECOVER*dt);if(r.tired[d]&&r.sta[d]>=WAKE)r.tired[d]=false;}});
   const counted={};DIRS.forEach(d=>{if(active(r,d,now))counted[SEATS[r.players][d]]=true;});Object.keys(counted).forEach(p=>r.holdSec[p]+=dt);
@@ -144,14 +151,14 @@ function physStep(r,dt,now){
   b.vx+=ax*dt;b.vy+=ay*dt;const k=Math.exp(-DAMP*dt);b.vx*=k;b.vy*=k;const sp=Math.hypot(b.vx,b.vy);if(sp>VMAX){b.vx*=VMAX/sp;b.vy*=VMAX/sp;}
   b.x+=b.vx*dt;b.y+=b.vy*dt;
   for(const w of wallsOf(L)){const nx=Math.max(w[0],Math.min(b.x,w[0]+w[2])),ny=Math.max(w[1],Math.min(b.y,w[1]+w[3]));let dx=b.x-nx,dy=b.y-ny,dist=Math.hypot(dx,dy);
-    if(dist<R){if(dist<1e-6){dx=0;dy=-1;dist=1;}const ux=dx/dist,uy=dy/dist;b.x=nx+ux*R;b.y=ny+uy*R;const vn=b.vx*ux+b.vy*uy;if(vn<0){if(vn<-12)r.lvStat.bumps++;b.vx-=1.35*vn*ux;b.vy-=1.35*vn*uy;}}}
-  let fell=false;for(const h of L.holes)if(Math.hypot(b.x-h[0],b.y-h[1])<h[2])fell=true;for(const v of L.rivers)if(b.x>v[0]&&b.x<v[0]+v[2]&&b.y>v[1]&&b.y<v[1]+v[3])fell=true;
+    if(dist<R){r.falling=.7;r.lvStat.hits++;r.hitTotal++;b.vx=b.vy=0;toastR(r,'撞到牆了，回到'+(r.cpIndex>0?'上一個打卡點':'起點'));return;}}
+  let fell=false;for(const h of L.holes)if(Math.hypot(b.x-h[0],b.y-h[1])<h[2])fell=true;for(const v of (L.rivers||[]))if(b.x>v[0]&&b.x<v[0]+v[2]&&b.y>v[1]&&b.y<v[1]+v[3])fell=true;
   if(fell){r.falling=.7;r.lvStat.falls++;r.fallTotal++;b.vx=b.vy=0;toastR(r,'掉下去了，回到'+(r.cpIndex>0?'上一個打卡點':'起點'));return;}
   if(L.checkpoints&&r.cpIndex<L.checkpoints.length){const c=L.checkpoints[r.cpIndex];
     if(Math.hypot(b.x-c[0],b.y-c[1])<5&&Math.hypot(b.vx,b.vy)<7){r.cpTimer+=dt;if(r.cpTimer>=1){r.cpIndex++;r.cpTimer=0;r.spawn=[c[0],c[1]];toastR(r,r.cpIndex<L.checkpoints.length?'打卡 '+r.cpIndex+' 完成！':'三個都打卡了，家門打開！');}}
     else r.cpTimer=Math.max(0,r.cpTimer-dt*2);}
   const locked=L.checkpoints&&r.cpIndex<L.checkpoints.length;
-  if(!locked&&Math.hypot(b.x-L.goal[0],b.y-L.goal[1])<L.goal[2]-1){r.stats[r.level]=r.lvStat;resetSta(r);r.phase=r.level===LEVELS.length-1?'endA':'clear';}
+  if(!locked&&Math.hypot(b.x-L.goal[0],b.y-L.goal[1])<L.goal[2]-1){r.stats[r.level]=r.lvStat;resetSta(r);r.phase=r.level===TIERS.length-1?'endA':'clear';}
 }
 function tick(r,dt,now){if(r.phase!=='play')return;r.timeLeft-=dt;r.lvStat.time+=dt;r.windT+=dt;
   if(r.timeLeft<=0){r.timeLeft=0;r.stats[r.level]=r.lvStat;resetSta(r);r.phase='endB';return;}physStep(r,dt,now);}
@@ -164,7 +171,7 @@ function doAction(r,action,who){const ph=r.phase;if(!who.teacher&&!who.seat)retu
     case 'resume':if(ph==='paused')r.phase='play';break;
     case 'redo':if(ph==='paused'||ph==='play'){setupLevel(r);r.phase='card';}break;
     case 'retry':if(ph==='endB'){r.timeLeft=EXTRA;r.retries++;setupLevel(r);r.phase='card';}break;
-    case 'again':if(ph==='endA'||ph==='endB'){resetGame(r);r.phase='lobby';}break;
+    case 'again':if(ph==='endA'||ph==='endB'){resetGame(r);r.maps=drawMaps(r.maps);r.phase='lobby';}break;
     default:return '不認得的動作';}
   return 'ok';}
 const r2=v=>Math.round(v*100)/100;
@@ -172,8 +179,8 @@ function snapshot(r,now){const seats={};seatsOf(r).forEach(s=>{const tok=r.seatO
   const act={},on={};DIRS.forEach(d=>{act[d]=r.phase==='play'&&active(r,d,now);on[d]=r.phase==='play'&&isOn(r,d,now);});
   return {code:r.code,players:r.players,phase:r.phase,level:r.level,timeLeft:Math.ceil(r.timeLeft),retries:r.retries,ball:{x:r2(r.ball.x),y:r2(r.ball.y)},falling:r2(r.falling),cpIndex:r.cpIndex,cpTimer:r2(r.cpTimer),
     sta:Object.fromEntries(DIRS.map(d=>[d,Math.round(r.sta[d])])),tired:Object.assign({},r.tired),act,on,seats,
-    lvStat:{time:Math.round(r.lvStat.time),falls:r.lvStat.falls,tugs:r.lvStat.tugs,exhausts:r.lvStat.exhausts},
-    stats:r.stats.map(s=>s&&{time:Math.round(s.time),falls:s.falls,tugs:s.tugs,exhausts:s.exhausts}),
+    lvStat:{time:Math.round(r.lvStat.time),falls:r.lvStat.falls,hits:r.lvStat.hits,tugs:r.lvStat.tugs,exhausts:r.lvStat.exhausts},maps:r.maps.slice(),hitTotal:r.hitTotal,
+    stats:r.stats.map(s=>s&&{time:Math.round(s.time),falls:s.falls,hits:s.hits,tugs:s.tugs,exhausts:s.exhausts}),
     holdSec:Object.fromEntries(Object.entries(r.holdSec).map(([k,v])=>[k,Math.round(v)])),fallTotal:r.fallTotal,exhausts:r.exhausts,windT:r2(r.windT),toast:r.toast,perms:Object.assign({},r.perms)};}
 // 學生傳來的訊息
 function onStudentMsg(conn,info,m){
@@ -207,45 +214,47 @@ function startHostLoop(onFrame){let last=performance.now(),acc=0,sendAcc=0;
 /* ================= 畫木盤與卡片（共用） ================= */
 const grain=[];(function(){let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};for(let i=0;i<46;i++)grain.push([rnd()*100,rnd()*.8+.2,rnd()*6+2,rnd()]);})();
 function fit(cv){const rc=cv.getBoundingClientRect();const dpr=Math.min(2,window.devicePixelRatio||1);const w=Math.max(50,Math.round(rc.width*dpr));if(cv.width!==w){cv.width=w;cv.height=w;}const ctx=cv.getContext('2d');ctx.setTransform(w/100,0,0,w/100,0,0);return ctx;}
-function drawBoard(cv,s){const ctx=fit(cv);const L=LEVELS[Math.min(s.level,LEVELS.length-1)];
+function drawBoard(cv,s){const ctx=fit(cv);const L=s.maps&&s.maps.length?mapOf({level:Math.min(s.level,TIERS.length-1),maps:s.maps}):{walls:[],holes:[],rivers:[],goal:[50,50,0],start:[50,50]};
   const g=ctx.createLinearGradient(0,0,100,100);g.addColorStop(0,'#e4b679');g.addColorStop(1,'#c98f4f');ctx.fillStyle=g;ctx.fillRect(0,0,100,100);
   ctx.strokeStyle='rgba(120,70,30,.18)';ctx.lineWidth=.3;for(const [y,a,amp,ph] of grain){ctx.beginPath();for(let x=0;x<=100;x+=4){const yy=y+Math.sin(x/amp+ph*6)*a;x?ctx.lineTo(x,yy):ctx.moveTo(x,yy);}ctx.stroke();}
-  for(const v of L.rivers){ctx.fillStyle='#2f7fb3';ctx.fillRect(v[0],v[1],v[2],v[3]);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=.5;for(let y=4;y<100;y+=8){ctx.beginPath();const o=(s.windT*6)%8;ctx.moveTo(v[0]+2,y+o-4);ctx.quadraticCurveTo(v[0]+v[2]/2,y+o-6,v[0]+v[2]-2,y+o-4);ctx.stroke();}}
+  for(const v of (L.rivers||[])){ctx.fillStyle='#2f7fb3';ctx.fillRect(v[0],v[1],v[2],v[3]);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=.5;for(let y=4;y<100;y+=8){ctx.beginPath();const o=(s.windT*6)%8;ctx.moveTo(v[0]+2,y+o-4);ctx.quadraticCurveTo(v[0]+v[2]/2,y+o-6,v[0]+v[2]-2,y+o-4);ctx.stroke();}}
   for(const h of L.holes){const hg=ctx.createRadialGradient(h[0],h[1],0,h[0],h[1],h[2]);hg.addColorStop(0,'#000');hg.addColorStop(.75,'#1b0f06');hg.addColorStop(1,'#5a3615');ctx.fillStyle=hg;ctx.beginPath();ctx.arc(h[0],h[1],h[2],0,7);ctx.fill();}
-  for(const w of L.walls){ctx.fillStyle='#6b4220';ctx.fillRect(w[0],w[1],w[2],w[3]);ctx.fillStyle='rgba(255,220,170,.35)';ctx.fillRect(w[0],w[1],w[2],.8);}
+  for(const w of L.walls){ctx.fillStyle='#5a3618';ctx.fillRect(w[0],w[1],w[2],w[3]);ctx.fillStyle='rgba(255,220,170,.18)';ctx.fillRect(w[0]+.6,w[1]+.6,w[2]-1.2,w[3]-1.2);}
   ctx.strokeStyle='#6b4220';ctx.lineWidth=2;ctx.strokeRect(1,1,98,98);
   if(L.checkpoints)L.checkpoints.forEach((c,i)=>{const done=i<s.cpIndex,cur=i===s.cpIndex;ctx.lineWidth=1;ctx.strokeStyle=done?'#2e8b57':cur?'#fff':'rgba(255,255,255,.5)';ctx.setLineDash(cur||done?[]:[1.5,1.5]);ctx.beginPath();ctx.arc(c[0],c[1],5,0,7);ctx.stroke();ctx.setLineDash([]);
     if(cur&&s.cpTimer>0){ctx.strokeStyle='#2ecf8c';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(c[0],c[1],6.4,-Math.PI/2,-Math.PI/2+s.cpTimer*Math.PI*2);ctx.stroke();}
     ctx.fillStyle=done?'#2e8b57':'#3a2412';ctx.font='bold 4.6px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(done?'✓':String(i+1),c[0],c[1]+.3);});
   const locked=L.checkpoints&&s.cpIndex<L.checkpoints.length;const [gx,gy,gr]=L.goal;ctx.fillStyle=locked?'rgba(60,60,60,.35)':'rgba(46,207,140,.35)';ctx.beginPath();ctx.arc(gx,gy,gr,0,7);ctx.fill();ctx.strokeStyle=locked?'#555':'#1f9e69';ctx.lineWidth=1;ctx.stroke();
   ctx.font=(gr*1.1)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(locked?'🔒':'🏠',gx,gy+.4);
-  if(L.wind){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=.5;for(let i=0;i<9;i++){const y=6+i*11,x=((s.windT*30+i*37)%110)-10;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+7,y);ctx.stroke();}}
+  if(L.wind){const m=Math.hypot(L.wind[0],L.wind[1])||1,ux=L.wind[0]/m,uy=L.wind[1]/m;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=.6;
+    for(let i=0;i<12;i++){const a=((s.windT*30+i*37)%110)-10,bq=4+i*8.3;const x=ux?(ux>0?a:100-a):bq,y=uy?(uy>0?a:100-a):bq;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+ux*6,y+uy*6);ctx.stroke();}}
   DIRS.forEach(d=>{if(!s.act||!s.act[d])return;ctx.fillStyle=PL[SEATS[s.players][d]].hex;if(d==='N')ctx.fillRect(0,0,100,1.6);if(d==='S')ctx.fillRect(0,98.4,100,1.6);if(d==='W')ctx.fillRect(0,0,1.6,100);if(d==='E')ctx.fillRect(98.4,0,1.6,100);});
   const b=s.ball;let rr=R;if(s.falling>0)rr=R*s.falling/.7;
   if(rr>.1&&s.phase!=='lobby'){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(b.x+.7,b.y+.9,rr,0,7);ctx.fill();const bg=ctx.createRadialGradient(b.x-rr*.4,b.y-rr*.4,rr*.1,b.x,b.y,rr);bg.addColorStop(0,'#fff');bg.addColorStop(.35,'#9fe3ff');bg.addColorStop(1,'#1d6fa5');ctx.fillStyle=bg;ctx.beginPath();ctx.arc(b.x,b.y,rr,0,7);ctx.fill();}
 }
 function tilt(s){let tx=0,ty=0;DIRS.forEach(d=>{if(s.act&&s.act[d]){tx+=DV[d][0];ty+=DV[d][1];}});return 'perspective(900px) rotateX('+(-ty*5)+'deg) rotateY('+(tx*5)+'deg)';}
-function talkOf(lv,st){const L=LEVELS[lv];return (L.talkFall&&st&&st.falls>0)?L.talkFall.replace('{n}',st.falls):L.talk;}
-function statTable(s){return '<div style="overflow-x:auto"><table><tr><th>關卡</th><th>秒</th><th>掉落</th><th>拔河</th><th>沒力</th></tr>'+s.stats.map((x,i)=>x?'<tr><td>'+(i+1)+'. '+LEVELS[i].name+'</td><td>'+x.time+'</td><td>'+x.falls+'</td><td>'+x.tugs+'</td><td>'+x.exhausts+'</td></tr>':'').join('')+'</table></div>';}
+function talkOf(lv,st){const L=TIERS[lv];const n=st?(st.falls||0)+(st.hits||0):0;return (L.talkFall&&n>0)?L.talkFall.replace('{n}',n):L.talk;}
+function statTable(s){return '<div style="overflow-x:auto"><table><tr><th>關卡</th><th>秒</th><th>掉洞</th><th>撞牆</th><th>拔河</th><th>沒力</th></tr>'+s.stats.map((x,i)=>x?'<tr><td>'+(i+1)+'. '+TIERS[i].name+'</td><td>'+x.time+'</td><td>'+x.falls+'</td><td>'+(x.hits||0)+'</td><td>'+x.tugs+'</td><td>'+x.exhausts+'</td></tr>':'').join('')+'</table></div>';}
 function holdBars(s){const ids=Array.from({length:s.players},(_,i)=>i+1);const mx=Math.max(1,...ids.map(i=>s.holdSec[i]||0));
   return '<div class="bars">'+ids.map(i=>'<div class="bar"><span>'+PL[i].icon+' '+PL[i].name+'</span><span class="t"><i style="width:'+((s.holdSec[i]||0)/mx*100)+'%;background:'+PL[i].hex+'"></i></span><span>'+(s.holdSec[i]||0)+' 秒</span></div>').join('')+'</div>';}
 function feedback(s){const out=[];const tugs=s.stats.reduce((a,x)=>a+(x?x.tugs:0),0);const per=s.stats.map((x,i)=>[i,x?x.tugs:0]).sort((a,b)=>b[1]-a[1])[0];
-  if(tugs>=5)out.push('這一路有 '+tugs+' 次兩邊同時按，最多的是「'+LEVELS[per[0]].name+'」。回想一下，那時候大家各自在想什麼？');
+  if(tugs>=5)out.push('這一路有 '+tugs+' 次兩邊同時按，最多的是「'+TIERS[per[0]].name+'」。回想一下，那時候大家各自在想什麼？');
   else if(tugs>0)out.push('兩邊同時按的情況只有 '+tugs+' 次，你們大概有先講好誰先動、誰等一下。');else out.push('一次拔河都沒有，你們是怎麼分好誰先按的？');
   const ps=Array.from({length:s.players},(_,i)=>[i+1,s.holdSec[i+1]||0]).sort((a,b)=>b[1]-a[1]);const hi=ps[0],lo=ps[ps.length-1];
   if(s.players>2&&hi[1]>lo[1]*2+3)out.push(PL[hi[0]].name+'按得最久，'+PL[lo[0]].name+'按得最少。按得少不一定是沒幫上忙，可能是一直在等時機，也可能是沒有機會說話，可以直接問本人。');
   else if(s.players===2&&hi[1]>lo[1]*2+3)out.push(PL[hi[0]].name+'按的時間是'+PL[lo[0]].name+'的兩倍多。路線本來就偏某些方向，還是有人比較常主動？');else out.push('每個人按的時間差不多，工作分得滿平均。');
+  if((s.hitTotal||0)>=8)out.push('一路撞牆 '+s.hitTotal+' 次。撞牆多半發生在轉彎前還是轉彎後？下一次誰可以早一點喊「慢」？');
   if(s.exhausts>0)out.push('有 '+s.exhausts+' 次有人按到沒力。沒力的那一刻，你有說出來嗎？隊友是怎麼知道的？');return out.map(t=>'<p>'+t+'</p>').join('');}
 const DISCUSS='<ul class="q"><li>哪一關你們最常同時說話？後來是怎麼決定誰先說的？</li><li>有沒有哪一刻，你很想直接幫別人按？你後來怎麼做？</li><li>如果再玩一次，你想換哪個號碼？為什麼？</li></ul>';
 const SIG='<div class="sig">本遊戲由Peiching開發，角色與情境均為虛構</div>';
-function cardFor(s){const L=LEVELS[Math.min(s.level,LEVELS.length-1)];
+function cardFor(s){const L=TIERS[Math.min(s.level,TIERS.length-1)];const route=s.maps&&s.maps.length?'・路線 '+ROUTE_NAME[s.maps[Math.min(s.level,TIERS.length-1)]]:'';
   switch(s.phase){
     case 'lobby':{const miss=Array.from({length:s.players},(_,i)=>i+1).filter(i=>!s.seats[i].taken);
       return {html:'<div class="eyebrow">等大家到齊</div><h2>一起歪一點</h2><p>每個人用自己的裝置選一個號碼。選了就不能再換，也不能替別人按。</p>'+(miss.length?'<p>還沒有人選：'+miss.map(i=>PL[i].icon+' '+PL[i].name).join('、')+'</p>':'<p>都到齊了，可以開始。</p>'),buttons:miss.length?[]:[['start','開始第一關','dark']]};}
-    case 'card':return {html:'<div class="eyebrow">第 '+(s.level+1)+' 關 / 共 '+LEVELS.length+' 關</div><h2>'+L.name+'</h2><p>'+L.tip+'</p>',buttons:[['go','出發','dark']]};
+    case 'card':return {html:'<div class="eyebrow">第 '+(s.level+1)+' 關 / 共 '+TIERS.length+' 關'+route+'</div><h2>'+L.name+'</h2><p>'+L.tip+'</p>',buttons:[['go','出發','dark']]};
     case 'paused':return {html:'<h2>暫停</h2><p>趁現在討論一下：下一步誰先按？要按多久？</p>',buttons:[['resume','繼續','dark'],['redo','這關重來','']]};
-    case 'clear':return {html:'<div class="eyebrow">第 '+(s.level+1)+' 關過關</div><h2>彈珠到家了</h2><p>用了 '+s.lvStat.time+' 秒，掉下去 '+s.lvStat.falls+' 次，兩邊拔河 '+s.lvStat.tugs+' 次。</p><div class="talk">'+talkOf(s.level,s.lvStat)+'</div><p class="sig">先花半分鐘聊一下再按下一關。</p>',buttons:[['next','下一關','dark']]};
-    case 'endA':{const used=TOTAL+s.retries*EXTRA-s.timeLeft;return {html:'<div class="eyebrow">結局</div><h2>五顆彈珠都回家了</h2><p>全部用了 '+Math.floor(used/60)+' 分 '+(used%60)+' 秒，一共掉下去 '+s.fallTotal+' 次。</p>'+statTable(s)+'<div class="eyebrow">每個人按住按鈕的時間</div>'+holdBars(s)+feedback(s)+'<div class="eyebrow">小組回顧</div>'+DISCUSS+SIG,buttons:[['again','回到等候區再玩一次','']]};}
+    case 'clear':return {html:'<div class="eyebrow">第 '+(s.level+1)+' 關過關</div><h2>彈珠到家了</h2><p>用了 '+s.lvStat.time+' 秒，掉洞 '+s.lvStat.falls+' 次，撞牆 '+(s.lvStat.hits||0)+' 次，兩邊拔河 '+s.lvStat.tugs+' 次。</p><div class="talk">'+talkOf(s.level,s.lvStat)+'</div><p class="sig">先花半分鐘聊一下再按下一關。</p>',buttons:[['next','下一關','dark']]};
+    case 'endA':{const used=TOTAL+s.retries*EXTRA-s.timeLeft;return {html:'<div class="eyebrow">結局</div><h2>八顆彈珠都回家了</h2><p>全部用了 '+Math.floor(used/60)+' 分 '+(used%60)+' 秒，一共掉洞 '+s.fallTotal+' 次、撞牆 '+(s.hitTotal||0)+' 次。</p>'+statTable(s)+'<div class="eyebrow">每個人按住按鈕的時間</div>'+holdBars(s)+feedback(s)+'<div class="eyebrow">小組回顧</div>'+DISCUSS+SIG,buttons:[['again','回到等候區再玩一次','']]};}
     case 'endB':return {html:'<div class="eyebrow">結局</div><h2>天黑了</h2><p>時間到，彈珠停在第 '+(s.level+1)+' 關「'+L.name+'」。</p>'+statTable(s)+'<div class="eyebrow">每個人按住按鈕的時間</div>'+holdBars(s)+'<div class="talk">卡最久的是哪一段？是方向不清楚、速度太快，還是大家同時在講話？先聊一分鐘再決定要不要再試。</div>'+SIG,buttons:[['retry','從這一關再試（多 4 分鐘）','dark'],['again','回到等候區','']]};}
   return null;}
 function mmss(t){t=Math.max(0,t);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
@@ -283,7 +292,7 @@ function teacher(){
       '<div class="row" style="justify-content:space-between"><button class="btn ghost" id="back">← 所有房間</button><span class="chip">'+fr.players+' 人</span></div>'+
       '<div><div class="eyebrow" style="color:var(--dim)">房間代碼</div><div class="code">'+fr.code+'</div></div>'+
       '<div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="qr" style="max-width:170px">'+qrSvg(joinUrl(fr.code))+'</div><div class="hint">用平板或手機的相機掃 QR code 加入。<br>'+net+'</div></div>'+
-      '<div class="stat">第 <b id="fLevel"></b> 關・剩 <b id="fTime"></b>・掉落 <b id="fFall"></b></div><div class="row" id="fSeats"></div><div id="fCard"></div><div class="row" id="fCtl"></div><div class="perm" data-perm="'+fr.code+'"></div></div></div></div>';
+      '<div class="stat">第 <b id="fLevel"></b> 關・剩 <b id="fTime"></b>・失敗 <b id="fFall"></b></div><div class="row" id="fSeats"></div><div id="fCard"></div><div class="row" id="fCtl"></div><div class="perm" data-perm="'+fr.code+'"></div></div></div></div>';
     return '<div class="wrap"><div class="top"><div><h1>一起歪一點・老師畫面</h1>'+SIG+'</div><div class="net">'+net+'</div></div>'+
       '<div class="row" style="margin-bottom:10px"><span>開一間新房間：</span><button class="btn" data-new="4">4 人</button><button class="btn" data-new="3">3 人</button><button class="btn" data-new="2">2 人</button></div>'+
       '<p class="hint" style="margin:0 0 14px">一組開一間，學生掃自己那一組的 QR code。點「投影這一間」放大給全班看。<b style="color:var(--ink)">上課中請不要重新整理或關掉這個分頁</b>，房間都在這個分頁裡，關掉就會消失。</p>'+
@@ -302,7 +311,7 @@ function teacher(){
     if(force||key!==shellKey){shellKey=key;fCardKey='';app.innerHTML=shell();}
     const fr=focus&&snaps.find(r=>r.code===focus);
     if(fr){const cv=$('#bigBoard');drawBoard(cv,fr);cv.style.transform=tilt(fr);
-      $('#fLevel').textContent=fr.level+1;$('#fTime').textContent=mmss(fr.timeLeft);$('#fTime').style.color=fr.timeLeft<60?'var(--warn)':'';$('#fFall').textContent=fr.fallTotal;
+      $('#fLevel').textContent=fr.level+1;$('#fTime').textContent=mmss(fr.timeLeft);$('#fTime').style.color=fr.timeLeft<60?'var(--warn)':'';$('#fFall').textContent=fr.fallTotal+(fr.hitTotal||0);
       const sk=JSON.stringify(fr.seats);if($('#fSeats').dataset.k!==sk){$('#fSeats').dataset.k=sk;$('#fSeats').innerHTML=seatChips(fr,true);}
       const c=cardFor(fr);const ck=fr.phase+fr.level+(c?c.html:'');
       if(ck!==fCardKey){fCardKey=ck;$('#fCard').innerHTML=c?'<div class="card">'+c.html+'</div>':'<div class="hint">遊戲進行中。按鈕只在學生的裝置上；木盤邊緣亮起的顏色，就是誰正在按。</div>';
@@ -325,7 +334,8 @@ function teacher(){
   });
   window.addEventListener('beforeunload',e=>{if(rooms.size){e.preventDefault();e.returnValue='';}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&[...rooms.values()].some(r=>r.phase==='play'))document.title='⚠ 請切回這個分頁｜一起歪一點';else document.title='一起歪一點';});
-  window.__T={rooms,get snaps(){return snaps;},get peerState(){return peerState;},hostId,joinUrl};
+  window.__T={rooms,get snaps(){return snaps;},get peerState(){return peerState;},hostId,joinUrl,
+    sim:(code,sec,now)=>{const r=rooms.get(code);const n=Math.round(sec*120);for(let i=0;i<n;i++)tick(r,1/120,now);},stopLoop:()=>clearInterval(hostTimer),act:(code,a)=>doAction(rooms.get(code),a,{teacher:true})};
 }
 
 /* ================= 學生畫面 ================= */
