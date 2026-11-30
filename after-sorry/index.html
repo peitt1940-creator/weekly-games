@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>對不起之後</title>
+<style>
+:root{
+  --bg:#f6efe3;--ink:#3a2f28;--panel:#fffaf2;--line:#d8c8b0;--muted:#7d6e60;
+  --accent:#d9774b;--accent-ink:#fff;--ok:#5b8c7a;--chip:#f1e4cf;--gold:#b8901c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#1f1b18;--ink:#f1e8dc;--panel:#2b2520;--line:#4a3f35;--muted:#b3a593;--chip:#3a322b}
+}
+:root[data-theme="dark"]{--bg:#1f1b18;--ink:#f1e8dc;--panel:#2b2520;--line:#4a3f35;--muted:#b3a593;--chip:#3a322b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;display:block;background:#2a2420}
+#hud{position:fixed;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none;z-index:5}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+#clock{font-weight:700;font-variant-numeric:tabular-nums}
+#clock.late{color:#c0392b}
+#goal{font-size:13px;max-width:100%}
+#bag{display:flex;gap:4px;flex-wrap:wrap}
+#bag .pill{font-size:12px;padding:3px 8px}
+#tasks{width:100%;display:flex;gap:4px;flex-wrap:wrap}
+#tasks span{font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px;opacity:.92}
+#tasks span.done{text-decoration:line-through;color:var(--muted)}
+#toast{position:fixed;left:50%;top:92px;transform:translateX(-50%);background:#3a2f28;color:#fff6e8;padding:8px 14px;border-radius:10px;font-size:14px;z-index:20;opacity:0;transition:opacity .3s;max-width:88vw;text-align:center;pointer-events:none;white-space:pre-line}
+#toast.show{opacity:1}
+#dlg{position:fixed;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px 14px 10px;z-index:10;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#dlg .who{font-weight:700;color:var(--accent);font-size:14px;margin-bottom:4px;min-height:1em}
+#dlg .txt{font-size:17px;line-height:1.6;white-space:pre-wrap}
+#dlg .opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+button{font:inherit;cursor:pointer}
+.opt{text-align:left;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px}
+.opt:hover{border-color:var(--accent)}
+.next{display:block;margin:6px 0 0 auto;background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:6px 16px;font-size:15px}
+#pad{position:fixed;left:12px;bottom:14px;width:150px;height:150px;z-index:6}
+#pad button{position:absolute;width:50px;height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(40,32,26,.55);color:#fff;font-size:22px;touch-action:none}
+#pad .u{left:50px;top:0}#pad .d{left:50px;top:100px}#pad .l{left:0;top:50px}#pad .r{left:100px;top:50px}
+#act{position:fixed;right:16px;bottom:34px;width:76px;height:76px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:18px;font-weight:700;z-index:6;box-shadow:0 3px 8px rgba(0,0,0,.3);touch-action:none}
+.screen{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 16px;touch-action:pan-y}
+.card{max-width:620px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 20px;box-shadow:0 4px 14px rgba(0,0,0,.12);-webkit-user-select:text;user-select:text}
+.card h1{margin:0 0 6px;font-size:30px}
+.card h2{margin:0 0 10px;font-size:24px}
+.card .sub{color:var(--muted);margin:0 0 14px}
+.card p{line-height:1.7;margin:8px 0}
+.card ul{padding-left:20px;line-height:1.7}
+.big{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:12px 22px;font-size:18px;margin-top:10px}
+.sign{font-size:13px;color:var(--muted);margin-top:18px;border-top:1px dashed var(--line);padding-top:10px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px;margin:10px 0}
+.stat b{color:var(--muted);font-weight:600}
+.quote{background:var(--chip);border-radius:10px;padding:10px 12px;line-height:1.7;margin:8px 0}
+.refl{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#builder{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:15;display:none;align-items:flex-end;justify-content:center;padding:8px}
+#builder .box{background:var(--panel);border-radius:14px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:14px;border:2px solid var(--line)}
+#builder h3{margin:0 0 4px;font-size:18px}
+#builder .hint{font-size:13px;color:var(--muted);margin:0 0 8px}
+.grp{margin:8px 0}
+.grp .lab{font-size:13px;color:var(--muted);margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:15px;text-align:left}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip.new::after{content:" 新";font-size:11px;color:var(--gold);font-weight:700}
+.chip.on.new::after{color:#fff}
+#preview{background:var(--chip);border-radius:10px;padding:10px;margin:10px 0;line-height:1.7;min-height:3em}
+@media (min-width:900px){#pad,#act{opacity:.85}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <span class="pill" id="clock">10:10</span>
+  <span class="pill" id="goal">目標：12:30 前，讓麻糬回到川堂的展覽桌上</span>
+  <div id="bag"></div>
+  <div id="tasks"></div>
+</div>
+<div id="toast"></div>
+<div id="dlg"><div class="who"></div><div class="txt"></div><div class="opts"></div></div>
+<div id="pad"><button class="u" data-d="0,-1">▲</button><button class="l" data-d="-1,0">◀</button><button class="r" data-d="1,0">▶</button><button class="d" data-d="0,1">▼</button></div>
+<button id="act">查看</button>
+<div id="builder"><div class="box">
+  <h3>你想怎麼跟小禾說？</h3>
+  <p class="hint">每一排選一個。沒想好的可以選「不說」。</p>
+  <div id="bgroups"></div>
+  <div id="preview"></div>
+  <button class="big" id="bsay" style="width:100%">說出口</button>
+</div></div>
+
+<div class="screen" id="start"><div class="card">
+  <h1>對不起之後</h1>
+  <p class="sub">撞壞了別人的東西，接下來呢？</p>
+  <p>今天上午是全校的佈展時間。你在美勞教室搬作品的時候，背包撞到桌子，把小禾做了很久的紙黏土貓「麻糬」撞到地上。</p>
+  <p>12:30 以前，作品要送到川堂的展覽桌上。</p>
+  <ul>
+    <li>電腦：方向鍵或 WASD 移動，空白鍵／Enter 查看與說話</li>
+    <li>手機平板：左下十字鍵移動，右下「查看」</li>
+    <li>走路和說話都會花時間，畫面左上角是現在的時間</li>
+    <li>學校裡有些地方，要走近才看得到</li>
+    <li>大約 10 分鐘可以玩完</li>
+  </ul>
+  <button class="big" id="go">開始</button>
+  <div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>
+</div></div>
+<div class="screen" id="end" style="display:none"><div class="card" id="endcard"></div></div>
+
+<script>
+(()=>{
+'use strict';
+// ====== 地圖 ======
+const W=44,H=28;
+const G=n=>','.repeat(n);
+const RAW=[
+'############################################',
+'#666.......#........#......B2222#........###',
+'#CCC.......#..==..==#......B2BBB#.======.###',
+'#.==..==...#........#......22BBB#........33#',
+'#.==..==...#..==..==#......B2BBB#........#3#',
+'#..........#........#......B2222#........#3#',
+'#####.#########.########.###########.#####3#',
+'#........................................#3#',
+'#........................................#3#',
+'#SS...#########............###KKK5KK######3#',
+'#SS...#########............######5########3#',
+'#11...#########............######55#######3#',
+'#11############............###############3#',
+'##################......##################3#',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T,,TTT4TTT'+G(33)+'T',
+'T,,T444TTT'+G(33)+'T',
+'T,,T4TTTTT'+G(33)+'T',
+'T,,TTTTTTT'+G(33)+'T',
+'T,,TTTTTTT'+G(33)+'T',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T'+G(42)+'T',
+'T'.repeat(44)
+];
+const MAP=RAW.map(r=>r.split(''));
+for(let x=16;x<=38;x++){if(MAP[19][x]===',')MAP[19][x]='~';if(MAP[25][x]===',')MAP[25][x]='~';}
+for(let y=19;y<=25;y++){MAP[y][16]='~';MAP[y][38]='~';}
+[[12,16],[13,24],[41,25],[2,25],[27,17]].forEach(([x,y])=>MAP[y][x]='T');
+const BLOCK=new Set(['#','T','=','B','K','S','C']);
+const SECRET_INFO={
+ 1:{name:'樓梯下的小門',hint:'樓梯下面這塊牆……好像是一扇小門？',dis:'#'},
+ 2:{name:'書櫃後的走道',hint:'這個書櫃中間，怎麼有一條縫？',dis:'B'},
+ 3:{name:'布簾後的窄巷',hint:'牆邊的布簾後面，好像有風吹進來。',dis:'#'},
+ 4:{name:'樹叢的缺口',hint:'樹叢這裡有一個缺口。',dis:'T'},
+ 5:{name:'鞋櫃後面',hint:'這個鞋櫃好像可以推開一點。',dis:'K'},
+ 6:{name:'美勞櫃後的小隔間',hint:'櫃子後面好像有空隙。',dis:'#'}
+};
+const isSecret=(x,y)=>/[1-6]/.test(MAP[y]&&MAP[y][x]);
+const secretId=(x,y)=>+MAP[y][x];
+const revealed=new Set();
+const key=(x,y)=>x+','+y;
+
+// ====== 時間 ======
+const START=610, DISCOVER=645, DEADLINE=750, STEP=0.5;
+const hhmm=t=>{t=Math.floor(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+
+// ====== 角色與物件 ======
+const NPC0={
+ he:{name:'小禾',x:30,y:16,c:'#e07a8a',h:'#3b2a20'},
+ le:{name:'小樂',x:10,y:7,c:'#f0b44c',h:'#2b2018',small:1},
+ wu:{name:'吳老師',x:13,y:3,c:'#6c8fb5',h:'#555'},
+ lib:{name:'圖書室阿姨',x:22,y:2,c:'#9b7bb8',h:'#777'},
+ cook:{name:'廚房阿姨',x:35,y:3,c:'#f4f4f4',h:'#444'},
+ qing:{name:'阿晴',x:40,y:21,c:'#5aa36b',h:'#2b2018'},
+ xu:{name:'許老師',x:20,y:10,c:'#c76b5a',h:'#333'},
+ yun:{name:'小芸學姊',x:31,y:1,c:'#7a8cc7',h:'#1d1d1d',secret:1}
+};
+const OBJ0={
+ cat:{name:'小禾的位子',x:7,y:3,kind:'cat'},
+ sink:{name:'洗手台',x:30,y:15,kind:'sink'},
+ bowl:{name:'舊陶碗',x:1,y:12,kind:'bowl',secret:1},
+ glue2:{name:'小隔間',x:1,y:1,kind:'glue',secret:1},
+ table:{name:'展覽桌',x:22,y:10,kind:'table'}
+};
+const LABELS=[['美勞教室',6,5],['辦公室',16,1],['圖書室',23,5],['廚房',37,5],['走廊',20,7],['樓梯',4,9],['川堂',20,12],['操場',27,22],['洗手台',30,14],['花圃',6,16]];
+
+let S,NPC,OBJ;
+function reset(){
+ S={t:START,x:5,y:4,fx:0,fy:1,told:false,discovered:false,proactive:false,readyAt:0,
+    clay:false,glue:false,pick:false,gold:false,knowRepair:false,clueTwo:false,clueGma:false,
+    repaired:false,goldUsed:false,carrying:false,delivered:false,ended:false,
+    attempts:0,stones:0,apology:null,apologyText:'',pushy:false,toldTeacher:false,
+    found:new Set(),dead:new Set(),met:new Set(),wrongSteps:0,yunTalk:null,leTalked:false,firstSecret:false,qingTalked:false};
+ NPC=JSON.parse(JSON.stringify(NPC0));OBJ=JSON.parse(JSON.stringify(OBJ0));
+ revealed.clear();
+}
+reset();
+
+// ====== 畫面 ======
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+let TS=36,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';TS=Math.round(Math.max(28,Math.min(46,Math.min(innerWidth/11,innerHeight/10))));}
+addEventListener('resize',()=>{resize();draw();});resize();
+const COL={'#':'#7a6a5a','.':'#efe3cc',',':'#a9c98a','T':'#5d8a4e','=':'#b88a5a','B':'#8b5e3c','K':'#a58f6f','S':'#c9b79a','C':'#9c7b5b','~':'#d9a679'};
+function tileAt(x,y){const c=MAP[y][x];if(/[1-6]/.test(c)){if(revealed.has(key(x,y)))return 'r'+c;return SECRET_INFO[c].dis;}return c;}
+function drawTile(c,px,py,s,x,y){
+ if(c[0]==='r'){const id=c[1];ctx.fillStyle=id==='4'?'#b9d9a0':(id==='3'?'#d9cfbf':'#e2d6ee');ctx.fillRect(px,py,s,s);
+   ctx.strokeStyle='rgba(120,90,160,.35)';ctx.setLineDash([3,3]);ctx.strokeRect(px+1.5,py+1.5,s-3,s-3);ctx.setLineDash([]);return;}
+ ctx.fillStyle=COL[c]||'#000';ctx.fillRect(px,py,s,s);
+ if(c==='#'){ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(px,py+s*.75,s,s*.25);}
+ else if(c==='.'){ctx.strokeStyle='rgba(120,90,60,.08)';ctx.strokeRect(px+.5,py+.5,s-1,s-1);}
+ else if(c==='T'){ctx.fillStyle='#4a7a3e';ctx.beginPath();ctx.arc(px+s/2,py+s/2,s*.45,0,7);ctx.fill();ctx.fillStyle='#6aa055';ctx.beginPath();ctx.arc(px+s*.4,py+s*.4,s*.22,0,7);ctx.fill();}
+ else if(c==='B'){ctx.fillStyle='#6b4528';for(let i=0;i<3;i++)ctx.fillRect(px,py+i*s/3+s/3-3,s,3);const bc=['#c0504d','#4f81bd','#9bbb59','#f2c14e'];for(let i=0;i<4;i++){ctx.fillStyle=bc[(x+y+i)%4];ctx.fillRect(px+3+i*s/4.5,py+4,s/7,s/3-8);}}
+ else if(c==='='){ctx.fillStyle='#a37548';ctx.fillRect(px+2,py+2,s-4,s-4);}
+ else if(c==='K'){ctx.strokeStyle='#7d6a50';ctx.strokeRect(px+3,py+3,s-6,s-6);ctx.beginPath();ctx.moveTo(px+s/2,py+3);ctx.lineTo(px+s/2,py+s-3);ctx.stroke();}
+ else if(c==='S'){ctx.fillStyle='#b3a07f';for(let i=0;i<4;i++)ctx.fillRect(px,py+i*s/4,s,2);}
+ else if(c==='C'){ctx.fillStyle='#7f6247';ctx.fillRect(px+3,py+3,s-6,s-6);ctx.fillStyle='#d8c08a';ctx.fillRect(px+s/2-2,py+s/2-2,4,4);}
+ else if(c==='~'){ctx.fillStyle='#e8c29c';ctx.fillRect(px,py+s/2-1,s,2);}
+}
+function drawPerson(px,py,s,p,face){
+ const sc=p.small?0.8:1;const cx=px+s/2,by=py+s*.92;
+ ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(cx,by,s*.3,s*.1,0,0,7);ctx.fill();
+ ctx.fillStyle=p.c;ctx.fillRect(cx-s*.22*sc,by-s*.5*sc,s*.44*sc,s*.42*sc);
+ ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(cx,by-s*.62*sc,s*.2*sc,0,7);ctx.fill();
+ ctx.fillStyle=p.h;ctx.beginPath();ctx.arc(cx,by-s*.68*sc,s*.2*sc,Math.PI,0);ctx.fill();
+ if(face){ctx.fillStyle='#222';ctx.fillRect(cx-s*.08+face[0]*s*.05,by-s*.62*sc,2.5,2.5);ctx.fillRect(cx+s*.06+face[0]*s*.05,by-s*.62*sc,2.5,2.5);}
+}
+function visible(e){return !e.secret||revealed.has(key(e.x,e.y));}
+function draw(){
+ const s=TS*DPR;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#2a2420';ctx.fillRect(0,0,cv.width,cv.height);
+ const vw=cv.width/s,vh=cv.height/s;
+ let camX=S.x+.5-vw/2,camY=S.y+.5-vh/2;
+ camX=Math.max(-0.5,Math.min(W-vw+0.5,camX));camY=Math.max(-1.5,Math.min(H-vh+2.5,camY));
+ if(vw>W+1)camX=(W-vw)/2;if(vh>H+4)camY=(H-vh)/2;
+ const x0=Math.floor(camX),y0=Math.floor(camY);
+ for(let y=y0;y<=y0+vh+1;y++)for(let x=x0;x<=x0+vw+1;x++){
+   if(x<0||y<0||x>=W||y>=H)continue;
+   drawTile(tileAt(x,y),Math.round((x-camX)*s),Math.round((y-camY)*s),Math.ceil(s),x,y);
+ }
+ ctx.font=`bold ${Math.round(s*.32)}px sans-serif`;ctx.textAlign='center';
+ for(const [t,x,y] of LABELS){ctx.fillStyle='rgba(90,70,50,.38)';ctx.fillText(t,(x-camX+.5)*s,(y-camY+.7)*s);}
+ for(const k in OBJ){const o=OBJ[k];if(!visible(o))continue;const px=(o.x-camX)*s,py=(o.y-camY)*s;
+   if(o.kind==='cat'){ if(!S.repaired){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px+s/2,py+s*.55,s*.22,0,7);ctx.fill();ctx.fillStyle='#f0a0a0';ctx.fillRect(px+s*.62,py+s*.68,s*.12,s*.08);} }
+   else if(o.kind==='sink'){ctx.fillStyle='#bfd3dd';ctx.fillRect(px+3,py+s*.3,s-6,s*.5);ctx.fillStyle='#8aa';ctx.fillRect(px+s/2-2,py+s*.15,4,s*.2);}
+   else if(o.kind==='bowl'){ctx.fillStyle='#c9b08a';ctx.beginPath();ctx.arc(px+s/2,py+s*.5,s*.28,0,Math.PI);ctx.fill();ctx.strokeStyle='#e0b622';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+s*.35,py+s*.52);ctx.lineTo(px+s*.5,py+s*.68);ctx.lineTo(px+s*.6,py+s*.6);ctx.stroke();ctx.lineWidth=1;}
+   else if(o.kind==='glue'){ctx.fillStyle='#fff';ctx.fillRect(px+s*.38,py+s*.3,s*.24,s*.45);ctx.fillStyle='#e67e22';ctx.fillRect(px+s*.42,py+s*.2,s*.16,s*.12);}
+   else if(o.kind==='table'){ctx.fillStyle='#a37548';ctx.fillRect(px+2,py+s*.3,s-4,s*.5);if(S.delivered){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px+s/2,py+s*.35,s*.18,0,7);ctx.fill();}}
+ }
+ for(const k in NPC){const n=NPC[k];if(!visible(n))continue;const px=(n.x-camX)*s,py=(n.y-camY)*s;drawPerson(px,py,s,n,[0]);
+   ctx.font=`${Math.round(s*.28)}px sans-serif`;const w=ctx.measureText(n.name).width+8;ctx.fillStyle='rgba(255,250,242,.9)';ctx.fillRect(px+s/2-w/2,py-s*.28,w,s*.32);ctx.fillStyle='#3a2f28';ctx.fillText(n.name,px+s/2,py-s*.04);}
+ const ppx=(S.x-camX)*s,ppy=(S.y-camY)*s;drawPerson(ppx,ppy,s,{c:'#4f7cac',h:'#2a1d14'},[S.fx]);
+ if(S.carrying){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ppx+s*.75,ppy+s*.45,s*.14,0,7);ctx.fill();if(S.goldUsed){ctx.strokeStyle='#e0b622';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ppx+s*.7,ppy+s*.38);ctx.lineTo(ppx+s*.8,ppy+s*.5);ctx.stroke();ctx.lineWidth=1;}}
+}
+
+// ====== HUD ======
+const $=id=>document.getElementById(id);
+function hud(){
+ const c=$('clock');c.textContent=hhmm(S.t);c.classList.toggle('late',S.t>=DEADLINE-20);
+ const bag=[];if(S.clay)bag.push('紙黏土');if(S.glue)bag.push('白膠');if(S.pick)bag.push('牙籤');if(S.gold)bag.push('金色顏料');if(S.carrying)bag.push('修好的麻糬');
+ $('bag').innerHTML=bag.map(b=>`<span class="pill">${b}</span>`).join('');
+ const t=[['讓小禾知道發生什麼事',S.told]];
+ if(S.knowRepair)t.push([`修補材料 ${[S.clay,S.glue,S.pick].filter(Boolean).length}/3`,S.clay&&S.glue&&S.pick]);
+ if(S.told)t.push(['和小禾一起修',S.repaired]);
+ if(S.repaired)t.push(['送到川堂',S.delivered]);
+ $('tasks').innerHTML=t.map(([a,d])=>`<span class="${d?'done':''}">${a}</span>`).join('');
+}
+let toastT;
+function toast(m,ms=2600){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms);}
+
+// ====== 對話 ======
+let busy=false;const dlg=$('dlg');
+function showDlg(who,txt){dlg.style.display='block';dlg.querySelector('.who').textContent=who||'';dlg.querySelector('.txt').textContent=txt;dlg.querySelector('.opts').innerHTML='';}
+let advance=null;
+function say(who,txt){return new Promise(res=>{showDlg(who,txt);const b=document.createElement('button');b.className='next';b.textContent='下一句 ▶';b.onclick=()=>{advance=null;res();};dlg.querySelector('.opts').appendChild(b);advance=b.onclick;});}
+function choose(who,txt,opts){return new Promise(res=>{showDlg(who,txt);advance=null;const box=dlg.querySelector('.opts');opts.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=o;b.onclick=()=>res(i);box.appendChild(b);});});}
+const N=t=>say('',t);
+async function run(fn){if(busy||S.ended)return;busy=true;try{await fn();}finally{dlg.style.display='none';busy=false;hud();draw();checkEvents();}}
+
+// ====== 時間與事件 ======
+function spend(m){S.t+=m;}
+function placeHe(){if(S.x===8&&S.y===4){NPC.he.x=9;NPC.he.y=3;}else{NPC.he.x=8;NPC.he.y=4;}}
+function checkEvents(){
+ if(busy||S.ended)return;
+ if(S.t>=DISCOVER&&!S.told&&!S.discovered){S.discovered=true;placeHe();toast('美勞教室那邊，傳來一聲小小的「啊……」',3200);}
+ if(S.t>=DEADLINE){endTimeout();}
+}
+
+// ====== 移動 ======
+function blocked(x,y){
+ if(x<0||y<0||x>=W||y>=H)return true;
+ const c=MAP[y][x];if(BLOCK.has(c))return true;
+ for(const k in NPC){const n=NPC[k];if(n.x===x&&n.y===y)return true;}
+ for(const k in OBJ){const o=OBJ[k];if(o.x===x&&o.y===y)return true;}
+ return false;
+}
+function tryMove(dx,dy){
+ if(busy||S.ended||!started)return false;
+ S.fx=dx;S.fy=dy;const nx=S.x+dx,ny=S.y+dy;
+ if(blocked(nx,ny)){draw();return false;}
+ S.x=nx;S.y=ny;spend(STEP);reveal();stepTriggers();hud();draw();checkEvents();return true;
+}
+function reveal(){
+ const newIds=new Set();
+ const mark=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return;if(isSecret(x,y)&&!revealed.has(key(x,y))){revealed.add(key(x,y));newIds.add(secretId(x,y));}};
+ [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>mark(S.x+a,S.y+b));
+ if(isSecret(S.x,S.y)){for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)mark(S.x+a,S.y+b);}
+ for(const id of newIds){if(!S.met.has('s'+id)){S.met.add('s'+id);
+   if(!S.firstSecret){S.firstSecret=true;toast(SECRET_INFO[id].hint+'\n（學校裡有些地方，要走近才看得到。）',3600);}else toast(SECRET_INFO[id].hint);}}
+}
+function stepTriggers(){
+ const k=key(S.x,S.y);
+ if(k==='31,5'&&!S.dead.has('mag')){S.dead.add('mag');run(async()=>{await N('書櫃走道的盡頭，只有一疊舊雜誌，什麼都沒有。');await N('這條路是死路，回頭吧。');});}
+ if(k==='4,19'&&!S.dead.has('snail')){S.dead.add('snail');run(async()=>{await N('樹叢最裡面，只有一隻蝸牛慢慢爬過一片缺了一角的葉子。');await N('這裡沒有路了。');});}
+ if(k==='34,11'&&!S.dead.has('sock')){S.dead.add('sock');run(async()=>{await N('鞋櫃後面只有灰塵，和一隻不知道是誰的襪子。');});}
+ if(k==='42,8'&&!S.found.has('alley')){S.found.add('alley');toast('這條窄巷一直往前延伸……一頭是廚房，另一頭通到操場邊！',3400);}
+}
+
+// ====== 互動 ======
+function targetAt(x,y){
+ for(const k in NPC){const n=NPC[k];if(n.x===x&&n.y===y&&visible(n))return['npc',k];}
+ for(const k in OBJ){const o=OBJ[k];if(o.x===x&&o.y===y&&visible(o))return['obj',k];}
+ return null;
+}
+function interact(){
+ if(S.ended||!started)return;
+ if(busy){if(advance)advance();return;}
+ let t=targetAt(S.x+S.fx,S.y+S.fy);
+ if(!t)for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]]){t=targetAt(S.x+a,S.y+b);if(t){S.fx=a;S.fy=b;break;}}
+ if(!t){toast('附近沒有可以查看的東西');return;}
+ const [type,k]=t;
+ if(type==='npc')run(()=>TALK[k]());else run(()=>LOOK[k]());
+}
+
+// ====== 道歉組句 ======
+const SLOTS=[
+ {id:'A',lab:'1. 發生了什麼事',opts:[
+   {v:'a1',t:'我剛剛轉身的時候，背包撞到桌子，把你的貓撞到地上，耳朵斷了。'},
+   {v:'a2',t:'你的貓壞掉了。'},
+   {v:'a3',t:'桌子太擠了，我一轉身它就掉下去了。'}]},
+ {id:'B',lab:'2. 我知道這對你……',opts:[
+   {v:'b0',t:'（不說）'},
+   {v:'b1',t:'你一定很生氣。'},
+   {v:'b2',t:'你做了兩個禮拜。',need:'clueTwo'},
+   {v:'b3',t:'這是你要拍給阿嬤看的。',need:'clueGma'}]},
+ {id:'C',lab:'3. 我可以……',opts:[
+   {v:'c0',t:'（不說）'},
+   {v:'c1',t:'我去找材料，陪你一起修。'},
+   {v:'c2',t:'我買一個新的賠你。'}]},
+ {id:'D',lab:'4. 以後……',opts:[
+   {v:'d0',t:'（不說）'},
+   {v:'d1',t:'以後搬東西，我會先把背包放下。'},
+   {v:'d2',t:'我以後都不進美勞教室了。'}]}
+];
+function sentence(sel){
+ let s='對不起。';
+ for(const sl of SLOTS){const o=sl.opts.find(o=>o.v===sel[sl.id]);if(o&&!o.t.startsWith('（'))s+=o.t;}
+ return s;
+}
+function builder(){
+ return new Promise(res=>{
+  const sel={A:null,B:'b0',C:'c0',D:'d0'};
+  const g=$('bgroups');g.innerHTML='';
+  SLOTS.forEach(sl=>{
+   const d=document.createElement('div');d.className='grp';d.innerHTML=`<div class="lab">${sl.lab}</div>`;
+   const ch=document.createElement('div');ch.className='chips';
+   sl.opts.filter(o=>!o.need||S[o.need]).forEach(o=>{const b=document.createElement('button');b.className='chip'+(o.need?' new':'')+(sel[sl.id]===o.v?' on':'');b.textContent=o.t;b.dataset.v=o.v;
+     b.onclick=()=>{sel[sl.id]=o.v;ch.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.v===o.v));upd();};ch.appendChild(b);});
+   d.appendChild(ch);g.appendChild(d);
+  });
+  const btn=$('bsay');
+  function upd(){$('preview').textContent=sel.A?sentence(sel):'（先選第 1 排：發生了什麼事）';btn.disabled=!sel.A;btn.style.opacity=sel.A?1:.5;}
+  upd();$('builder').style.display='flex';
+  btn.onclick=()=>{if(!sel.A)return;$('builder').style.display='none';res(sel);};
+ });
+}
+
+async function apologyFlow(proactive){
+ while(true){
+  S.attempts++;
+  const sel=await builder();
+  const text=sentence(sel);
+  await say('你',text);spend(1);
+  if(sel.A==='a1'||S.attempts>=3){
+    if(sel.A!=='a1'){await N('你停下來，深呼吸，把剛剛發生的事從頭說了一次：背包、桌子、掉下去的貓。');sel.A='a1';}
+    S.apology=sel;S.apologyText=sentence(sel);break;
+  }
+  if(sel.A==='a2'){await say('小禾','壞掉了？什麼壞掉了？怎麼會壞掉？');await N('她好像還不知道到底發生了什麼事。再說一次？');}
+  else{await say('小禾','所以……是桌子的錯喔？');await N('你看到她的眉頭皺了起來。再說一次？');}
+ }
+ S.told=true;S.proactive=proactive;
+ if(proactive){await N('小禾跟你一起走回美勞教室。看到桌上的貓，她好一陣子都沒有說話。');}
+ const a=S.apology;
+ if(a.B==='b2'||a.B==='b3'){await N('小禾咬著嘴唇，眼睛紅紅的。');await say('小禾',a.B==='b3'?'……你怎麼知道是要給阿嬤看的。':'……對啊，兩個禮拜。');}
+ else if(a.B==='b1'){await say('小禾','……你知道就好。');}
+ else await N('小禾低著頭，摸著斷掉的耳朵。');
+ if(a.C==='c2')await say('小禾','新的就不是我做的那一隻了。');
+ if(a.D==='d2')await say('小禾','……也不用這樣啦。');
+ await say('小禾','你先不要跟我講話。我想自己待一下。');
+ const r=await choose('你','',['好，我等一下再來找你。','你不要生氣了啦！']);
+ S.readyAt=S.t+15;
+ if(r===1){S.pushy=true;S.readyAt+=5;await say('小禾','你這樣講，我更煩。');}
+ else await say('小禾','……嗯。');
+ placeHe();
+ await N('小禾坐回美勞教室的位子上。現在先讓她自己待一下吧。');
+}
+
+async function repairFlow(){
+ const a=S.apology;
+ if(a&&a.C==='c2'&&!S.met.has('newTalk')){S.met.add('newTalk');await say('小禾','我不要新的。我想要這一隻。……可以修嗎？');}
+ if(!S.knowRepair){await say('小禾','可是要怎麼修？我不知道。');await say('你','我去問吳老師。');return;}
+ const miss=[];if(!S.clay)miss.push('紙黏土');if(!S.glue)miss.push('白膠');if(!S.pick)miss.push('牙籤');
+ if(miss.length){await say('小禾','吳老師說要用的東西，還缺'+miss.join('、')+'。');return;}
+ await say('小禾',a&&a.C==='c1'?'你說要陪我修……好，我們一起修。':'……東西都找到了喔？那我們一起修。');
+ const STEPS={glue:'在斷掉的地方塗白膠',pick:'插一根牙籤，把耳朵接回去',clay:'用新的紙黏土補尾巴的裂縫',smooth:'沾一點水，把接縫抹平'};
+ const done=new Set();
+ while(done.size<4){
+  const left=Object.keys(STEPS).filter(k=>!done.has(k));
+  const i=await choose('小禾',done.size?'接下來呢？':'先做哪一步？',left.map(k=>STEPS[k]));
+  const k=left[i];
+  if(k==='pick'&&!done.has('glue')){S.wrongSteps++;spend(2);await say('小禾','牙籤插好了，可是耳朵一放手就轉來轉去……要先塗白膠啦。');continue;}
+  if(k==='smooth'&&!(done.has('pick')&&done.has('clay'))){S.wrongSteps++;spend(2);await say('小禾','還有地方沒補好耶，現在抹平，等一下又要重弄。');continue;}
+  done.add(k);
+  if(k==='glue')await N('小禾擠了一點白膠在斷面上，你幫忙扶著貓。');
+  if(k==='pick')await N('你把牙籤插進耳朵，小禾慢慢把它對準，按住。');
+  if(k==='clay')await N('小禾捏了一小塊紙黏土，你幫她按進尾巴的裂縫。');
+  if(k==='smooth')await N('你們一人抹一邊。耳朵站起來了，只是看得到一條細細的線。');
+ }
+ spend(10);
+ if(S.gold){
+  const g=await choose('你','你想起樓梯下面那個有金色裂痕的碗。',['跟小禾說那個碗的事','不說，這樣就好']);
+  if(g===0){await say('你','樓梯下面有一個舊碗，破掉的地方用金色補起來，看起來像一條河。');await say('小禾','金色的裂痕？……我想試試看。');spend(3);S.goldUsed=true;
+    await N('小禾用金色顏料，沿著耳朵和尾巴的裂縫細細描了一圈。');await say('小禾','麻糬身上有一條金色的河了。');}
+ }
+ S.repaired=true;S.carrying=true;
+ await say('小禾','你先拿去川堂吧，我把名牌寫好就過去。');
+}
+
+// ====== 對話腳本 ======
+const TALK={
+ async he(){
+  spend(1);
+  if(S.repaired){await say('小禾',S.delivered?'謝謝你。':'快拿去川堂啦，許老師在等。');return;}
+  if(!S.told&&!S.discovered){
+    const r=await choose('小禾','怎麼了？你跑得好喘。',['我有件事要跟你說……','沒事，我來洗手。']);
+    if(r===0)await apologyFlow(true);else await say('小禾','喔。');
+    return;
+  }
+  if(!S.told&&S.discovered){
+    await N('小禾坐在位子上，手裡捏著斷掉的耳朵。');
+    const r=await choose('小禾','你知道……是誰弄的嗎？',['……是我。','我不知道。']);
+    if(r===0)await apologyFlow(false);else{S.stones++;await say('小禾','……喔。');await N('你走開的時候，心裡好像多了一顆小石頭。');}
+    return;
+  }
+  if(S.t<S.readyAt){await say('小禾','我還不想講話。');await N('也許先去做別的事，等一下再來。');return;}
+  await repairFlow();
+ },
+ async le(){
+  spend(1);
+  if(S.repaired){await say('小樂','修好了！耳朵站起來了耶。');return;}
+  if(S.told){const r=await choose('小樂','你跟她說了喔？她有很生氣嗎？',['有，她要自己待一下。','她都沒說話。']);
+    await say('小樂',r===0?'那等一下再去找她。我生氣的時候，也不想有人一直跟我講話。':'沒說話喔……我姊姊生氣也是這樣，過一下就會講了。');return;}
+  if(!S.leTalked){S.leTalked=true;await say('小樂','我剛剛在門口……有看到喔。');
+    const r=await choose('小樂','你要跟小禾說嗎？',['我還在想要怎麼說。','你不要跟別人講喔。']);
+    if(r===0)await say('小樂','我上次弄壞哥哥的模型，躲了三天都沒講。那三天我一直在想這件事，比被罵還累。');
+    else await say('小樂','……喔。可是她等一下回來就會看到了耶。');
+    return;}
+  await say('小樂',S.discovered?'小禾回來了，她在美勞教室。':'小禾剛剛拿水彩筆去操場那邊洗了。');
+ },
+ async wu(){
+  spend(1);
+  if(S.knowRepair){
+    if(S.repaired){await say('吳老師','修好了？讓我看看……嗯，很穩。');return;}
+    await say('吳老師','白膠去圖書室問阿姨，牙籤去廚房問問看。紙黏土我給你了。');
+    if(!S.told)await say('吳老師','小禾那邊，你想好要怎麼說了嗎？不急，想好再去。');return;}
+  const r=await choose('吳老師','嗯？怎麼了，跑得這麼急。',['老師，我把小禾的貓撞壞了。','老師，紙黏土作品斷掉可以修嗎？']);
+  if(r===0){S.toldTeacher=true;await say('吳老師','撞壞了……你有沒有受傷？');await say('你','沒有。是貓的耳朵斷了，尾巴也裂了。');await say('吳老師','好，你先跟我說，很好。東西壞了，大部分都還有辦法。');}
+  else{await say('吳老師','可以啊。是誰的作品？');const r2=await choose('你','',['……小禾的。是我撞到的。','就……一個同學的。']);
+    if(r2===0){S.toldTeacher=true;await say('吳老師','嗯，謝謝你跟我說。');}else await say('吳老師','好吧。');}
+  await say('吳老師','紙黏土乾了以後，斷掉的地方要用白膠黏。耳朵那種細的，要插一根牙籤當骨頭，裂縫再用新的紙黏土補。');
+  await say('吳老師','紙黏土我這裡有，給你一包。白膠去圖書室問阿姨，牙籤……廚房應該有。');
+  S.clay=true;S.knowRepair=true;
+  await say('吳老師','小禾做那隻貓做了兩個禮拜，每天下課都跑來捏一點。');S.clueTwo=true;
+  if(!S.told){await say('吳老師','她現在知道了嗎？');await say('你','……還沒。');await say('吳老師','那你想好要怎麼跟她說了嗎？不急，想好再去。');}
+  toast('拿到：紙黏土。知道了怎麼修。');
+ },
+ async lib(){
+  spend(1);
+  if(S.glue){await say('圖書室阿姨','白膠夠用嗎？用完記得蓋好，不然會乾掉。');return;}
+  await say('圖書室阿姨','要白膠？要修東西喔？');
+  await say('圖書室阿姨','拿去，用完記得把蓋子蓋好。');S.glue=true;toast('拿到：白膠');
+ },
+ async cook(){
+  spend(1);
+  if(S.pick){await say('廚房阿姨','牙籤夠嗎？午餐的湯快好了，小心燙。');return;}
+  await say('廚房阿姨','牙籤喔？要幾根？');
+  const r=await choose('你','',['一根就好。','要修一隻貓的耳朵。']);
+  await say('廚房阿姨',r===0?'給你兩根啦，斷了還有備用。':'貓的耳朵？……喔，紙黏土的喔！好，給你兩根，斷了還有備用。');
+  S.pick=true;toast('拿到：牙籤');
+ },
+ async qing(){
+  spend(1);
+  if(!S.qingTalked){S.qingTalked=true;
+   await say('阿晴',S.told||S.discovered?'小禾剛剛跑回美勞教室了，臉臭臭的。':'你在找小禾嗎？她在洗手台洗水彩筆。');
+   await say('阿晴','她那隻貓叫麻糬，是她家的貓，現在住在阿嬤家。她說做好要拍照給阿嬤看。');S.clueGma=true;
+   await say('阿晴','對了，小禾生氣的時候，不喜歡別人一直跟她講話，要先讓她自己待一下。');
+   return;}
+  await say('阿晴','我要去跑步了！');
+ },
+ async xu(){
+  spend(1);
+  if(S.carrying){
+    await say('許老師','麻糬來了！好，放這裡。');
+    if(S.goldUsed)await say('許老師','這條金色的線很特別耶。');
+    S.carrying=false;S.delivered=true;draw();
+    await N('過了一會兒，小禾拿著名牌跑過來，放在貓的旁邊。');
+    await say('名牌',S.goldUsed?'麻糬（摔過一次，補好了）':'麻糬');
+    endSuccess();return;}
+  await say('許老師','12:30 以前作品要擺好喔。你們班還差小禾那一件。');
+ },
+ async yun(){
+  spend(1);
+  if(S.yunTalk!==null){await say('小芸學姊','我等一下就去。你先忙你的。');return;}
+  S.found.add('yun');
+  await say('小芸學姊','……嚇我一跳。你也是來躲的嗎？');
+  await say('小芸學姊','我把音樂教室的譜架弄斷了，在這裡躲了兩節下課。');
+  const r=await choose('你','',[S.told?'我剛剛也弄壞別人的東西。我已經跟她說了。':'我剛剛也弄壞別人的東西，還沒說。','躲在這裡，會比較好嗎？','這裡好安靜喔。']);
+  S.yunTalk=r;
+  if(r===0)await say('小芸學姊',S.told?'你說了喔……她有很兇嗎？':'喔……那我們一樣。');
+  else if(r===1)await say('小芸學姊','一開始比較好。後來就一直在想，越來越不好。');
+  else await say('小芸學姊','對啊。安靜到可以一直聽見自己在想那件事。');
+  await say('小芸學姊','……我想，我等一下去找音樂老師好了。');
+ }
+};
+const LOOK={
+ async cat(){
+  if(S.repaired){await N('桌上空空的，只剩一點紙黏土屑。');return;}
+  await N('麻糬躺在桌上，左耳斷成兩半，尾巴裂了一條縫。');
+  if(!S.told)await N('它本來應該在今天下午，跟大家的作品一起擺在川堂。');
+ },
+ async sink(){await N('洗手台的水龍頭還在滴水，旁邊放著一個裝水彩筆的杯子。');},
+ async bowl(){
+  if(S.found.has('bowl')){await N('那個有金色裂痕的舊碗，安安靜靜地放在架子上。');return;}
+  S.found.add('bowl');spend(1);
+  await N('架子上有一個舊陶碗。碗身有一條彎彎曲曲的金色裂痕。');
+  await N('旁邊貼著一張發黃的紙卡：「金繼——日本一種修碗的方法。用漆把破掉的碗黏回去，再在裂痕上塗金粉。裂痕不藏起來，變成碗的一部分。」');
+  await N('碗旁邊還有一小罐沒用完的金色顏料。');
+  const r=await choose('你','',['帶走金色顏料','不用了']);
+  if(r===0){S.gold=true;toast('拿到：金色顏料');}
+ },
+ async glue2(){
+  if(S.found.has('glue')){await N('小隔間裡空空的。');return;}
+  S.found.add('glue');
+  if(!S.glue){await N('美勞櫃後面的小隔間裡，放著一罐還沒開的白膠。');S.glue=true;toast('拿到：白膠（不用跑圖書室了）');}
+  else await N('美勞櫃後面的小隔間裡，放著一罐還沒開的白膠。你已經有一罐了，不過知道這裡有，下次就不用跑圖書室。');
+ },
+ async table(){await N(S.delivered?'麻糬坐在展覽桌上。':'展覽桌上已經擺了好多作品，中間空著一個位子。');}
+};
+
+// ====== 結局 ======
+function counts(){const r=['bowl','yun','alley','glue'].filter(k=>S.found.has(k)).length;const d=S.dead.size;return{r,d};}
+function statsHTML(){
+ const {r,d}=counts();
+ return `<div class="stat"><b>時間</b><span>${hhmm(S.t)}</span><b>開口說的次數</b><span>${S.attempts} 次</span>${S.stones?`<b>說「我不知道」</b><span>${S.stones} 次</span>`:''}<b>意外發現</b><span>${r} / 4</span><b>走到的死路</b><span>${d} / 3</span></div>`;
+}
+function finish(html){S.ended=true;busy=false;dlg.style.display='none';$('endcard').innerHTML=html+`<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>`;$('end').style.display='flex';$('end').scrollTop=0;
+ const b=$('again');if(b)b.onclick=restart;
+ document.querySelectorAll('[data-refl]').forEach(btn=>btn.onclick=()=>{$('reflOut').textContent=REFL[+btn.dataset.refl];document.querySelectorAll('[data-refl]').forEach(x=>x.disabled=true);});
+}
+const REFL=[
+ '開口那一刻，心跳最快。很多人會先在心裡練習好幾次，練習本身就是在準備。',
+ '要想到對方的感受，得先知道這件東西對他代表什麼。你在遊戲裡，是從別人那裡問到的。',
+ '對方說「我想自己待一下」的時候，什麼都不能做，只能等。等，也是道歉的一部分。',
+ '修補需要材料、方法，還要對方願意。有時候修不回原樣，但可以一起決定它變成什麼樣子。'
+];
+function heLast(){
+ const a=S.apology||{};const L=[];
+ if(S.proactive)L.push('「你是第一個跑來跟我說的。」');
+ if(a.B==='b2'||a.B==='b3')L.push('「我還是有點難過，不過沒有那麼氣了。」');
+ else L.push('「嗯……下次背包先放下啦。」');
+ if(a.D==='d1')L.push('「你說搬東西會先把背包放下，我記住了喔。」');
+ if(S.pushy)L.push('「剛剛你一直叫我不要生氣，我其實更氣。不過現在好多了。」');
+ return L.join('<br>');
+}
+function endSuccess(){
+ const yun=S.yunTalk!==null?'<p>午休的時候，你在走廊看到小芸學姊從音樂教室走出來。她朝你點了點頭。</p>':'';
+ finish(`<h2>麻糬回到展覽桌上</h2>
+ <p>${S.goldUsed?'麻糬的耳朵和尾巴，多了一條細細的金色線。經過的人都會停下來看一下。':'麻糬的耳朵站好了，仔細看才看得到一條細細的接縫。'}</p>
+ <p>小禾站在旁邊，看了它很久，然後轉頭跟你說：</p><div class="quote">${heLast()}</div>
+ ${yun}
+ <p><b>你一開始說的話：</b></p><div class="quote">${S.apologyText}</div>
+ ${statsHTML()}
+ <p><b>你覺得，道歉最難的是哪一步？</b></p>
+ <div class="refl">${['開口的那一刻','想到對方的感受','等對方準備好','想辦法補救'].map((t,i)=>`<button class="opt" data-refl="${i}">${t}</button>`).join('')}</div>
+ <p id="reflOut" style="min-height:1.5em"></p>
+ <button class="big" id="again">從頭開始</button>`);
+}
+function endTimeout(){
+ if(S.ended)return;
+ if(S.told){
+  finish(`<h2>十二點半的鐘聲</h2>
+  <p>鐘聲響了，麻糬${S.repaired?'修好了，卻還沒送到川堂':'還沒修好'}。</p>
+  <p>${S.repaired?'小禾抱著它跑去川堂，許老師幫她在桌子的角落挪出一個位子。':'小禾把斷掉的耳朵用衛生紙包好，跟貓一起放在展覽桌上，旁邊寫了一張紙條：「修理中」。'}</p>
+  <p>小禾說：「下午第一節下課，我們再一起弄。」</p>
+  <p><b>你說過的話：</b></p><div class="quote">${S.apologyText}</div>
+  ${statsHTML()}
+  <button class="big" id="again">回到 10:10 再試一次</button>`);
+ }else{
+  finish(`<h2>沒說出口</h2>
+  <p>鐘聲響了。麻糬的耳朵還斷著，沒有被送到川堂。</p>
+  <p>小禾到最後都不知道是誰弄的。午餐的時候，她一直很安靜。</p>
+  <p>你也很安靜。心裡那顆石頭，好像比早上更重一點。</p>
+  ${statsHTML()}
+  <button class="big" id="again">回到 10:10 再試一次</button>`);
+ }
+}
+function restart(){reset();$('end').style.display='none';hud();draw();intro();}
+
+// ====== 開場 ======
+let started=false;
+function intro(){
+ started=true;
+ run(async()=>{
+  await N('星期五上午，全校在準備下午的小小展覽。你負責把美勞教室的作品搬去川堂。');
+  await N('你轉身去拿箱子——');
+  await N('砰！');
+  await N('背包撞到桌子。小禾的紙黏土貓「麻糬」掉到地上，左耳斷了，尾巴裂了一條縫。');
+  await N('美勞教室裡現在沒有別人。小禾剛剛說要去操場的洗手台洗水彩筆。');
+  const r=await choose('你','',['先把碎片撿起來，放回桌上','先把它推回桌子裡面，等一下再說']);
+  await N(r===0?'你把斷掉的耳朵輕輕放在貓旁邊。手有點抖。':'你把貓推到桌子裡面一點。從門口看，好像看不太出來。');
+  await N('12:30 以前，作品要送到川堂。現在是 10:10。');
+ });
+}
+$('go').onclick=()=>{$('start').style.display='none';intro();};
+
+// ====== 輸入 ======
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+let held=null,holdT=null;
+function startHold(d){stopHold();tryMove(...d);held=d;holdT=setInterval(()=>{if(held)tryMove(...held);},150);}
+function stopHold(){held=null;clearInterval(holdT);}
+addEventListener('keydown',e=>{
+ if($('builder').style.display==='flex')return;
+ if(KEYS[e.key]){e.preventDefault();if(e.repeat)return;startHold(KEYS[e.key]);return;}
+ if(e.key===' '||e.key==='Enter'||e.key==='e'||e.key==='E'){e.preventDefault();if(e.repeat)return;
+   if(busy&&!advance){const o=dlg.querySelectorAll('.opt');if(o.length&&document.activeElement&&document.activeElement.classList.contains('opt'))document.activeElement.click();return;}
+   interact();}
+ if(busy&&/^[1-9]$/.test(e.key)){const o=dlg.querySelectorAll('.opt');const i=+e.key-1;if(o[i])o[i].click();}
+});
+addEventListener('keyup',e=>{if(KEYS[e.key]&&held&&KEYS[e.key][0]===held[0]&&KEYS[e.key][1]===held[1])stopHold();});
+document.querySelectorAll('#pad button').forEach(b=>{const d=b.dataset.d.split(',').map(Number);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();startHold(d);});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stopHold));});
+$('act').addEventListener('pointerdown',e=>{e.preventDefault();interact();});
+addEventListener('blur',stopHold);
+
+// ====== 測試接口 ======
+function path(ax,ay,bx,by){const q=[[ax,ay]],dist={[key(ax,ay)]:0};
+ while(q.length){const [x,y]=q.shift();if(x===bx&&y===by)return dist[key(x,y)];
+  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b;const k=key(nx,ny);if(k in dist)continue;
+   if(!(nx===bx&&ny===by)&&blocked(nx,ny))continue;if(nx<0||ny<0||nx>=W||ny>=H||BLOCK.has(MAP[ny][nx]))continue;dist[k]=dist[key(x,y)]+1;q.push([nx,ny]);}}
+ return -1;}
+function walkTo(bx,by,noSecret){ // 走到目標旁（真的一步步走，會花時間）
+ const prev={};const q=[[S.x,S.y]];prev[key(S.x,S.y)]=null;let goal=null;
+ while(q.length){const [x,y]=q.shift();const tb=blocked(bx,by);if((tb&&Math.abs(x-bx)+Math.abs(y-by)===1)||(!tb&&x===bx&&y===by)){goal=[x,y];break;}
+  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b,k=key(nx,ny);if(k in prev||blocked(nx,ny)||(noSecret&&isSecret(nx,ny)))continue;prev[k]=[x,y];q.push([nx,ny]);}}
+ if(!goal)return false;const seq=[];let c=goal;while(prev[key(c[0],c[1])]){seq.unshift(c);c=prev[key(c[0],c[1])];}
+ for(const [x,y] of seq){if(busy||S.ended)return 'stopped';tryMove(x-S.x,y-S.y);}
+ S.fx=Math.sign(bx-S.x);S.fy=Math.sign(by-S.y);if(S.fx&&S.fy)S.fy=0;return true;}
+window.__GAME={get S(){return S},NPC:()=>NPC,MAP,RAW,W,H,BLOCK,revealed,tryMove,interact,walkTo,path,isBusy:()=>busy,hud,draw};
+hud();draw();
+})();
+</script>
+</body>
+</html>
