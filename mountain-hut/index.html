@@ -100,12 +100,17 @@ ol,ul{padding-left:22px;margin:6px 0}
 li{margin:4px 0}
 .seatpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .seatpick button{padding:14px;font-size:17px}
+.qr{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.qr .box{width:220px;height:220px;background:#fff;border-radius:12px;padding:8px}
+.qr .box svg{width:100%;height:100%;display:block}
+.qr .url{font-size:13px;color:var(--muted);overflow-wrap:anywhere;max-width:320px}
 .seatpick button.sel{border-color:var(--fire);background:var(--fire-soft);font-weight:800}
 @media (max-width:520px){ h1{font-size:26px} .weather .big{font-size:38px} .sym{font-size:46px} }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';s.onload=function(){window.render&&render();};document.head.appendChild(s);"></script>
 <script>
 'use strict';
 /* ========== 資料 ========== */
@@ -197,11 +202,30 @@ function rm(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
 let MODE = ld('hut-mode');
 let S = ld('hut-board');
 let P = ld('hut-card');
+(function fromQR(){
+  const r = (new URLSearchParams(location.search).get('room')||'').trim();
+  if (!/^\d{4}$/.test(r)) return;
+  if (P && P.locked && P.room===+r) { MODE='card'; sv('hut-mode',MODE); return; }
+  if (!P || !P.locked){ MODE='card'; sv('hut-mode',MODE); P={room:+r, seat:-1, locked:false}; sv('hut-card',P); }
+})();
 function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(), 2600);
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const PAGES_URL = 'https://peitt1940-creator.github.io/weekly-games/mountain-hut/';
+function joinURL(room){
+  const here = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host) ? location.origin + location.pathname : PAGES_URL;
+  return here + '?room=' + room;
+}
+function qrSVG(text){
+  try{ const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:6, margin:2, scalable:true}); }
+  catch(e){ return '<p class="small">QR code 產生失敗，請改用網址。</p>'; }
+}
+function qrBlock(room){
+  const u = joinURL(room);
+  return `<div class="qr"><div class="box">${qrSVG(u)}</div><div><p><b>用手機或平板掃這個 QR code</b>，會直接打開「我的卡」並填好房間碼，再選自己的號碼。</p><p class="url">${esc(u)}</p></div></div>`;
+}
 const SIGN = '<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>';
 
 function render(){
@@ -281,7 +305,9 @@ function renderLobby(){
   app.innerHTML = `
   <div class="hero"><h2>房間碼</h2>
     <div style="font-size:64px;font-weight:900;letter-spacing:10px;color:var(--fire)">${S.room}</div>
-    <p>每個人在自己的手機或平板打開同一個網頁，選「📱 這台是我的卡」，輸入房間碼，再選自己的號碼。</p></div>
+  </div>
+  <div class="card">${qrBlock(S.room)}
+    <p class="small muted" style="text-align:center">不能掃描的話：打開同一個網頁，選「📱 這台是我的卡」，輸入房間碼 ${S.room}。</p></div>
   <div class="card"><h3>這組的 ${S.n} 個角色</h3>
     ${ps.map((p,i)=>`<p><b>${i+1} 號　${p.e} ${p.name}</b></p>`).join('')}
     <p class="muted small">一個號碼只給一個人。先說好誰拿幾號再選。</p>
@@ -344,7 +370,8 @@ function dayHeader(){
   const w = WEATHER[S.d];
   return `<div class="row" style="justify-content:space-between">
     <div class="days">${[0,1,2,3,4].map(i=>`<span class="${i===S.d?'now':(i<S.d?'done':'')}">${i+1}</span>`).join('')}</div>
-    <span class="muted small">房間碼 ${S.room}</span></div>`;
+    <span class="muted small">房間碼 ${S.room}　<button class="small" data-act="qr-toggle" style="padding:4px 10px">${S.showQR?'收起 QR':'📷 加入 QR'}</button></span></div>
+    ${S.showQR?`<div class="card">${qrBlock(S.room)}<p class="small muted" style="text-align:center">中途換裝置、或卡片關掉了，掃這個重新加入（選回原本的號碼）。</p></div>`:''}`;
 }
 function renderDay(){
   const w = WEATHER[S.d], p = pool(), rem = remain(), sup = supply(S.n,S.d);
@@ -438,7 +465,7 @@ function renderResult(){
   <div class="card"><div class="mini"><span>🔥 火堆 <b>${S.pile} / ${TARGET}</b></span><span>🏠 倉庫 <b>${resStr(S.store,'空的')}</b></span></div></div>
   ${!last?`<div class="note">💬 ${DAY_TALK[S.d]}</div>`:''}
   <button class="btn-main" data-act="${last?'to-end':'next-day'}" style="width:100%">${last?'看看直升機有沒有來 →':`開第 ${S.d+2} 個補給箱 →`}</button>
-  <p class="small muted" style="text-align:center">${last?'':'記得在自己的卡上按「下一天」。'}</p>${SIGN}`;
+  <p class="small muted" style="text-align:center">${last?'':'記得在自己的卡上按「隊伍板已經到下一天了」。'}</p>${SIGN}`;
 }
 function equalSplitMisses(){
   const n=S.n; let store=START[n].slice(), miss=0;
@@ -592,6 +619,7 @@ app.addEventListener('click', e=>{
     case 'reset-no': S.askEnd=false; saveBoard(); break;
     case 'go-home': S=null; rm('hut-board'); MODE=null; rm('hut-mode'); break;
     case 'to-story': S.phase='story'; saveBoard(); break;
+    case 'qr-toggle': S.showQR=!S.showQR; saveBoard(); break;
     case 'start-day': S.phase='day'; saveBoard(); break;
     case 'alloc': { const i=+b.dataset.i, r=+b.dataset.r, v=+b.dataset.v; if (v>0 && remain()[r]<=0) return; if (v<0 && S.alloc[i][r]<=0) return; S.alloc[i][r]+=v; saveBoard(); break; }
     case 'pile': { const v=+b.dataset.v; if (v>0 && remain()[2]<=0) return; if (v<0 && S.toPile<=0) return; S.toPile+=v; saveBoard(); break; }
