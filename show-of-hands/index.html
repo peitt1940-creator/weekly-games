@@ -57,7 +57,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .budget{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
 .budget i{display:block;height:100%;background:var(--accent);transition:width .25s,background .25s}
 .budget.over i{background:var(--no)}
-.council{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
+.council{padding-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
 .mem{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 6px 6px;text-align:center;box-shadow:var(--shadow);transition:border-color .2s}
 .mem.sel{border-color:var(--accent)}
 .mem .role{font-size:.82rem;font-weight:700}
@@ -72,6 +72,10 @@ details summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .mem .delta{position:absolute;top:2px;right:6px;font-weight:800;font-size:.95rem;pointer-events:none;animation:up .9s forwards}
 .delta.p{color:var(--yes)} .delta.m{color:var(--no)}
 @keyframes up{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-18px)}}
+.mem .ask:disabled{opacity:.55;cursor:default;border-style:dotted}
+.mem .cue{position:absolute;left:4px;right:4px;bottom:calc(100% - 6px);background:var(--wait-soft);color:var(--ink);border:1px solid var(--wait);border-radius:10px;padding:4px 6px;font-size:.74rem;line-height:1.35;z-index:3;animation:fade .25s;box-shadow:var(--shadow)}
+.opener{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:.95rem}
+.opener:hover{border-color:var(--accent)}
 .mem .ask{display:block;margin:4px auto 0;font-size:.78rem;border:1px dashed var(--mute);background:transparent;border-radius:999px;padding:1px 8px}
 .mem .hand{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(0);font-size:2.4rem;transition:transform .25s}
 .mem .hand.show{transform:translate(-50%,-50%) scale(1)}
@@ -131,7 +135,7 @@ th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
     <ol class="small">
       <li>點選項來修改提案，委員的表情會馬上變。</li>
       <li>點委員的卡片，聽他說在意什麼。</li>
-      <li>有些委員很安靜，看不出想法。要主動「去問問」才知道。</li>
+      <li>有些委員很安靜，不會直接說。改選項時注意他們的小動作，收集到線索，再想好怎麼開口去問。</li>
       <li>錢不能超過預算。準備好了，按「舉手表決」。</li>
     </ol>
     <p class="small mute">⭐ 通過　⭐⭐ 通過，而且沒有人氣到 😠　⭐⭐⭐ 還拿到這一案能拿到的最多票</p>
@@ -141,6 +145,7 @@ th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
     <div class="small">
       <p>五件提案，約 10 分鐘。適合個人或兩人一台討論。玩法借自城市模擬遊戲中「每個案子都要過委員會」的機制，主題與內容為原創。</p>
       <p>可對應：多元觀點與同理（SEL）、條件推理（同時滿足票數與預算）、公民參與（過半數與三分之二的差別）。</p>
+      <p>安靜的委員要先「觀察」：改選項時他們會有小動作（看窗戶、摸鑰匙），收集成線索後才能去問；開口時只有引用自己觀察到的事，對方才會說真話，順著問或問太大都只會得到「都可以啦」。</p>
       <p>課後可以問：「有沒有一案，不論怎麼改都不可能全員同意？你怎麼確定？」第 3 案就是這樣，最多只有 3 票。</p>
     </div>
   </details>
@@ -199,8 +204,8 @@ const MEMBERS = {
   low:   { icon: '🧒', name: '低年級代表', idle: '我想要好玩、不要太遠的。' },
   high:  { icon: '🧑', name: '高年級代表', idle: '我們長大了，想要有點挑戰的。' },
   lib:   { icon: '📚', name: '圖書室老師', idle: '我在意安靜和書有沒有被好好照顧。' },
-  fix:   { icon: '🧰', name: '校工伯伯', idle: '東西做好以後，是我每天在整理。' },
-  nbr:   { icon: '🏠', name: '隔壁阿嬤', idle: '我住在學校旁邊三十年了。' },
+  fix:   { icon: '🧰', name: '校工伯伯', pron: '他', idle: '東西做好以後，是我每天在整理。' },
+  nbr:   { icon: '🏠', name: '隔壁阿嬤', pron: '她', idle: '我住在學校旁邊三十年了。' },
   nurse: { icon: '🩹', name: '保健室阿姨', idle: '我只希望大家不要受傷。' },
   money: { icon: '💰', name: '總務主任', idle: '錢花在哪裡，我都要寫清楚。' }
 };
@@ -286,16 +291,16 @@ const CASES = [
         { t: '不放音樂', cost: 0, fx: { high: [-2, '又是安安靜靜的午休……'], low: [-1, '那跟以前一樣啊。'] } }
       ]},
       { label: '音量', choices: [
-        { t: '小聲', cost: 0, fx: { high: [-1, '小到聽不出在放什麼。'], nbr: [1, '小小聲就好。'] } },
-        { t: '中等', cost: 0, fx: { high: [1, '剛好聽得清楚。'], nbr: [-3, '我家就在操場旁邊，中午我孫子在睡覺。'] } }
+        { t: '小聲', cost: 0, fx: { high: [-1, '小到聽不出在放什麼。'], nbr: [1, '小小聲就好。', '聽到「小聲」，她輕輕點了點頭。'] } },
+        { t: '中等', cost: 0, fx: { high: [1, '剛好聽得清楚。'], nbr: [-3, '我家就在操場旁邊，中午我孫子在睡覺。', '聽到「中等音量」，她轉頭看了自家的窗戶一眼。'] } }
       ]},
       { label: '放多久', choices: [
         { t: '整個午休', cost: 0, fx: { high: [1, '一直有音樂，比較不無聊。'], nurse: [-1, '後半段要讓身體真的睡著。'], lib: [-1, '圖書室的午休閱讀也聽得到，一直有聲音。'] } },
         { t: '只放前 10 分鐘', cost: 0, fx: { nurse: [1, '先放鬆，再安靜，剛好。'], lib: [1, '後面安靜下來，我們就能專心看書。'] } }
       ]},
       { label: '怎麼放', choices: [
-        { t: '全校廣播', cost: 0, fx: { nbr: [-2, '廣播的喇叭正對著我家窗戶。'] } },
-        { t: '各班自己決定', cost: 3, fx: { high: [1, '我們班可以自己決定！'], nbr: [1, '外面的喇叭不響，我就沒意見。'], lib: [1, '圖書室就可以選不放。'], low: [-1, '我們班的老師一定選不放……'] } }
+        { t: '全校廣播', cost: 0, fx: { nbr: [-2, '廣播的喇叭正對著我家窗戶。', '說到廣播，她抬頭看了看操場邊的喇叭。'] } },
+        { t: '各班自己決定', cost: 3, fx: { high: [1, '我們班可以自己決定！'], nbr: [1, '外面的喇叭不響，我就沒意見。', '說到各班自己決定，她的肩膀放鬆了下來。'], lib: [1, '圖書室就可以選不放。'], low: [-1, '我們班的老師一定選不放……'] } }
       ]}
     ],
     later: [
@@ -313,24 +318,24 @@ const CASES = [
     base: { fix: 1 },
     options: [
       { label: '接送點', choices: [
-        { t: '正門口', cost: 0, fx: { low: [1, '一出校門就看到爸爸媽媽。'], nbr: [-2, '車子都停在我家門口，我出不了門。'], nurse: [-1, '車子跟小朋友擠在一起很危險。'] } },
-        { t: '側門小路', cost: 0, fx: { nbr: [-1, '小路窄，車子會開進我們巷子。'], fix: [-1, '側門要多一個人顧。'], nurse: [1, '比正門少一點車。'] } },
-        { t: '操場邊空地', cost: 2, fx: { nurse: [2, '車子跟走路的人分開，最安全。'], fix: [-1, '空地要畫線、要整理。'], low: [-1, '要走比較遠。'], nbr: [1, '離我家遠一點了。'] } }
+        { t: '正門口', cost: 0, fx: { low: [1, '一出校門就看到爸爸媽媽。'], nbr: [-2, '車子都停在我家門口，我出不了門。', '說到正門口，她皺了一下眉頭。'], nurse: [-1, '車子跟小朋友擠在一起很危險。'] } },
+        { t: '側門小路', cost: 0, fx: { nbr: [-1, '小路窄，車子會開進我們巷子。', '說到側門小路，她往巷子的方向看了一眼。'], fix: [-1, '側門要多一個人顧。', '說到側門，他摸了摸腰上的一大串鑰匙。'], nurse: [1, '比正門少一點車。'] } },
+        { t: '操場邊空地', cost: 2, fx: { nurse: [2, '車子跟走路的人分開，最安全。'], fix: [-1, '空地要畫線、要整理。', '說到操場邊空地，他看著那片雜草搓了搓手。'], low: [-1, '要走比較遠。'], nbr: [1, '離我家遠一點了。', '說到操場邊空地，她點了點頭。'] } }
       ]},
       { label: '放學時間', choices: [
         { t: '全部一起', cost: 0, fx: { nurse: [-1, '上千個人同時出門，太擠了。'], high: [1, '可以跟弟弟妹妹一起回家。'] } },
         { t: '低年級先走、高年級晚 10 分鐘', cost: 0, fx: { low: [1, '我們先走，不會被擠到。'], high: [-2, '我要多等十分鐘，弟弟還會先走掉。'], nurse: [1, '分批走，路口不會擠。'] } },
-        { t: '同時間、分兩個門走', cost: 0, fx: { fix: [-2, '兩個門要兩個人顧，我分身乏術。'], nurse: [1, '人分散開來了。'], high: [1, '不用等。'] } }
+        { t: '同時間、分兩個門走', cost: 0, fx: { fix: [-2, '兩個門要兩個人顧，我分身乏術。', '說到分兩個門，他看了看兩個門的距離，搖搖頭。'], nurse: [1, '人分散開來了。'], high: [1, '不用等。'] } }
       ]},
       { label: '下雨天', choices: [
         { t: '不另外準備', cost: 0, fx: { low: [-1, '下雨會淋濕。'], nurse: [-1, '淋雨容易感冒。'] } },
-        { t: '加一段雨棚', cost: 4, fx: { low: [1, '下雨也不怕。'], nurse: [1, '等車不會淋濕。'], fix: [-1, '雨棚上的落葉要爬上去清。'] } },
-        { t: '放愛心傘箱', cost: 1, fx: { low: [1, '忘記帶傘也有傘。'], fix: [-1, '借了不還，傘箱很快就空了。'] } }
+        { t: '加一段雨棚', cost: 4, fx: { low: [1, '下雨也不怕。'], nurse: [1, '等車不會淋濕。'], fix: [-1, '雨棚上的落葉要爬上去清。', '說到雨棚，他抬頭看了看屋簷上的落葉。'] } },
+        { t: '放愛心傘箱', cost: 1, fx: { low: [1, '忘記帶傘也有傘。'], fix: [-1, '借了不還，傘箱很快就空了。', '說到傘箱，他想起去年那個空掉的傘桶，苦笑了一下。'] } }
       ]},
       { label: '誰來幫忙', choices: [
         { t: '只有導護老師', cost: 0, fx: { nurse: [-1, '一個路口只有一個大人，看不過來。'] } },
-        { t: '高年級當小導護', cost: 0, fx: { high: [1, '我們可以幫忙！'], nurse: [1, '多幾雙眼睛。'], fix: [1, '有人幫忙顧門，我輕鬆多了。'] } },
-        { t: '請社區志工', cost: 2, fx: { nbr: [2, '我很樂意站在路口幫忙。'], nurse: [1, '大人多一點，比較放心。'] } }
+        { t: '高年級當小導護', cost: 0, fx: { high: [1, '我們可以幫忙！'], nurse: [1, '多幾雙眼睛。'], fix: [1, '有人幫忙顧門，我輕鬆多了。', '說到小導護，他嘴角揚了一下。'] } },
+        { t: '請社區志工', cost: 2, fx: { nbr: [2, '我很樂意站在路口幫忙。', '說到社區志工，她坐直了身子。'], nurse: [1, '大人多一點，比較放心。'] } }
       ]}
     ],
     later: [
@@ -349,24 +354,24 @@ const CASES = [
     base: { nbr: 0, fix: 1, money: 0 },
     options: [
       { label: '要做哪一件', choices: [
-        { t: '屋頂小菜園', cost: 6, fx: { low: [1, '可以種番茄！'], fix: [-2, '屋頂澆水，可能會漏到四樓教室。'], nurse: [1, '曬太陽、動一動，很好。'], nbr: [1, '我種了一輩子菜，可以教你們。'] } },
+        { t: '屋頂小菜園', cost: 6, fx: { low: [1, '可以種番茄！'], fix: [-2, '屋頂澆水，可能會漏到四樓教室。', '說到屋頂菜園，他抬頭看著天花板上的水漬。'], nurse: [1, '曬太陽、動一動，很好。'], nbr: [1, '我種了一輩子菜，可以教你們。', '說到菜園，她的眼睛亮了一下。'] } },
         { t: '雨天遊戲室', cost: 8, fx: { low: [2, '下雨也能玩！'], high: [1, '下雨天終於有地方去。'], nurse: [-1, '在室內跑跳，容易撞到。'], lib: [-1, '遊戲室在圖書室樓上，會很吵。'] } },
         { t: '圖書室變大', cost: 9, fx: { lib: [3, '書終於有地方放了！'], high: [1, '做報告有地方查資料。'], low: [-1, '字很多的書，我還看不太懂。'] } }
       ]},
       { label: '開放時間', choices: [
         { t: '只有下課', cost: 0, fx: { high: [-1, '下課才十分鐘，根本不夠。'] } },
         { t: '午休也開', cost: 0, fx: { nurse: [-2, '午休是休息時間。'], high: [1, '午休有地方去了。'], low: [1, '午休可以去！'] } },
-        { t: '放學後也開', cost: 1, fx: { fix: [-2, '放學後我要鎖門巡邏，太晚了。'], high: [2, '等安親班的時候可以去。'] } }
+        { t: '放學後也開', cost: 1, fx: { fix: [-2, '放學後我要鎖門巡邏，太晚了。', '說到放學後也開，他看了看手錶，又摸了摸鑰匙。'], high: [2, '等安親班的時候可以去。'] } }
       ]},
       { label: '誰來照顧', choices: [
-        { t: '交給校工伯伯', cost: 0, fx: { fix: [-2, '我一個人顧全校，已經忙不過來了。'] } },
-        { t: '學生輪值', cost: 0, fx: { high: [1, '我們可以排班！'], lib: [-1, '學生輪值，常常有人忘記。'], fix: [1, '有人幫忙就好。'] } },
-        { t: '社區志工', cost: 2, fx: { nbr: [2, '我很樂意每週來幫忙。'], fix: [1, '有人幫忙就好。'] } }
+        { t: '交給校工伯伯', cost: 0, fx: { fix: [-2, '我一個人顧全校，已經忙不過來了。', '說到交給校工，他揉了揉肩膀，沒有說話。'] } },
+        { t: '學生輪值', cost: 0, fx: { high: [1, '我們可以排班！'], lib: [-1, '學生輪值，常常有人忘記。'], fix: [1, '有人幫忙就好。', '說到學生輪值，他輕輕點頭。'] } },
+        { t: '社區志工', cost: 2, fx: { nbr: [2, '我很樂意每週來幫忙。', '說到社區志工，她坐直了身子。'], fix: [1, '有人幫忙就好。', '說到社區志工，他輕輕點頭。'] } }
       ]},
       { label: '加買什麼', choices: [
         { t: '不加', cost: 0, fx: {} },
         { t: '一組桌椅', cost: 2, fx: { low: [1, '可以坐著。'], lib: [1, '有桌子才能好好寫字。'] } },
-        { t: '防滑地墊', cost: 2, fx: { nurse: [2, '跌倒不容易受傷。'], fix: [1, '地墊好清理。'] } }
+        { t: '防滑地墊', cost: 2, fx: { nurse: [2, '跌倒不容易受傷。'], fix: [1, '地墊好清理。', '說到防滑地墊，他點了點頭。'] } }
       ]}
     ],
     later: [
@@ -413,7 +418,7 @@ if (typeof module !== 'undefined') module.exports = { MEMBERS, CASES, evaluate, 
 <script>
 (function(){
 const $ = id => document.getElementById(id);
-const S = { ci: -1, sel: [], asked: {}, focus: null, voting: false, prog: CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0 })) };
+const S = { ci: -1, sel: [], asked: {}, clues: {}, focus: null, voting: false, prog: CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0, badAsk: 0 })) };
 
 function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
 function face(s){ return s >= 2 ? '😄' : s === 1 ? '🙂' : s === 0 ? '😐' : s >= -2 ? '🙁' : '😠'; }
@@ -463,10 +468,10 @@ function renderMap(){
 /* ---------- play ---------- */
 function load(i){
   S.ci = i; const c = CASES[i];
-  S.sel = c.start.slice(); S.asked = {}; S.focus = null; S.voting = false;
+  S.sel = c.start.slice(); S.asked = {}; S.clues = {}; S.focus = null; S.voting = false;
   $('pTitle').textContent = `${c.emoji} 第 ${i + 1} 案：${c.title}`;
   $('pNeed').textContent = `要 ${c.need} / ${c.members.length} 票`;
-  $('pIntro').innerHTML = c.intro + (c.quiet.length ? '<br><span class="mute">🤐 這一案有安靜的委員，看不出他們在想什麼。</span>' : '');
+  $('pIntro').innerHTML = c.intro + (c.quiet.length ? '<br><span class="mute">🤐 這一案有安靜的委員。他們不會直接說，但你改選項時，他們會有小動作。先觀察，再去問。</span>' : '');
   $('speech').innerHTML = '<span class="who">💬</span><span>點委員的卡片，聽聽他怎麼想。</span>';
   buildCouncil(); buildOpts(); update(null); show('s-play');
 }
@@ -501,19 +506,82 @@ function buildOpts(){
 function pick(i, j){
   if (S.voting || S.sel[i] === j) return;
   const c = CASES[S.ci]; const before = evaluate(c, S.sel);
-  S.sel[i] = j;
+  const old = S.sel[i]; S.sel[i] = j;
+  noticeCues(i, old, j);
   update(before);
 }
 
+/* 安靜的委員：改選項時出現小動作，收集成線索 */
+function noticeCues(i, old, j){
+  const c = CASES[S.ci]; const o = c.options[i];
+  c.quiet.forEach(m => {
+    if (!isHidden(m)) return;
+    const nf = o.choices[j].fx[m], of = o.choices[old].fx[m], pr = MEMBERS[m].pron;
+    let clue = null;
+    if (nf && nf[2]) clue = { text: nf[2], o: i, j: j, kind: nf[0] < 0 ? 'worry' : 'like' };
+    else if (of && of[0] < 0) clue = { text: `你把「${o.label}」從「${o.choices[old].t}」換掉時，${pr}好像鬆了一口氣。`, o: i, j: old, kind: 'worry' };
+    else if (of && of[0] > 0) clue = { text: `你把「${o.label}」的「${o.choices[old].t}」換掉時，${pr}好像有點失望。`, o: i, j: old, kind: 'like' };
+    if (!clue) return;
+    const list = S.clues[m] || (S.clues[m] = []);
+    if (!list.some(x => x.o === clue.o && x.j === clue.j)) list.push(clue);
+    const d = $('m-' + m); const old2 = d.querySelector('.cue'); if (old2) old2.remove();
+    const b = document.createElement('div'); b.className = 'cue'; b.textContent = '👀 ' + clue.text; d.appendChild(b);
+    setTimeout(() => b.remove(), 4000);
+    $('speech').innerHTML = `<span class="who">👀</span><span>你注意到 <b>${MEMBERS[m].name}</b>：${clue.text}</span>`;
+    S.focus = null;
+  });
+}
+
 function ask(m){
-  S.asked[m] = true; update(null); focus(m);
+  const list = S.clues[m] || [];
+  if (!list.length) return;
+  S.asking = m; askSheet(m, null);
+}
+
+function openers(m){
+  const c = CASES[S.ci]; const N = MEMBERS[m].name; const pr = MEMBERS[m].pron;
+  const word = k => k === 'worry' ? '擔心' : '喜歡';
+  const q = (o, j, k) => `${N}，我注意到你剛剛的反應。你是不是${word(k)}「${c.options[o].label}：${c.options[o].choices[j].t}」？`;
+  const out = [
+    { ok: false, t: `${N}，你應該也贊成這個提案吧？`, r: '嗯……都可以啦。', why: `${pr}順著你的話回答，可是那不是真正的想法。` },
+    { ok: false, t: `${N}，你有沒有什麼意見？`, r: '沒有啦，你們決定就好。', why: '問得太大，對方不知道從哪裡說起。' }
+  ];
+  (S.clues[m] || []).slice(-2).forEach(cl => out.push({ ok: true, t: q(cl.o, cl.j, cl.kind) }));
+  const pool = [];
+  c.options.forEach((o, i) => o.choices.forEach((ch, j) => { if (!ch.fx[m]) pool.push([i, j]); }));
+  pool.sort(() => Math.random() - 0.5).slice(0, 2).forEach(([i, j]) => out.push({ ok: false, t: q(i, j, Math.random() < 0.5 ? 'worry' : 'like'), r: '那個喔？我沒什麼感覺。', why: '你猜的跟你看到的對不上。看看觀察筆記，' + pr + '是在什麼時候有反應的？' }));
+  return out;
+}
+
+function askSheet(m, picked){
+  const ops = S.askOps && S.asking === m && picked !== null ? S.askOps : (S.askOps = openers(m).sort(() => Math.random() - 0.5));
+  let h = `<h2>${MEMBERS[m].icon} 去問問${MEMBERS[m].name}</h2>`;
+  h += '<div class="paper"><div class="h">👀 你的觀察筆記</div>' + S.clues[m].map(x => '<div>・' + x.text + '</div>').join('') + '</div>';
+  h += '<p class="small"><b>你要怎麼開口？</b></p>';
+  h += ops.map((op, k) => `<button class="opener" data-op="${k}">${op.t}</button>`).join('');
+  if (picked !== null){
+    const op = ops[picked];
+    h += `<div class="paper" style="background:var(--no-soft)"><div>${MEMBERS[m].name}：「${op.r}」</div><div class="small mute">${op.why} 換個問法試試。</div></div>`;
+  }
+  h += '<div class="row"><button class="btn ghost" data-a="close">先不要問</button></div>';
+  $('sheet').innerHTML = h; $('modal').classList.add('on');
+}
+
+function answerAsk(k){
+  const m = S.asking; const op = S.askOps[k];
+  if (!op.ok){ S.prog[S.ci].badAsk++; askSheet(m, k); return; }
+  S.asked[m] = true; S.asking = null; S.askOps = null;
+  $('modal').classList.remove('on');
+  update(null); focus(m);
+  const sp = $('speech').querySelector('span:last-child');
+  sp.innerHTML = sp.innerHTML.replace('：', `：（${MEMBERS[m].pron}抬起頭，說出心裡的話）`);
 }
 
 function focus(m){
   const c = CASES[S.ci]; const e = evaluate(c, S.sel); S.focus = m;
   document.querySelectorAll('.mem').forEach(d => d.classList.toggle('sel', d.id === 'm-' + m));
   let t;
-  if (isHidden(m)) t = '（低著頭，沒有說話。也許要主動去問問。）';
+  if (isHidden(m)) t = (S.clues[m] || []).length ? '（還是沒說話。你已經有線索了，可以去問問。）' : '（低著頭，沒有說話。改改看選項，注意' + MEMBERS[m].pron + '的小動作。）';
   else t = '「' + reason(m, e.res[m]) + '」';
   $('speech').innerHTML = `<span class="who">${MEMBERS[m].icon}</span><span><b>${MEMBERS[m].name}</b>：${t}</span>`;
 }
@@ -527,7 +595,9 @@ function update(before){
     const old = d.querySelector('.ask'); if (old) old.remove();
     if (isHidden(m)){
       f.textContent = '🤐'; tg.className = 'tag q'; tg.textContent = '看不出來';
-      const a = document.createElement('button'); a.className = 'ask'; a.textContent = '去問問'; a.onclick = () => ask(m); d.appendChild(a);
+      const n = (S.clues[m] || []).length;
+      const a = document.createElement('button'); a.className = 'ask'; a.disabled = !n;
+      a.textContent = n ? `去問問 👀${n}` : '先觀察…'; a.onclick = () => ask(m); d.appendChild(a);
     } else {
       const nf = face(r.score);
       if (f.textContent !== nf){ f.textContent = nf; f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); }
@@ -621,13 +691,18 @@ function closeModal(a){
   else if (a === 'next'){ renderMap(); show('s-map'); }
   else if (a === 'end'){ renderEnd(); show('s-end'); }
 }
-$('sheet').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (b) closeModal(b.dataset.a); });
+$('sheet').addEventListener('click', ev => {
+  const o = ev.target.closest('button[data-op]'); if (o){ answerAsk(+o.dataset.op); return; }
+  const b = ev.target.closest('button[data-a]'); if (!b) return;
+  if (b.dataset.a === 'close'){ $('modal').classList.remove('on'); S.asking = null; S.askOps = null; return; }
+  closeModal(b.dataset.a);
+});
 
 function renderEnd(){
-  let h = '<tr><th>提案</th><th>星星</th><th>最多票</th><th>表決次數</th><th>安靜的人</th></tr>';
+  let h = '<tr><th>提案</th><th>星星</th><th>最多票</th><th>表決次數</th><th>安靜的人</th><th>沒問到重點</th></tr>';
   CASES.forEach((c, i) => {
     const p = S.prog[i];
-    h += `<tr><td>${c.emoji} ${c.title}</td><td>${p.passed ? stars(p.stars) : '未通過'}</td><td>${p.votes} / ${c.members.length}</td><td>${p.attempts}</td><td>${c.quiet.length ? `問了 ${p.asked} / ${c.quiet.length}` : '—'}</td></tr>`;
+    h += `<tr><td>${c.emoji} ${c.title}</td><td>${p.passed ? stars(p.stars) : '未通過'}</td><td>${p.votes} / ${c.members.length}</td><td>${p.attempts}</td><td>${c.quiet.length ? `問了 ${p.asked} / ${c.quiet.length}` : '—'}</td><td>${c.quiet.length ? p.badAsk + ' 次' : '—'}</td></tr>`;
   });
   $('endTbl').innerHTML = h;
 }
@@ -637,9 +712,9 @@ $('back').onclick = () => { renderMap(); show('s-map'); };
 $('vote').onclick = vote;
 $('toEnd').onclick = () => { renderEnd(); show('s-end'); };
 $('endBack').onclick = () => { renderMap(); show('s-map'); };
-$('restart').onclick = () => { S.prog = CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0 })); renderMap(); show('s-map'); };
+$('restart').onclick = () => { S.prog = CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0, badAsk: 0 })); renderMap(); show('s-map'); };
 
-window.__GAME = { S, CASES, MAXC, evaluate, load, pick, ask, vote, closeModal, renderMap };
+window.__GAME = { S, CASES, MAXC, evaluate, load, pick, ask, answerAsk, vote, closeModal, renderMap };
 })();
 
 </script>
