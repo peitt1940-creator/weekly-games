@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>舉手會議</title>
+<style>
+:root{
+  --bg:#f6f1e7; --card:#fffdf8; --ink:#2f2a24; --mute:#7a6f62; --line:#e3d9c8;
+  --accent:#3d7a6b; --accent-soft:#dcefe9; --yes:#2f8a4e; --yes-soft:#dff3e5;
+  --no:#c2513f; --no-soft:#fbe3de; --wait:#b08a2e; --wait-soft:#f8efd6; --gold:#e3a72f;
+  --shadow:0 2px 0 rgba(60,45,20,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1f1d1a; --card:#2a2723; --ink:#f1ebe0; --mute:#b3a898; --line:#433d35;
+    --accent:#6dbba6; --accent-soft:#23413a; --yes:#6cc98a; --yes-soft:#1f3a29; --no:#ee8f7f; --no-soft:#47261f;
+    --wait:#e0bd62; --wait-soft:#3e3420; --shadow:0 2px 0 rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1f1d1a; --card:#2a2723; --ink:#f1ebe0; --mute:#b3a898; --line:#433d35;
+  --accent:#6dbba6; --accent-soft:#23413a; --yes:#6cc98a; --yes-soft:#1f3a29; --no:#ee8f7f; --no-soft:#47261f;
+  --wait:#e0bd62; --wait-soft:#3e3420; --shadow:0 2px 0 rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+.screen{display:none}
+.screen.on{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:2rem;margin:.2em 0}
+h2{font-size:1.3rem;margin:.3em 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);margin:12px 0}
+.btn{border:none;background:var(--accent);color:#fff;border-radius:999px;padding:10px 22px;font-weight:700;font-size:1.05rem;box-shadow:var(--shadow)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mute{color:var(--mute)}
+.small{font-size:.9rem}
+.sign{margin-top:22px;font-size:.88rem;color:var(--mute);text-align:center}
+.hero{text-align:center;padding-top:28px}
+.hero .big{font-size:4rem;letter-spacing:.2em}
+details summary{cursor:pointer;font-weight:700;color:var(--accent)}
+/* case list */
+.cases{display:grid;gap:10px}
+.case{display:flex;align-items:center;gap:12px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.case .e{font-size:2rem}
+.case .n{font-weight:700}
+.case .stars{margin-left:auto;font-size:1.1rem;white-space:nowrap}
+.case[disabled]{opacity:.45}
+/* play */
+.topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topbar .t{font-weight:800;font-size:1.2rem;flex:1;min-width:150px}
+.chip-info{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.92rem;white-space:nowrap}
+.budget{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.budget i{display:block;height:100%;background:var(--accent);transition:width .25s,background .25s}
+.budget.over i{background:var(--no)}
+.council{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
+.mem{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 6px 6px;text-align:center;box-shadow:var(--shadow);transition:border-color .2s}
+.mem.sel{border-color:var(--accent)}
+.mem .role{font-size:.82rem;font-weight:700}
+.mem .face{font-size:2.3rem;line-height:1.2;display:block;transition:transform .2s}
+.mem .face.bump{animation:bump .35s}
+@keyframes bump{40%{transform:scale(1.3)}}
+.mem .tag{display:inline-block;font-size:.76rem;border-radius:999px;padding:0 8px;margin-top:2px}
+.tag.y{background:var(--yes-soft);color:var(--yes)}
+.tag.w{background:var(--wait-soft);color:var(--wait)}
+.tag.n{background:var(--no-soft);color:var(--no)}
+.tag.q{background:var(--line);color:var(--mute)}
+.mem .delta{position:absolute;top:2px;right:6px;font-weight:800;font-size:.95rem;pointer-events:none;animation:up .9s forwards}
+.delta.p{color:var(--yes)} .delta.m{color:var(--no)}
+@keyframes up{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-18px)}}
+.mem .ask{display:block;margin:4px auto 0;font-size:.78rem;border:1px dashed var(--mute);background:transparent;border-radius:999px;padding:1px 8px}
+.mem .hand{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(0);font-size:2.4rem;transition:transform .25s}
+.mem .hand.show{transform:translate(-50%,-50%) scale(1)}
+.speech{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;min-height:52px;display:flex;gap:10px;align-items:flex-start}
+.speech .who{font-size:1.6rem}
+.tally{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.dots{display:flex;gap:4px}
+.dots b{width:16px;height:16px;border-radius:50%;background:var(--line);display:inline-block}
+.dots b.y{background:var(--yes)}
+.dots b.q{background:repeating-linear-gradient(45deg,var(--line),var(--line) 3px,var(--card) 3px,var(--card) 6px)}
+.dots b.need{outline:2px dashed var(--gold);outline-offset:1px}
+.opt{margin-top:12px}
+.opt .lb{font-weight:700;font-size:.95rem;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.ch{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px;font-size:.95rem;min-height:40px}
+.ch.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.ch .c{font-size:.78rem;color:var(--mute);margin-left:4px}
+.votebar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 10px;text-align:center}
+.mini{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:1.05rem;margin-bottom:4px}
+.mini span{white-space:nowrap}
+.mini small{font-size:.7rem}
+.warn{color:var(--no);font-weight:700;font-size:.92rem;min-height:1.4em}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(20,15,10,.45);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:10px}
+.modal.on{display:flex}
+.sheet{background:var(--card);border-radius:18px;max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:18px 18px 16px;animation:fade .25s}
+.sheet h2{margin-top:0}
+.bigstars{font-size:2rem;letter-spacing:.15em}
+.paper{background:var(--wait-soft);border-radius:10px;padding:10px 12px;margin:10px 0}
+.paper .h{font-weight:800;font-size:.9rem;color:var(--wait)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px}
+ul.say{padding-left:0;list-style:none;margin:8px 0}
+ul.say li{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+.tbl{overflow-x:auto}
+@media (max-width:480px){
+  h1{font-size:1.6rem}
+  .council{grid-template-columns:repeat(3,1fr)}
+  .mem .face{font-size:2rem}
+  .mem .role{font-size:.74rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="s-start" class="screen on">
+  <div class="hero">
+    <div class="big">✋✋✋</div>
+    <h1>舉手會議</h1>
+    <p>你是「校園改造委員會」的提案人。<br>每一件提案，都要讓夠多委員願意舉手，才能通過。</p>
+    <button class="btn" id="go">開始開會</button>
+  </div>
+  <div class="card">
+    <h2>怎麼玩</h2>
+    <ol class="small">
+      <li>點選項來修改提案，委員的表情會馬上變。</li>
+      <li>點委員的卡片，聽他說在意什麼。</li>
+      <li>有些委員很安靜，看不出想法。要主動「去問問」才知道。</li>
+      <li>錢不能超過預算。準備好了，按「舉手表決」。</li>
+    </ol>
+    <p class="small mute">⭐ 通過　⭐⭐ 通過，而且沒有人氣到 😠　⭐⭐⭐ 還拿到這一案能拿到的最多票</p>
+  </div>
+  <details class="card">
+    <summary>給老師</summary>
+    <div class="small">
+      <p>五件提案，約 10 分鐘。適合個人或兩人一台討論。玩法借自城市模擬遊戲中「每個案子都要過委員會」的機制，主題與內容為原創。</p>
+      <p>可對應：多元觀點與同理（SEL）、條件推理（同時滿足票數與預算）、公民參與（過半數與三分之二的差別）。</p>
+      <p>課後可以問：「有沒有一案，不論怎麼改都不可能全員同意？你怎麼確定？」第 3 案就是這樣，最多只有 3 票。</p>
+    </div>
+  </details>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<section id="s-map" class="screen">
+  <h2>今天的議程</h2>
+  <p class="mute small">一案通過，才會打開下一案。過了的案子可以回來重新挑戰星星。</p>
+  <div class="cases" id="caseList"></div>
+  <div class="row" style="justify-content:center"><button class="btn ghost" id="toEnd" style="display:none">看會議紀錄</button></div>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<section id="s-play" class="screen">
+  <div class="topbar">
+    <button class="btn ghost" id="back" style="padding:4px 14px">← 議程</button>
+    <div class="t" id="pTitle"></div>
+    <span class="chip-info" id="pNeed"></span>
+  </div>
+  <div class="card small" id="pIntro"></div>
+  <div class="chip-info" style="display:flex;justify-content:space-between"><span>🪙 預算</span><span id="pCost"></span></div>
+  <div class="budget" id="pBudget"><i></i></div>
+  <div class="council" id="council"></div>
+  <div class="speech" id="speech"><span class="who">💬</span><span>點委員的卡片，聽聽他怎麼想。</span></div>
+  <div class="tally"><span class="small">現在會舉手的人：</span><span class="dots" id="dots"></span><span class="small mute" id="tallyTxt"></span></div>
+  <div id="opts"></div>
+  <div class="votebar">
+    <div class="mini" id="mini"></div>
+    <div class="warn" id="warn"></div>
+    <button class="btn" id="vote">✋ 舉手表決</button>
+  </div>
+</section>
+
+<section id="s-end" class="screen">
+  <h2>📝 會議紀錄</h2>
+  <div class="card tbl"><table id="endTbl"></table></div>
+  <div class="card">
+    <h2>想一想</h2>
+    <ol>
+      <li>哪一案最難過？卡住的時候，你是先看「誰在生氣」，還是先看「誰差一點就會舉手」？</li>
+      <li>有沒有一個委員，你一開始以為他會反對，聽完理由才發現他在意的是別的事？</li>
+      <li>第 3 案最多只能拿到 3 票。沒舉手的那兩個人，提案通過以後，你會怎麼讓他們好過一點？</li>
+    </ol>
+  </div>
+  <div class="row" style="justify-content:center"><button class="btn ghost" id="endBack">回議程</button><button class="btn" id="restart">全部重來</button></div>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const MEMBERS = {
+  low:   { icon: '🧒', name: '低年級代表', idle: '我想要好玩、不要太遠的。' },
+  high:  { icon: '🧑', name: '高年級代表', idle: '我們長大了，想要有點挑戰的。' },
+  lib:   { icon: '📚', name: '圖書室老師', idle: '我在意安靜和書有沒有被好好照顧。' },
+  fix:   { icon: '🧰', name: '校工伯伯', idle: '東西做好以後，是我每天在整理。' },
+  nbr:   { icon: '🏠', name: '隔壁阿嬤', idle: '我住在學校旁邊三十年了。' },
+  nurse: { icon: '🩹', name: '保健室阿姨', idle: '我只希望大家不要受傷。' },
+  money: { icon: '💰', name: '總務主任', idle: '錢花在哪裡，我都要寫清楚。' }
+};
+
+const CASES = [
+  {
+    id: 'shelf', start: [0, 0, 0], title: '走廊的舊書櫃', emoji: '📚',
+    intro: '三樓走廊多了一個沒人用的舊書櫃。大家想把它變成「走廊小書角」，但要放哪裡、怎麼借書，三位委員各有想法。',
+    members: ['low', 'lib', 'fix'], need: 2, budget: 4, quiet: [],
+    base: {},
+    options: [
+      { label: '放在哪裡', choices: [
+        { t: '樓梯口', cost: 0, fx: { low: [1, '樓梯口大家都會經過，很好找！'], fix: [-2, '樓梯口放書櫃，下課人擠人會撞到。'] } },
+        { t: '教室旁的角落', cost: 0, fx: { low: [1, '下課走兩步就到了。'], fix: [1, '角落不擋路，我放心。'] } },
+        { t: '圖書室門口', cost: 0, fx: { lib: [1, '放在我門口，我可以順便照顧。'], low: [-1, '圖書室在一樓，好遠喔。'] } }
+      ]},
+      { label: '坐墊', choices: [
+        { t: '不放', cost: 0, fx: { low: [-1, '站著看書，腳會酸。'] } },
+        { t: '放兩個坐墊', cost: 2, fx: { low: [1, '可以坐下來看了！'], fix: [-1, '坐墊會髒，誰要洗？'] } }
+      ]},
+      { label: '怎麼借書', choices: [
+        { t: '自己拿、自己還', cost: 0, fx: { low: [1, '好方便！'], lib: [-2, '沒有登記，書會一本一本不見。'] } },
+        { t: '寫登記本', cost: 1, fx: { lib: [1, '有登記，才知道書去哪裡了。'] } },
+        { t: '每班輪流當小館長', cost: 0, fx: { lib: [1, '有人負責，比登記本還好。'], low: [-1, '輪到我們班的時候，下課就不能去玩了。'], fix: [1, '有人整理，我就不用天天去排書。'] } }
+      ]}
+    ],
+    later: [
+      { when: [[0, 0]], t: '樓梯口的書角很熱門，可是有兩次下課有人被書櫃角撞到。' },
+      { when: [[0, 1]], t: '教室旁的角落變成大家最常窩的地方，有人說那裡是「第二間圖書室」。' },
+      { when: [[0, 2]], t: '圖書室門口的書櫃很整齊，只是三樓的小朋友很少下來。' },
+      { when: [[2, 0]], t: '一個月後，書櫃少了 9 本書，沒有人知道去哪了。' },
+      { when: [[2, 2]], t: '小館長們自己做了「新書推薦」小卡，借書的人變多了。' },
+      { when: [[1, 1]], t: '坐墊很受歡迎，校工伯伯每週五把它們拿去曬太陽。' }
+    ],
+    think: '如果只能讓兩個人滿意，你會先放棄誰的想法？為什麼？'
+  },
+  {
+    id: 'yard', start: [2, 0, 0, 0], title: '後院的新遊戲區', emoji: '🛝',
+    intro: '學校後院有一塊空地，要蓋新的遊戲區。預算有限，大家想要的東西都不一樣。',
+    members: ['low', 'high', 'fix', 'nurse', 'money'], need: 3, budget: 12, quiet: [],
+    base: {},
+    options: [
+      { label: '蓋多大', choices: [
+        { t: '小小一塊', cost: 2, fx: { low: [-1, '好小，一次只能玩幾個人。'], high: [-2, '這麼小，高年級根本擠不進去。'], fix: [1, '小一點，好整理。'] } },
+        { t: '中等', cost: 4, fx: { low: [1, '中等就夠我們玩了。'] } },
+        { t: '整塊空地', cost: 6, fx: { low: [2, '整塊都是遊戲區！'], high: [1, '夠大，可以玩鬼抓人。'], fix: [-1, '這麼大，掃落葉要掃很久。'] } }
+      ]},
+      { label: '地面', choices: [
+        { t: '沙地', cost: 0, fx: { fix: [-2, '沙地每天都要耙平，還會被貓當廁所。'], low: [1, '可以玩沙！'] } },
+        { t: '草皮', cost: 2, fx: { fix: [-1, '草皮要定期剪。'], nurse: [1, '跌倒比水泥地好一點。'] } },
+        { t: '安全軟墊', cost: 4, fx: { fix: [1, '軟墊用水沖一沖就乾淨。'], nurse: [2, '跌倒也不容易受傷，太好了。'] } }
+      ]},
+      { label: '主要設施', choices: [
+        { t: '溜滑梯', cost: 2, fx: { low: [2, '溜滑梯！溜滑梯！'], high: [-1, '溜滑梯是小朋友玩的。'] } },
+        { t: '攀爬網', cost: 2, fx: { high: [2, '攀爬網有挑戰！'], nurse: [-1, '爬太高掉下來會受傷。'] } },
+        { t: '平衡木步道', cost: 1, fx: { low: [1, '走平衡木像在走鋼索。'], high: [1, '可以比賽誰走得快。'] } }
+      ]},
+      { label: '遮陽', choices: [
+        { t: '不加', cost: 0, fx: { nurse: [-1, '中午太陽很大，會有人中暑。'] } },
+        { t: '加遮陽網', cost: 2, fx: { nurse: [1, '有遮陽，夏天也能玩。'] } }
+      ]}
+    ],
+    later: [
+      { when: [[1, 0]], t: '三個月後：沙地被貓發現了，校工伯伯每天早上要先去「巡沙」。' },
+      { when: [[1, 2]], t: '三個月後：保健室來擦藥的人，比去年同一時間少了一半。' },
+      { when: [[3, 0]], t: '六月天氣變熱，中午十二點到一點，遊戲區沒有人敢去。' },
+      { when: [[2, 1]], t: '高年級下課都往攀爬網衝，低年級說他們排不到。' },
+      { when: [[2, 2]], t: '平衡木步道上，常看到高年級牽著低年級一起走。' },
+      { when: [[0, 0]], t: '遊戲區太小，下課要排隊，有人排到一半就上課了。' }
+    ],
+    think: '總務主任的表情跟著「錢」變，其他人跟著什麼變？'
+  },
+  {
+    id: 'music', start: [0, 1, 0, 0], title: '午休要不要放音樂', emoji: '🎵',
+    intro: '有人提議：午休時間放音樂，幫大家放鬆。聽起來很簡單，可是住在學校旁邊的人也會聽到。',
+    members: ['low', 'high', 'lib', 'nbr', 'nurse'], need: 3, budget: 3, quiet: ['nbr'],
+    base: { nbr: 1 },
+    options: [
+      { label: '放什麼', choices: [
+        { t: '流行歌', cost: 0, fx: { high: [2, '可以聽到最近流行的歌！'], lib: [-1, '有歌詞，會一直想跟著唱。'], nurse: [-1, '有歌詞，大腦還在聽，很難休息。'] } },
+        { t: '輕音樂', cost: 0, fx: { high: [-1, '好像在電梯裡……'], lib: [1, '輕輕的，剛好。'], nurse: [1, '沒有歌詞，比較能放鬆。'] } },
+        { t: '雨聲、海浪聲', cost: 0, fx: { low: [1, '海浪聲好像去海邊！'], nurse: [2, '穩定的聲音最適合放鬆。'], high: [-1, '聽了更想睡。'] } },
+        { t: '不放音樂', cost: 0, fx: { high: [-2, '又是安安靜靜的午休……'], low: [-1, '那跟以前一樣啊。'] } }
+      ]},
+      { label: '音量', choices: [
+        { t: '小聲', cost: 0, fx: { high: [-1, '小到聽不出在放什麼。'], nbr: [1, '小小聲就好。'] } },
+        { t: '中等', cost: 0, fx: { high: [1, '剛好聽得清楚。'], nbr: [-3, '我家就在操場旁邊，中午我孫子在睡覺。'] } }
+      ]},
+      { label: '放多久', choices: [
+        { t: '整個午休', cost: 0, fx: { high: [1, '一直有音樂，比較不無聊。'], nurse: [-1, '後半段要讓身體真的睡著。'], lib: [-1, '圖書室的午休閱讀也聽得到，一直有聲音。'] } },
+        { t: '只放前 10 分鐘', cost: 0, fx: { nurse: [1, '先放鬆，再安靜，剛好。'], lib: [1, '後面安靜下來，我們就能專心看書。'] } }
+      ]},
+      { label: '怎麼放', choices: [
+        { t: '全校廣播', cost: 0, fx: { nbr: [-2, '廣播的喇叭正對著我家窗戶。'] } },
+        { t: '各班自己決定', cost: 3, fx: { high: [1, '我們班可以自己決定！'], nbr: [1, '外面的喇叭不響，我就沒意見。'], lib: [1, '圖書室就可以選不放。'], low: [-1, '我們班的老師一定選不放……'] } }
+      ]}
+    ],
+    later: [
+      { when: [[1, 1], [3, 0]], t: '第一週，隔壁阿嬤打電話到學校：孫子被吵醒了。' },
+      { when: [[0, 2]], t: '保健室阿姨說，午休後來量頭痛的人變少了。' },
+      { when: [[3, 1]], t: '各班投票結果：14 班放、9 班不放。有兩班每週輪流換。' },
+      { when: [[0, 0], [2, 0]], t: '有人反映：一直聽流行歌，下午上課腦袋還在唱。' }
+    ],
+    think: '隔壁阿嬤本來不會主動說話。如果你沒有去問她，會發生什麼事？'
+  },
+  {
+    id: 'gate', start: [0, 0, 1, 0], title: '放學的校門口', emoji: '🚸',
+    intro: '每天放學，校門口擠滿接送的車子和小朋友。要改動線，影響的人很多，需要 6 人裡有 4 人同意。',
+    members: ['low', 'high', 'nurse', 'nbr', 'fix', 'money'], need: 4, budget: 7, quiet: ['nbr', 'fix'],
+    base: { fix: 1 },
+    options: [
+      { label: '接送點', choices: [
+        { t: '正門口', cost: 0, fx: { low: [1, '一出校門就看到爸爸媽媽。'], nbr: [-2, '車子都停在我家門口，我出不了門。'], nurse: [-1, '車子跟小朋友擠在一起很危險。'] } },
+        { t: '側門小路', cost: 0, fx: { nbr: [-1, '小路窄，車子會開進我們巷子。'], fix: [-1, '側門要多一個人顧。'], nurse: [1, '比正門少一點車。'] } },
+        { t: '操場邊空地', cost: 2, fx: { nurse: [2, '車子跟走路的人分開，最安全。'], fix: [-1, '空地要畫線、要整理。'], low: [-1, '要走比較遠。'], nbr: [1, '離我家遠一點了。'] } }
+      ]},
+      { label: '放學時間', choices: [
+        { t: '全部一起', cost: 0, fx: { nurse: [-1, '上千個人同時出門，太擠了。'], high: [1, '可以跟弟弟妹妹一起回家。'] } },
+        { t: '低年級先走、高年級晚 10 分鐘', cost: 0, fx: { low: [1, '我們先走，不會被擠到。'], high: [-2, '我要多等十分鐘，弟弟還會先走掉。'], nurse: [1, '分批走，路口不會擠。'] } },
+        { t: '同時間、分兩個門走', cost: 0, fx: { fix: [-2, '兩個門要兩個人顧，我分身乏術。'], nurse: [1, '人分散開來了。'], high: [1, '不用等。'] } }
+      ]},
+      { label: '下雨天', choices: [
+        { t: '不另外準備', cost: 0, fx: { low: [-1, '下雨會淋濕。'], nurse: [-1, '淋雨容易感冒。'] } },
+        { t: '加一段雨棚', cost: 4, fx: { low: [1, '下雨也不怕。'], nurse: [1, '等車不會淋濕。'], fix: [-1, '雨棚上的落葉要爬上去清。'] } },
+        { t: '放愛心傘箱', cost: 1, fx: { low: [1, '忘記帶傘也有傘。'], fix: [-1, '借了不還，傘箱很快就空了。'] } }
+      ]},
+      { label: '誰來幫忙', choices: [
+        { t: '只有導護老師', cost: 0, fx: { nurse: [-1, '一個路口只有一個大人，看不過來。'] } },
+        { t: '高年級當小導護', cost: 0, fx: { high: [1, '我們可以幫忙！'], nurse: [1, '多幾雙眼睛。'], fix: [1, '有人幫忙顧門，我輕鬆多了。'] } },
+        { t: '請社區志工', cost: 2, fx: { nbr: [2, '我很樂意站在路口幫忙。'], nurse: [1, '大人多一點，比較放心。'] } }
+      ]}
+    ],
+    later: [
+      { when: [[0, 0]], t: '一個月後，隔壁阿嬤在家門口放了一張「請勿停車」的紙板。' },
+      { when: [[0, 2]], t: '操場邊的接送區畫好線，車子排成一排，路口安靜很多。' },
+      { when: [[1, 1]], t: '高年級的弟弟妹妹先走了，有幾個人每天在校門口找來找去。' },
+      { when: [[3, 2]], t: '隔壁阿嬤戴著黃背心站在路口，跟每個小朋友說再見。' },
+      { when: [[3, 1]], t: '小導護們排了班表，有人說「拿著旗子很有成就感」。' }
+    ],
+    think: '高年級和低年級的想法常常相反。有沒有一個選項，讓兩邊都退一步？'
+  },
+  {
+    id: 'fund', start: [1, 1, 0, 0], title: '一筆錢，做一件事', emoji: '🏫',
+    intro: '學校拿到一筆經費，只夠做一件大事。這次七位委員都在，重要的事要三分之二同意：7 人裡要 5 票。',
+    members: ['low', 'high', 'lib', 'fix', 'nbr', 'nurse', 'money'], need: 5, budget: 13, quiet: ['fix', 'nbr'],
+    base: { nbr: 0, fix: 1, money: 0 },
+    options: [
+      { label: '要做哪一件', choices: [
+        { t: '屋頂小菜園', cost: 6, fx: { low: [1, '可以種番茄！'], fix: [-2, '屋頂澆水，可能會漏到四樓教室。'], nurse: [1, '曬太陽、動一動，很好。'], nbr: [1, '我種了一輩子菜，可以教你們。'] } },
+        { t: '雨天遊戲室', cost: 8, fx: { low: [2, '下雨也能玩！'], high: [1, '下雨天終於有地方去。'], nurse: [-1, '在室內跑跳，容易撞到。'], lib: [-1, '遊戲室在圖書室樓上，會很吵。'] } },
+        { t: '圖書室變大', cost: 9, fx: { lib: [3, '書終於有地方放了！'], high: [1, '做報告有地方查資料。'], low: [-1, '字很多的書，我還看不太懂。'] } }
+      ]},
+      { label: '開放時間', choices: [
+        { t: '只有下課', cost: 0, fx: { high: [-1, '下課才十分鐘，根本不夠。'] } },
+        { t: '午休也開', cost: 0, fx: { nurse: [-2, '午休是休息時間。'], high: [1, '午休有地方去了。'], low: [1, '午休可以去！'] } },
+        { t: '放學後也開', cost: 1, fx: { fix: [-2, '放學後我要鎖門巡邏，太晚了。'], high: [2, '等安親班的時候可以去。'] } }
+      ]},
+      { label: '誰來照顧', choices: [
+        { t: '交給校工伯伯', cost: 0, fx: { fix: [-2, '我一個人顧全校，已經忙不過來了。'] } },
+        { t: '學生輪值', cost: 0, fx: { high: [1, '我們可以排班！'], lib: [-1, '學生輪值，常常有人忘記。'], fix: [1, '有人幫忙就好。'] } },
+        { t: '社區志工', cost: 2, fx: { nbr: [2, '我很樂意每週來幫忙。'], fix: [1, '有人幫忙就好。'] } }
+      ]},
+      { label: '加買什麼', choices: [
+        { t: '不加', cost: 0, fx: {} },
+        { t: '一組桌椅', cost: 2, fx: { low: [1, '可以坐著。'], lib: [1, '有桌子才能好好寫字。'] } },
+        { t: '防滑地墊', cost: 2, fx: { nurse: [2, '跌倒不容易受傷。'], fix: [1, '地墊好清理。'] } }
+      ]}
+    ],
+    later: [
+      { when: [[0, 0], [2, 1]], t: '屋頂菜園由學生輪值澆水。暑假沒人來，番茄全部乾掉了。' },
+      { when: [[0, 0], [2, 2]], t: '社區志工帶著學生種菜，第一批小白菜送到營養午餐廚房。' },
+      { when: [[0, 1], [3, 2]], t: '雨天遊戲室鋪了防滑地墊，一整個學期只有一個人擦傷。' },
+      { when: [[0, 1], [3, 0]], t: '雨天遊戲室裡，有人跑太快撞到牆，保健室阿姨嘆了一口氣。' },
+      { when: [[0, 2]], t: '圖書室變大以後，借書量變成去年的兩倍，可是低年級還是比較少來。' },
+      { when: [[1, 2]], t: '放學後開放，等安親班的高年級都在這裡寫作業。' }
+    ],
+    think: '要 5 票才能過，比要過半難很多。為什麼重要的事要更多人同意？有沒有壞處？'
+  }
+];
+
+function moneyScore(cost, budget) {
+  const left = budget - cost;
+  if (left >= 5) return [2, '預算還剩 ' + left + ' 枚，這樣很好。'];
+  if (left >= 3) return [1, '還剩 ' + left + ' 枚，可以留一點修理費。'];
+  if (left >= 1) return [0, '只剩 ' + left + ' 枚，有點緊。'];
+  if (left === 0) return [-1, '全部花光，壞了就沒錢修了。'];
+  return [-3, '超出預算了！'];
+}
+
+function evaluate(c, sel) {
+  let cost = 0;
+  c.options.forEach((o, i) => { cost += o.choices[sel[i]].cost; });
+  const res = {};
+  c.members.forEach(m => {
+    let s = c.base[m] || 0; const parts = [];
+    c.options.forEach((o, i) => {
+      const f = o.choices[sel[i]].fx[m];
+      if (f) { s += f[0]; parts.push(f); }
+    });
+    if (m === 'money') { const ms = moneyScore(cost, c.budget); s += ms[0]; parts.push(ms); }
+    res[m] = { score: s, parts, yes: s >= 1, angry: s <= -3 };
+  });
+  const votes = c.members.filter(m => res[m].yes).length;
+  return { cost, res, votes, over: cost > c.budget, angry: c.members.filter(m => res[m].angry).length };
+}
+
+if (typeof module !== 'undefined') module.exports = { MEMBERS, CASES, evaluate, moneyScore };
+
+</script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const S = { ci: -1, sel: [], asked: {}, focus: null, voting: false, prog: CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0 })) };
+
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+function face(s){ return s >= 2 ? '😄' : s === 1 ? '🙂' : s === 0 ? '😐' : s >= -2 ? '🙁' : '😠'; }
+function tag(s){ return s >= 1 ? ['y', '會舉手'] : s === 0 ? ['w', '還在想'] : s <= -3 ? ['n', '很不高興'] : ['n', '會反對']; }
+function isHidden(m){ const c = CASES[S.ci]; return c.quiet.includes(m) && !S.asked[m]; }
+function stars(n){ return '⭐'.repeat(n) + '☆'.repeat(3 - n); }
+
+function maxCalm(c){
+  const dims = c.options.map(o => o.choices.length); let total = 1; dims.forEach(d => total *= d);
+  let m = 0;
+  for (let k = 0; k < total; k++){
+    let x = k; const sel = dims.map(d => { const v = x % d; x = Math.floor(x / d); return v; });
+    const e = evaluate(c, sel); if (e.over || e.angry) continue; if (e.votes > m) m = e.votes;
+  }
+  return m;
+}
+const MAXC = CASES.map(maxCalm);
+
+function reason(m, r){
+  const neg = r.parts.filter(p => p[0] < 0).sort((a, b) => a[0] - b[0]);
+  const pos = r.parts.filter(p => p[0] > 0).sort((a, b) => b[0] - a[0]);
+  if (r.score >= 1){
+    let t = pos.length ? pos[0][1] : MEMBERS[m].idle;
+    if (neg.length) t += '　不過……' + neg[0][1];
+    return t;
+  }
+  let t = neg.length ? neg[0][1] : MEMBERS[m].idle;
+  if (neg.length > 1) t += '　還有，' + neg[1][1];
+  else if (!neg.length && pos.length) t = pos[0][1] + '　可是好像還差一點什麼。';
+  return t;
+}
+
+/* ---------- map ---------- */
+function renderMap(){
+  const box = $('caseList'); box.innerHTML = '';
+  CASES.forEach((c, i) => {
+    const p = S.prog[i];
+    const open = i === 0 || S.prog[i - 1].passed;
+    const b = document.createElement('button'); b.className = 'case'; b.disabled = !open;
+    b.innerHTML = `<span class="e">${open ? c.emoji : '🔒'}</span><span><span class="n">第 ${i + 1} 案　${c.title}</span><br><span class="small mute">${c.members.length} 位委員・要 ${c.need} 票・預算 ${c.budget} 🪙</span></span><span class="stars">${p.passed ? stars(p.stars) : ''}</span>`;
+    b.onclick = () => load(i);
+    box.appendChild(b);
+  });
+  $('toEnd').style.display = S.prog.every(p => p.passed) ? '' : 'none';
+}
+
+/* ---------- play ---------- */
+function load(i){
+  S.ci = i; const c = CASES[i];
+  S.sel = c.start.slice(); S.asked = {}; S.focus = null; S.voting = false;
+  $('pTitle').textContent = `${c.emoji} 第 ${i + 1} 案：${c.title}`;
+  $('pNeed').textContent = `要 ${c.need} / ${c.members.length} 票`;
+  $('pIntro').innerHTML = c.intro + (c.quiet.length ? '<br><span class="mute">🤐 這一案有安靜的委員，看不出他們在想什麼。</span>' : '');
+  $('speech').innerHTML = '<span class="who">💬</span><span>點委員的卡片，聽聽他怎麼想。</span>';
+  buildCouncil(); buildOpts(); update(null); show('s-play');
+}
+
+function buildCouncil(){
+  const c = CASES[S.ci]; const box = $('council'); box.innerHTML = '';
+  c.members.forEach(m => {
+    const d = document.createElement('div'); d.className = 'mem'; d.id = 'm-' + m; d.tabIndex = 0;
+    d.innerHTML = `<div class="role">${MEMBERS[m].icon} ${MEMBERS[m].name}</div><span class="face"></span><span class="tag"></span><span class="hand"></span>`;
+    d.onclick = e => { if (e.target.classList.contains('ask')) return; focus(m); };
+    d.onkeydown = e => { if (e.key === 'Enter') focus(m); };
+    box.appendChild(d);
+  });
+}
+
+function buildOpts(){
+  const c = CASES[S.ci]; const box = $('opts'); box.innerHTML = '';
+  c.options.forEach((o, i) => {
+    const w = document.createElement('div'); w.className = 'opt';
+    w.innerHTML = `<div class="lb">${o.label}</div><div class="chips"></div>`;
+    const chips = w.querySelector('.chips');
+    o.choices.forEach((ch, j) => {
+      const b = document.createElement('button'); b.className = 'ch'; b.dataset.o = i; b.dataset.j = j;
+      b.innerHTML = ch.t + `<span class="c">${ch.cost ? '🪙' + ch.cost : '免費'}</span>`;
+      b.onclick = () => pick(i, j);
+      chips.appendChild(b);
+    });
+    box.appendChild(w);
+  });
+}
+
+function pick(i, j){
+  if (S.voting || S.sel[i] === j) return;
+  const c = CASES[S.ci]; const before = evaluate(c, S.sel);
+  S.sel[i] = j;
+  update(before);
+}
+
+function ask(m){
+  S.asked[m] = true; update(null); focus(m);
+}
+
+function focus(m){
+  const c = CASES[S.ci]; const e = evaluate(c, S.sel); S.focus = m;
+  document.querySelectorAll('.mem').forEach(d => d.classList.toggle('sel', d.id === 'm-' + m));
+  let t;
+  if (isHidden(m)) t = '（低著頭，沒有說話。也許要主動去問問。）';
+  else t = '「' + reason(m, e.res[m]) + '」';
+  $('speech').innerHTML = `<span class="who">${MEMBERS[m].icon}</span><span><b>${MEMBERS[m].name}</b>：${t}</span>`;
+}
+
+function update(before){
+  const c = CASES[S.ci]; const e = evaluate(c, S.sel);
+  document.querySelectorAll('#opts .ch').forEach(b => b.classList.toggle('on', S.sel[+b.dataset.o] === +b.dataset.j));
+  c.members.forEach(m => {
+    const d = $('m-' + m); const r = e.res[m]; const f = d.querySelector('.face'); const tg = d.querySelector('.tag');
+    d.querySelector('.hand').classList.remove('show');
+    const old = d.querySelector('.ask'); if (old) old.remove();
+    if (isHidden(m)){
+      f.textContent = '🤐'; tg.className = 'tag q'; tg.textContent = '看不出來';
+      const a = document.createElement('button'); a.className = 'ask'; a.textContent = '去問問'; a.onclick = () => ask(m); d.appendChild(a);
+    } else {
+      const nf = face(r.score);
+      if (f.textContent !== nf){ f.textContent = nf; f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); }
+      const t = tag(r.score); tg.className = 'tag ' + t[0]; tg.textContent = t[1];
+      if (before){
+        const diff = r.score - before.res[m].score;
+        if (diff){ const s = document.createElement('span'); s.className = 'delta ' + (diff > 0 ? 'p' : 'm'); s.textContent = (diff > 0 ? '+' : '') + diff; d.appendChild(s); setTimeout(() => s.remove(), 900); }
+      }
+    }
+  });
+  $('mini').innerHTML = c.members.map(m => `<span title="${MEMBERS[m].name}"><small>${MEMBERS[m].icon}</small>${isHidden(m) ? '🤐' : face(e.res[m].score)}</span>`).join('');
+  // budget
+  $('pCost').textContent = `${e.cost} / ${c.budget}`;
+  $('pBudget').classList.toggle('over', e.over);
+  $('pBudget').querySelector('i').style.width = Math.min(100, e.cost / c.budget * 100) + '%';
+  // tally
+  const known = c.members.filter(m => !isHidden(m));
+  const yes = known.filter(m => e.res[m].yes).length;
+  const hid = c.members.length - known.length;
+  const dots = $('dots'); dots.innerHTML = '';
+  for (let k = 0; k < c.members.length; k++){
+    const b = document.createElement('b');
+    if (k < yes) b.className = 'y'; else if (k < yes + hid) b.className = 'q';
+    if (k === c.need - 1) b.classList.add('need');
+    dots.appendChild(b);
+  }
+  $('tallyTxt').textContent = `${yes} 人${hid ? `，另有 ${hid} 人看不出來` : ''}（要 ${c.need} 票）`;
+  $('warn').textContent = e.over ? `超出預算 ${e.cost - c.budget} 🪙，總務主任不會讓它表決。` : '';
+  $('vote').disabled = e.over;
+  if (S.focus) focus(S.focus);
+}
+
+function vote(){
+  const c = CASES[S.ci]; const e = evaluate(c, S.sel);
+  if (e.over || S.voting) return;
+  S.voting = true; $('vote').disabled = true;
+  const p = S.prog[S.ci]; p.attempts++;
+  c.members.forEach((m, k) => {
+    setTimeout(() => {
+      const d = $('m-' + m); const h = d.querySelector('.hand');
+      h.textContent = e.res[m].yes ? '✋' : '🙅'; h.classList.add('show');
+    }, 280 * k + 150);
+  });
+  setTimeout(() => result(e), 280 * c.members.length + 500);
+}
+
+function laterNews(c){
+  const hits = c.later.filter(L => L.when.every(([o, j]) => S.sel[o] === j)).map(L => L.t);
+  return hits.length ? hits.slice(0, 2) : ['大家慢慢習慣了新的安排，沒有什麼大新聞。'];
+}
+
+function result(e){
+  const c = CASES[S.ci]; const p = S.prog[S.ci];
+  const pass = e.votes >= c.need;
+  const noMembers = c.members.filter(m => !e.res[m].yes);
+  const surprise = noMembers.filter(m => c.quiet.includes(m) && !S.asked[m]);
+  const askedN = c.quiet.filter(m => S.asked[m]).length;
+  let h = '';
+  if (pass){
+    const st = 1 + (e.angry ? 0 : 1) + (!e.angry && e.votes >= MAXC[S.ci] ? 1 : 0);
+    const first = !p.passed;
+    p.passed = true; p.votes = Math.max(p.votes, e.votes);
+    if (st >= p.stars){ p.stars = st; p.asked = askedN; p.quiet = c.quiet.length; }
+    h += `<h2>✅ 通過了！${e.votes} 票贊成，${c.members.length - e.votes} 票不贊成</h2>`;
+    h += `<div class="bigstars">${stars(st)}</div>`;
+    if (e.angry) h += `<p class="small">有人氣到 😠。案子雖然過了，他之後可能不太願意配合。</p>`;
+    else if (st < 3) h += `<p class="small">這一案最多可以拿到 ${MAXC[S.ci]} 票，而且沒有人生氣。要不要再試試？</p>`;
+    else h += `<p class="small">這已經是這一案能拿到最多的票了${MAXC[S.ci] < c.members.length ? `。你有發現嗎？不管怎麼改，都不可能 ${c.members.length} 人全部同意` : ''}。</p>`;
+    if (noMembers.length){
+      h += '<p class="small"><b>沒舉手的人說：</b></p><ul class="say small">' + noMembers.map(m => `<li>${MEMBERS[m].icon} ${MEMBERS[m].name}：「${reason(m, e.res[m])}」</li>`).join('') + '</ul>';
+    }
+    h += `<div class="paper"><div class="h">📰 三個月後的校刊</div>${laterNews(c).map(t => '<div>' + t + '</div>').join('')}</div>`;
+    h += `<p><b>想一想：</b>${c.think}</p>`;
+    const last = S.ci === CASES.length - 1;
+    h += `<div class="row"><button class="btn ghost" data-a="retry">再調整，拿更多星</button>${last ? `<button class="btn" data-a="end">看會議紀錄</button>` : `<button class="btn" data-a="next">${first ? '下一案 →' : '回議程'}</button>`}</div>`;
+  } else {
+    h += `<h2>❌ 沒通過：${e.votes} 票，還差 ${c.need - e.votes} 票</h2>`;
+    h += '<p class="small"><b>沒舉手的人說：</b></p><ul class="say small">' + noMembers.map(m => `<li>${MEMBERS[m].icon} ${MEMBERS[m].name}${e.res[m].score === 0 ? '（還在猶豫）' : ''}：「${reason(m, e.res[m])}」</li>`).join('') + '</ul>';
+    if (surprise.length) h += `<p class="small">🤐 你沒有問過 ${surprise.map(m => MEMBERS[m].name).join('、')}，直到表決才知道他的想法。</p>`;
+    const close = noMembers.filter(m => e.res[m].score === 0 && !isHidden(m));
+    if (close.length) h += `<p class="small mute">小提示：${close.map(m => MEMBERS[m].name).join('、')} 只差一點點就會舉手。</p>`;
+    h += `<div class="row"><button class="btn" data-a="retry">回去修改提案</button></div>`;
+  }
+  $('sheet').innerHTML = h; $('modal').classList.add('on');
+  c.quiet.forEach(m => { if (!e.res[m].yes || pass) S.asked[m] = true; });
+}
+
+function closeModal(a){
+  $('modal').classList.remove('on'); S.voting = false;
+  if (a === 'retry'){ update(null); }
+  else if (a === 'next'){ renderMap(); show('s-map'); }
+  else if (a === 'end'){ renderEnd(); show('s-end'); }
+}
+$('sheet').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (b) closeModal(b.dataset.a); });
+
+function renderEnd(){
+  let h = '<tr><th>提案</th><th>星星</th><th>最多票</th><th>表決次數</th><th>安靜的人</th></tr>';
+  CASES.forEach((c, i) => {
+    const p = S.prog[i];
+    h += `<tr><td>${c.emoji} ${c.title}</td><td>${p.passed ? stars(p.stars) : '未通過'}</td><td>${p.votes} / ${c.members.length}</td><td>${p.attempts}</td><td>${c.quiet.length ? `問了 ${p.asked} / ${c.quiet.length}` : '—'}</td></tr>`;
+  });
+  $('endTbl').innerHTML = h;
+}
+
+$('go').onclick = () => { renderMap(); show('s-map'); };
+$('back').onclick = () => { renderMap(); show('s-map'); };
+$('vote').onclick = vote;
+$('toEnd').onclick = () => { renderEnd(); show('s-end'); };
+$('endBack').onclick = () => { renderMap(); show('s-map'); };
+$('restart').onclick = () => { S.prog = CASES.map(() => ({ passed: false, stars: 0, attempts: 0, votes: 0, asked: 0, quiet: 0 })); renderMap(); show('s-map'); };
+
+window.__GAME = { S, CASES, MAXC, evaluate, load, pick, ask, vote, closeModal, renderMap };
+})();
+
+</script>
+</body>
+</html>
