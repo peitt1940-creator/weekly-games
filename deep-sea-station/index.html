@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>海底三千公尺觀測站</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#031524;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#cfe6f2;font-size:18px}
+</style>
+</head>
+<body>
+<div id="loading">載入中…</div>
+<script type="module">
+/* VR-KIT:START — 由 tools/inline-kit.mjs 自動貼上 lib/vr-kit.js，不要手動改這一段 */
+// vr-kit.js — 週日 VR 原型共用底座（Meta Quest 2 WebXR ＋ 平板／手機／電腦）
+// 用法：每款遊戲把這個檔案的內容「原樣貼進」自己的 index.html（保持單一檔案），
+// 再呼叫 createVR(THREE, {...})。three.js 由 loadThree() 依序嘗試三個來源載入。
+//
+// 設計原則
+// - 一套程式兩種輸入：VR 用手把射線＋板機；平板／手機／電腦用拖曳轉視角＋點擊。
+// - 所有文字與按鈕都畫在 3D 面板上（VR 裡看不到 HTML），平面模式也用同一套。
+// - 舒適度：不做平滑移動；用「傳送點」移動、搖桿左右一次轉 30 度。
+// - 測試掛鉤：window.__VR（模擬器自動測試用）。
+
+export async function loadThree() {
+  const srcs = [
+    '../lib/three/three.module.min.js', // GitHub Pages 上的本地副本（學校網路擋 CDN 時仍可用）
+    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js',
+    'https://unpkg.com/three@0.170.0/build/three.module.min.js',
+  ];
+  let last;
+  for (const s of srcs) {
+    try { return await import(s); } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+export function createVR(THREE, opts = {}) {
+  const o = Object.assign({
+    container: document.body,
+    background: 0x9fc6e8,
+    fog: null,              // 例如 [0x9fc6e8, 8, 40]
+    eyeHeight: 1.5,         // 平面模式的眼睛高度（VR 用真實身高）
+    font: '"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif',
+    vrButtonText: '🥽 進入 VR',
+    onEnterVR: null, onExitVR: null,
+  }, opts);
+
+  // ---------- 地基：渲染器、場景、玩家 ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local-floor');
+  try { renderer.xr.setFoveation(1); } catch (e) {}
+  const cv = renderer.domElement;
+  cv.style.cssText = 'display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none';
+  o.container.appendChild(cv);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(o.background);
+  if (o.fog) scene.fog = new THREE.Fog(o.fog[0], o.fog[1], o.fog[2]);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 3); scene.add(sun);
+
+  // rig＝玩家站的位置；傳送時移動 rig，轉身時轉 rig
+  const rig = new THREE.Group(); scene.add(rig);
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 200);
+  camera.position.set(0, o.eyeHeight, 0);
+  rig.add(camera);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------- 工具箱：文字面板 ----------
+  function wrap(ctx, text, maxW) {
+    const out = [];
+    // 英數字整串不拆開；標點不放在行首
+    const noStart = /^[，。、！？；：」』）》〉…,.!?;:)\]]/;
+    for (const para of String(text).split('\n')) {
+      const tokens = para.match(/[A-Za-z0-9][A-Za-z0-9.'%-]*|\s+|./gu) || [''];
+      let line = '';
+      for (const tk of tokens) {
+        if (ctx.measureText(line + tk).width > maxW && line.trim() && !noStart.test(tk)) { out.push(line.trimEnd()); line = tk.trimStart(); }
+        else line += tk;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  // panel({text, w, h, size, bg, color, align}) → Mesh，mesh.setText(t) 可更新
+  function panel(p = {}) {
+    const cfg = Object.assign({ text: '', w: 1.2, h: 0.6, size: 44, bg: 'rgba(250,248,240,0.95)', color: '#22302a', align: 'left', border: '#22302a', radius: 28 }, p);
+    const ppm = 512; // 每公尺像素
+    const c = document.createElement('canvas');
+    c.width = Math.round(cfg.w * ppm); c.height = Math.round(cfg.h * ppm);
+    const ctx = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w, cfg.h), mat);
+    mesh.setText = (t, extra = {}) => {
+      Object.assign(cfg, extra); cfg.text = t;
+      ctx.clearRect(0, 0, c.width, c.height);
+      const r = cfg.radius;
+      ctx.beginPath(); ctx.roundRect(4, 4, c.width - 8, c.height - 8, r);
+      ctx.fillStyle = cfg.bg; ctx.fill();
+      if (cfg.border) { ctx.lineWidth = 8; ctx.strokeStyle = cfg.border; ctx.stroke(); }
+      ctx.fillStyle = cfg.color; ctx.font = `600 ${cfg.size}px ${o.font}`; ctx.textBaseline = 'top';
+      const pad = cfg.size * 0.7, lh = cfg.size * 1.35;
+      const lines = wrap(ctx, t, c.width - pad * 2);
+      const total = lines.length * lh;
+      // 放得下就上下置中；矮面板（按鈕）以字的實際高度置中，避免字被切到底
+      let y = total + pad * 2 <= c.height ? Math.max(pad, (c.height - total) / 2) : Math.max(2, (c.height - total) / 2 + (lh - cfg.size) / 2);
+      for (const ln of lines) {
+        const x = cfg.align === 'center' ? (c.width - ctx.measureText(ln).width) / 2 : pad;
+        ctx.fillText(ln, x, y); y += lh;
+      }
+      tex.needsUpdate = true;
+    };
+    mesh.setText(cfg.text);
+    return mesh;
+  }
+
+  // ---------- 守門：可互動物件 ----------
+  const interactables = new Set();
+  let selectCount = 0;
+  // interact(obj, {name, onSelect, hover:true}) 讓物件可被手把射線或點擊選取
+  function interact(obj, cfg = {}) {
+    obj.userData.vr = Object.assign({ name: obj.name || 'obj', enabled: true, hover: true }, cfg);
+    interactables.add(obj);
+    return obj;
+  }
+  function unInteract(obj) { interactables.delete(obj); }
+  function rootOf(hitObj) {
+    let x = hitObj;
+    while (x) { if (interactables.has(x)) return x; x = x.parent; }
+    return null;
+  }
+  function isShown(obj) { let x = obj; while (x) { if (!x.visible) return false; x = x.parent; } return true; }
+  const ray = new THREE.Raycaster(); ray.far = 30;
+  function pick() {
+    const list = [...interactables].filter(x => x.userData.vr.enabled && isShown(x));
+    const hits = ray.intersectObjects(list, true);
+    for (const h of hits) { const r = rootOf(h.object); if (r) return { obj: r, point: h.point }; }
+    return null;
+  }
+  function fire(obj) {
+    if (!obj || !obj.userData.vr.enabled) return;
+    selectCount++;
+    pulse(obj);
+    try { obj.userData.vr.onSelect && obj.userData.vr.onSelect(obj); } catch (e) { console.error(e); }
+  }
+  // 選取時物件縮放一下當回饋
+  const pulses = [];
+  function pulse(obj) { pulses.push({ obj, t: 0, s: obj.scale.clone() }); }
+
+  // 3D 按鈕
+  function button(label, onSelect, p = {}) {
+    const m = panel(Object.assign({ text: label, w: 0.5, h: 0.16, size: 40, align: 'center', bg: '#e9a51b', radius: 36 }, p));
+    m.name = p.name || 'btn:' + label;
+    interact(m, { name: m.name, onSelect });
+    return m;
+  }
+
+  // ---------- 入口：對話框（放在玩家目前視線前方，世界固定，不黏在臉上） ----------
+  let dialog = null;
+  // 平面裝置（特別是直式手機）畫面窄：面板往後放到整個寬度看得到；VR 不受影響
+  function fitDist(w, base) {
+    if (renderer.xr.isPresenting) return base;
+    const hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    return Math.max(base, (w * 0.6) / Math.tan(hHalf));
+  }
+  function objWidth(obj) { const b = new THREE.Box3().setFromObject(obj); return Math.max(0.3, b.max.x - b.min.x, b.max.z - b.min.z); }
+  function placeInFront(obj, dist = 1.4, dy = -0.1) {
+    dist = fitDist(objWidth(obj), dist);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    camera.getWorldPosition(p); camera.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0;
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+    fwd.normalize();
+    obj.position.copy(p).addScaledVector(fwd, dist); obj.position.y = p.y + dy;
+    obj.lookAt(p.x, obj.position.y, p.z);
+  }
+  // say(text, buttons=[{label, onSelect}]) → 顯示對話框；按鈕按下自動關閉
+  function say(text, buttons = [{ label: '好', onSelect: null }], p = {}) {
+    closeDialog();
+    const g = new THREE.Group(); g.name = 'dialog';
+    const { footer, ...pp } = p;
+    const body = panel(Object.assign({ text, w: 1.1, h: 0.55, size: 38 }, pp));
+    g.add(body);
+    const bodyH = body.geometry.parameters.height, btnY = -bodyH / 2 - 0.1;
+    const n = buttons.length, bw = Math.min(0.5, 1.0 / n - 0.04);
+    buttons.forEach((b, i) => {
+      const btn = button(b.label, () => { closeDialog(); b.onSelect && b.onSelect(); }, { w: bw, name: 'dlg:' + b.label, size: bw < 0.4 ? 32 : 40 });
+      btn.position.set((i - (n - 1) / 2) * (bw + 0.04), btnY, 0.01);
+      g.add(btn);
+    });
+    if (footer) {
+      const f = panel({ text: footer, w: 1.1, h: 0.1, size: 24, align: 'center', border: null, bg: 'rgba(255,255,255,0.75)' });
+      f.position.set(0, btnY - 0.16, 0.01); g.add(f);
+    }
+    scene.add(g); placeInFront(g); dialog = g;
+    return g;
+  }
+  // intro({title, text, startLabel, onStart}) 開場畫面：署名只出現在這裡，按「開始」後就消失、遊戲中不再出現
+  const SIGNATURE = '本遊戲由Peiching開發，角色與情境均為虛構';
+  function intro(c = {}) {
+    const label = c.startLabel || '開始';
+    return say(`${c.title || ''}\n${c.text || ''}`.trim(), [{ label, onSelect: c.onStart }], { h: c.h || 0.6, size: c.size || 38, footer: SIGNATURE });
+  }
+  function closeDialog() {
+    if (!dialog) return;
+    dialog.traverse(x => { if (interactables.has(x)) interactables.delete(x); });
+    scene.remove(dialog); dialog = null;
+  }
+
+  // ---------- 移動：傳送點 ----------
+  const hotspots = [];
+  // hotspot(x, z, {label}) 地上的圓圈，選它就走過去
+  function hotspot(x, z, cfg = {}) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.name = cfg.name || `spot:${x},${z}`;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 32), new THREE.MeshBasicMaterial({ color: 0x3c7fa6, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 16), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 0.03; g.add(hit);
+    if (cfg.label) { const t = panel({ text: cfg.label, w: 0.6, h: 0.14, size: 36, align: 'center' }); t.position.y = 0.5; g.add(t); g.userData.labelMesh = t; }
+    scene.add(g); hotspots.push(g);
+    interact(g, { name: g.name, onSelect: () => { teleport(x, z, cfg.face); cfg.onArrive && cfg.onArrive(); } });
+    return g;
+  }
+  // 傳送：把 rig 移到 (x,z)，VR 中會扣掉頭在遊玩區的偏移
+  function teleport(x, z, faceYaw) {
+    const head = new THREE.Vector3(); camera.getWorldPosition(head);
+    const dx = x - head.x, dz = z - head.z;
+    rig.position.x += dx; rig.position.z += dz;
+    if (typeof faceYaw === 'number') turnTo(faceYaw);
+    hotspots.forEach(h => { h.visible = Math.hypot(h.position.x - x, h.position.z - z) > 0.6; });
+  }
+  function turn(rad) {
+    // 繞頭的位置轉，避免轉身時人被甩出去
+    const head = new THREE.Vector3(); camera.getWorldPosition(head);
+    rig.position.sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad).add(head);
+    rig.rotation.y += rad;
+  }
+  function turnTo(yaw) { const cur = rig.rotation.y + (renderer.xr.isPresenting ? 0 : flatYaw); turn(yaw - cur); }
+
+  // ---------- 輸入一：VR 手把 ----------
+  const controllers = [];
+  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+  for (let i = 0; i < 2; i++) {
+    const c = renderer.xr.getController(i);
+    const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    line.scale.z = 4; c.add(line);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffdd55 }));
+    dot.visible = false; scene.add(dot);
+    c.userData = { line, dot, hover: null, snapReady: true, source: null };
+    c.addEventListener('connected', e => { c.userData.source = e.data; });
+    c.addEventListener('disconnected', () => { c.userData.source = null; });
+    c.addEventListener('selectstart', () => { aimFrom(c); const h = pick(); if (h) fire(h.obj); });
+    rig.add(c); controllers.push(c);
+    const grip = renderer.xr.getControllerGrip(i);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.12), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+    body.position.z = 0.03; grip.add(body); rig.add(grip);
+  }
+  const tmpM = new THREE.Matrix4();
+  function aimFrom(c) {
+    tmpM.identity().extractRotation(c.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+  }
+
+  // ---------- 輸入二：平板／手機／電腦 ----------
+  let flatYaw = 0, flatPitch = 0, drag = null, hoverFlat = null;
+  const ndc = new THREE.Vector2();
+  function aimFromScreen(x, y) {
+    ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  }
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      flatYaw += dx * 0.005; flatPitch = Math.max(-1.2, Math.min(1.2, flatPitch + dy * 0.005));
+    } else if (e.pointerType === 'mouse') {
+      aimFromScreen(e.clientX, e.clientY); const h = pick(); hoverFlat = h ? h.obj : null;
+      cv.style.cursor = hoverFlat ? 'pointer' : 'grab';
+    }
+  });
+  cv.addEventListener('pointerup', e => {
+    if (drag && drag.moved < 12) { aimFromScreen(e.clientX, e.clientY); const h = pick(); if (h) fire(h.obj); }
+    drag = null;
+  });
+  cv.addEventListener('pointercancel', () => { drag = null; });
+  window.addEventListener('keydown', e => {
+    if (renderer.xr.isPresenting) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a') flatYaw += 0.15;
+    if (e.key === 'ArrowRight' || e.key === 'd') flatYaw -= 0.15;
+    if (e.key === 'ArrowUp' || e.key === 'w') flatPitch = Math.min(1.2, flatPitch + 0.1);
+    if (e.key === 'ArrowDown' || e.key === 's') flatPitch = Math.max(-1.2, flatPitch - 0.1);
+    if (e.key === ' ' || e.key === 'Enter') { aimFromScreen(window.innerWidth / 2, window.innerHeight / 2); const h = pick(); if (h) fire(h.obj); }
+  });
+
+  // ---------- 入口：進入 VR 按鈕＋平面模式提示 ----------
+  const ui = document.createElement('div');
+  ui.style.cssText = 'position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none;z-index:5;font-family:' + o.font;
+  const vrBtn = document.createElement('button');
+  vrBtn.textContent = o.vrButtonText; vrBtn.hidden = true; vrBtn.id = 'enterVR';
+  vrBtn.style.cssText = 'pointer-events:auto;font:700 18px ' + o.font + ';padding:12px 22px;border-radius:12px;border:2px solid #22302a;background:#e9a51b;color:#22302a;box-shadow:0 3px 0 #22302a;min-height:48px';
+  const tip = document.createElement('div');
+  tip.textContent = '拖曳轉頭看四周，點一下物件或藍色圓圈；往上看有選單';
+  tip.style.cssText = 'pointer-events:none;align-self:center;background:rgba(34,48,42,.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px';
+  ui.append(vrBtn, tip); document.body.appendChild(ui);
+  let session = null;
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) vrBtn.hidden = false; }).catch(() => {});
+  }
+  vrBtn.onclick = async () => {
+    if (session) { session.end(); return; }
+    try {
+      session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+      session.addEventListener('end', () => {
+        session = null; vrBtn.textContent = o.vrButtonText; tip.hidden = false;
+        camera.position.set(0, o.eyeHeight, 0); o.onExitVR && o.onExitVR();
+      });
+      await renderer.xr.setSession(session);
+      vrBtn.textContent = '離開 VR'; tip.hidden = true;
+      // 進 VR 後頭的高度會變，把還開著的對話框（例如開場畫面）重新放到眼前
+      replaceAt = xrFrames + 10;
+      o.onEnterVR && o.onEnterVR();
+    } catch (err) { console.error(err); session = null; }
+  };
+
+  // ---------- 迴圈 ----------
+  const updaters = [];
+  const clock = new THREE.Clock();
+  let xrFrames = 0, frames = 0, replaceAt = -1;
+  renderer.setAnimationLoop((t, xrFrame) => {
+    const dt = Math.min(0.05, clock.getDelta());
+    frames++;
+    if (renderer.xr.isPresenting) {
+      xrFrames++;
+      // 進 VR 約 10 幀後頭的位置才穩定，這時再把開著的對話框移到眼前
+      if (xrFrames === replaceAt) { if (dialog) placeInFront(dialog); replaceAt = -1; }
+      for (const c of controllers) {
+        aimFrom(c); const h = c.visible ? pick() : null;
+        c.userData.hover = h ? h.obj : null;
+        c.userData.line.scale.z = h ? ray.ray.origin.distanceTo(h.point) : 4;
+        c.userData.dot.visible = !!h; if (h) c.userData.dot.position.copy(h.point);
+        // 搖桿左右：一次轉 30 度（舒適轉向）
+        const gp = c.userData.source && c.userData.source.gamepad;
+        if (gp && gp.axes && gp.axes.length >= 4) {
+          const ax = gp.axes[2];
+          if (Math.abs(ax) > 0.7 && c.userData.snapReady) { turn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); c.userData.snapReady = false; }
+          if (Math.abs(ax) < 0.3) c.userData.snapReady = true;
+        }
+      }
+    } else {
+      camera.rotation.set(flatPitch, flatYaw, 0, 'YXZ');
+    }
+    // 滑過高亮
+    const hovered = new Set(controllers.map(c => c.userData.hover).filter(Boolean));
+    if (hoverFlat) hovered.add(hoverFlat);
+    for (const it of interactables) {
+      if (!it.userData.vr.hover) continue;
+      const s = hovered.has(it) ? 1.06 : 1;
+      if (!pulses.some(p => p.obj === it)) it.scale.setScalar(it.userData.baseScale ?? (it.userData.baseScale = it.scale.x)).multiplyScalar(s);
+    }
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i]; p.t += dt;
+      const k = 1 + 0.15 * Math.sin(Math.min(1, p.t / 0.25) * Math.PI);
+      p.obj.scale.copy(p.s).multiplyScalar(k);
+      if (p.t >= 0.25) { p.obj.scale.copy(p.s); pulses.splice(i, 1); }
+    }
+    for (const f of updaters) { try { f(dt, t); } catch (e) { console.error(e); } }
+    renderer.render(scene, camera);
+  });
+
+  // ---------- 入口：遊戲選單（斜上方仰角約 60 度，Pei 2026-11-28 的要求） ----------
+  // 平常只有一顆「☰ 選單」掛在玩家前上方；轉身超過 70 度時會慢慢跟過來。
+  // 打開後選項出現在眼前：音樂開關、退出 VR（只在 VR 中出現）、重新整理頁面、關閉選單。
+  // 遊戲可用 opts.music = { start(), stop() } 換成自己的音樂；沒給就用內建的輕音樂。
+  const music = (() => {
+    let ctx = null, timer = null, on = false, gain = null;
+    const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+    function play(freq, t, len, vol) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(g); g.connect(gain); osc.start(t); osc.stop(t + len + 0.05);
+    }
+    function tick() {
+      const t = ctx.currentTime + 0.05;
+      play(notes[Math.floor(Math.random() * 3)] / 2, t, 3.6, 0.5);
+      for (let i = 0; i < 4; i++) if (Math.random() < 0.7) play(notes[Math.floor(Math.random() * notes.length)], t + i * 0.9, 1.6, 0.25);
+    }
+    return {
+      get on() { return on; },
+      start() {
+        if (o.music) { o.music.start(); on = true; return; }
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        ctx.resume && ctx.resume();
+        if (!gain) { gain = ctx.createGain(); gain.gain.value = 0.12; gain.connect(ctx.destination); }
+        tick(); timer = setInterval(tick, 3600); on = true;
+      },
+      stop() {
+        if (o.music) { o.music.stop(); on = false; return; }
+        clearInterval(timer); timer = null; on = false;
+        if (gain) { gain.disconnect(); gain = null; }
+      },
+    };
+  })();
+
+  const menuAnchor = new THREE.Group(); menuAnchor.name = 'menuAnchor'; rig.add(menuAnchor);
+  const MENU_DIST = 1.3, MENU_ELEV = Math.PI / 3; // 仰角 60 度
+  const menuBtn = button('☰ 選單', () => openMenu(), { name: 'menu:open', w: 0.42, h: 0.14, size: 38, bg: 'rgba(250,248,240,0.95)' });
+  menuBtn.position.set(0, Math.sin(MENU_ELEV) * MENU_DIST, -Math.cos(MENU_ELEV) * MENU_DIST);
+  menuBtn.rotation.x = MENU_ELEV; // 面板朝下對著玩家的臉
+  menuAnchor.add(menuBtn);
+  let menuYaw = 0;
+  const headPos = new THREE.Vector3(), headQ = new THREE.Quaternion(), fwdV = new THREE.Vector3();
+  function headYaw() {
+    camera.getWorldQuaternion(headQ); fwdV.set(0, 0, -1).applyQuaternion(headQ);
+    return Math.atan2(-fwdV.x, -fwdV.z) - rig.rotation.y;
+  }
+  updaters.push(dt => {
+    camera.getWorldPosition(headPos);
+    const local = rig.worldToLocal(headPos.clone());
+    menuAnchor.position.set(local.x, local.y, local.z);
+    let d = headYaw() - menuYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) > 1.2) menuYaw += d * Math.min(1, dt * 3);
+    menuAnchor.rotation.y = menuYaw;
+  });
+
+  let menu = null;
+  function closeMenu() {
+    if (!menu) return;
+    menu.traverse(x => { if (interactables.has(x)) interactables.delete(x); });
+    scene.remove(menu); menu = null; menuBtn.visible = true;
+  }
+  function openMenu() {
+    closeMenu();
+    const g = new THREE.Group(); g.name = 'menu';
+    const items = [
+      { key: 'music', label: () => music.on ? '🎵 音樂：開' : '🔇 音樂：關', act: () => { music.on ? music.stop() : music.start(); openMenu(); } },
+    ];
+    if (renderer.xr.isPresenting) items.push({ key: 'exitVR', label: () => '🚪 退出 VR', act: () => { closeMenu(); session && session.end(); } });
+    items.push({ key: 'reload', label: () => '🔄 重新整理', act: () => location.reload() });
+    items.push({ key: 'close', label: () => '✖ 關閉選單', act: () => closeMenu() });
+    const head = panel({ text: '遊戲選單', w: 0.8, h: 0.12, size: 40, align: 'center', bg: '#22302a', color: '#ffffff', border: null });
+    head.position.y = 0.1 + items.length * 0.075; g.add(head);
+    items.forEach((it, i) => {
+      const b = button(it.label(), it.act, { name: 'menu:' + it.key, w: 0.8, h: 0.12, size: 34, bg: it.key === 'close' ? '#dfe7cc' : '#e9a51b' });
+      b.position.y = head.position.y - 0.16 - i * 0.15; g.add(b);
+    });
+    scene.add(g); placeAlongGaze(g, 1.0); menu = g; menuBtn.visible = false;
+  }
+  // 沿著目前視線放置（仰角最多約 25 度），從斜上方的選單鈕打開時不用把頭低很多
+  function placeAlongGaze(obj, dist) {
+    dist = fitDist(objWidth(obj), dist);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    camera.getWorldPosition(p); camera.getWorldQuaternion(q);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+    const pitch = Math.max(-0.3, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+    const h = new THREE.Vector2(f.x, f.z); if (h.lengthSq() < 1e-4) h.set(0, -1); h.normalize();
+    obj.position.set(p.x + h.x * Math.cos(pitch) * dist, p.y + Math.sin(pitch) * dist, p.z + h.y * Math.cos(pitch) * dist);
+    obj.lookAt(p);
+    if (!renderer.xr.isPresenting) flatPitch = pitch; // 平面裝置把視角帶到選單上
+  }
+
+  const app = {
+    THREE, scene, camera, renderer, rig, controllers,
+    panel, button, interact, unInteract, say, intro, closeDialog, hotspot, teleport, turn, turnTo, placeInFront,
+    openMenu, closeMenu, music,
+    onUpdate: f => updaters.push(f),
+    isXR: () => renderer.xr.isPresenting,
+    get dialog() { return dialog; },
+  };
+
+  // ---------- 測試積木：給模擬器與自動測試用 ----------
+  window.__VR = {
+    app,
+    get selectCount() { return selectCount; },
+    get xrFrames() { return xrFrames; },
+    get frames() { return frames; },
+    get presenting() { return renderer.xr.isPresenting; },
+    // 平面模式直接設定視角（測試用）：yaw 左右、pitch 上下（弧度）
+    look(yaw, pitch) { flatYaw = yaw; flatPitch = pitch; },
+    names: () => [...interactables].filter(x => x.userData.vr.enabled && isShown(x)).map(x => x.userData.vr.name),
+    select(name) { const it = [...interactables].find(x => x.userData.vr.name === name && x.userData.vr.enabled && isShown(x)); if (!it) throw new Error('找不到可選物件：' + name); fire(it); },
+    worldPos(name) { const it = [...interactables].find(x => x.userData.vr.name === name); if (!it) return null; const b = new THREE.Box3().setFromObject(it); const c = b.getCenter(new THREE.Vector3()); return [c.x, c.y, c.z]; },
+    // 把 rig 座標系中的點，轉成 rig 本地座標（模擬器控制器的座標是相對 rig 的）
+    toRig(x, y, z) { const v = new THREE.Vector3(x, y, z); rig.worldToLocal(v); return [v.x, v.y, v.z]; },
+    // 物件中心在螢幕上的位置（CSS 像素），不在畫面內回傳 null
+    screenPos(name) { const p = this.worldPos(name); if (!p) return null; const v = new THREE.Vector3(...p).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return null; return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]; },
+    lookQuat(from, to) { const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...from), new THREE.Vector3(...to), new THREE.Vector3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m); return [q.x, q.y, q.z, q.w]; },
+  };
+  return app;
+}
+
+/* VR-KIT:END */
+
+// ===== 遊戲本體：海底三千公尺觀測站（週日 VR｜場域探索） =====
+// 玩家站在海底觀測站的玻璃艙中間，四面都是深海：前＝海底平原、左＝黑暗處、右＝熱泉、後＝鯨落。
+// 觀測站、珊珊研究員都是虛構；深海現象（水壓、海洋雪、鮟鱇魚、熱泉管蟲、鯨落）依一般科普知識簡化。
+const THREE = await loadThree();
+document.getElementById('loading').remove();
+
+// ---------- 聲音：Web Audio 自己合成，不用外部音檔 ----------
+let actx = null;
+function ac() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return null; }
+  return actx;
+}
+function tone(f, dur, { type = 'sine', vol = 0.18, delay = 0, to = null, dest = null } = {}) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || c.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, { vol = 0.12, freq = 500, delay = 0 } = {}) {
+  const c = ac(); if (!c) return;
+  const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + delay;
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+}
+const sfx = {
+  tap() { tone(660, 0.08, { vol: 0.12 }); },
+  ok() { tone(523, 0.14, { vol: 0.15 }); tone(784, 0.22, { vol: 0.15, delay: 0.12 }); },
+  bad() { tone(196, 0.3, { type: 'triangle', vol: 0.16 }); },
+  ping() { tone(1180, 0.9, { vol: 0.12 }); tone(1180, 0.7, { vol: 0.05, delay: 0.45 }); },
+  bubbles() { for (let i = 0; i < 6; i++) tone(300 + Math.random() * 500, 0.08, { vol: 0.06, delay: i * 0.09, to: 900 }); },
+  hiss() { noise(1.2, { vol: 0.12, freq: 900 }); },
+  clunk() { tone(110, 0.25, { type: 'square', vol: 0.08 }); noise(0.2, { vol: 0.15, freq: 300 }); },
+  light() { tone(240, 0.12, { type: 'square', vol: 0.06 }); tone(480, 0.3, { vol: 0.08, delay: 0.05 }); },
+  flash() { noise(0.15, { vol: 0.12, freq: 4000 }); tone(1800, 0.12, { vol: 0.06 }); },
+};
+// 背景音樂（預設關閉，由「☰ 選單」開關）：低沉的海底嗡嗡聲＋偶爾一聲聲納
+const deepMusic = (() => {
+  let nodes = [], timer = null;
+  return {
+    start() {
+      const c = ac(); if (!c) return;
+      const g = c.createGain(); g.gain.value = 0.0001; g.gain.linearRampToValueAtTime(0.09, c.currentTime + 2); g.connect(c.destination);
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.08; lg.gain.value = 0.04; lfo.connect(lg); lg.connect(g.gain); lfo.start();
+      for (const f of [55, 82.4, 110.2]) { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(); nodes.push(o); }
+      nodes.push(lfo, g);
+      timer = setInterval(() => tone(880 + Math.random() * 300, 1.6, { vol: 0.04 }), 7000);
+    },
+    stop() {
+      clearInterval(timer); timer = null;
+      for (const n of nodes) { try { n.stop && n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} }
+      nodes = [];
+    },
+  };
+})();
+
+const BG = 0x031524;
+const app = createVR(THREE, { background: BG, fog: [BG, 9, 32], music: deepMusic });
+const { scene } = app;
+const M = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85 }, extra));
+const B = (color, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ color }, extra));
+function mesh(geo, mat, x, y, z, parent = scene) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; }
+const HIT = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }); // 雙面：射線從點擊範圍裡面出發也點得到
+
+// 底座的燈調暗一點，像在深海裡
+const hemi = scene.children.find(o => o.isHemisphereLight), sun = scene.children.find(o => o.isDirectionalLight);
+hemi.color.setHex(0xcfe6ff); hemi.groundColor.setHex(0x223344);
+const LIGHT_ON = { hemi: 1.5, sun: 0.9 }, LIGHT_OFF = { hemi: 0.18, sun: 0.05 };
+hemi.intensity = LIGHT_ON.hemi; sun.intensity = LIGHT_ON.sun;
+
+// ---------- 遊戲狀態 ----------
+const S = {
+  started: false, ended: false, dlg: null, packReady: false, at: 'C', step: 'A', busy: false,
+  cupDone: false, bLight: false, dark: false, fishSeen: false, probe: false, far: false,
+  mistakes: 0, done: {},
+};
+const SPOT_OF = { A: 'C', B: 'C', C: 'W', D: 'E', E: 'S', F: 'C' };
+const SPOT_NAME = { C: '控制台', W: '暗處觀測窗', E: '熱泉觀測窗', S: '遠方觀測窗' };
+const STEP_NAME = { A: '① 壓力實驗', B: '② 前方海底', C: '③ 暗處觀測窗', D: '④ 熱泉觀測窗', E: '⑤ 遠方觀測窗', F: '⑥ 送出紀錄' };
+
+// 所有文字面板、名牌、按鈕都會水平轉向玩家，從哪裡看都是正面
+const billboards = [];
+function billboard(o) { if (o.material) o.material.side = THREE.FrontSide; billboards.push(o); return o; }
+const bbP = new THREE.Vector3(), bbC = new THREE.Vector3();
+app.onUpdate(() => {
+  app.camera.getWorldPosition(bbC);
+  for (const o of billboards) { if (!o.parent || !o.visible) continue; o.getWorldPosition(bbP); o.lookAt(bbC.x, bbP.y, bbC.z); }
+  for (const g of [app.dialog, quizG]) if (g) { g.getWorldPosition(bbP); g.lookAt(bbC.x, bbP.y, bbC.z); }
+});
+// 對話框與選單：不透明、永遠畫在最前面
+const SOLID = '#f4f8f8';
+function solid(g, order = 100) {
+  g.traverse(o => { if (o.isMesh) { o.material.depthTest = false; o.material.depthWrite = false; o.material.transparent = true; o.renderOrder = order + (o === g.children[0] ? 0 : 1); } });
+  return g;
+}
+function near(g, d = 1.15) { app.placeInFront(g, d, -0.05); return solid(g); }
+function talk(text, label, cb, p) { S.dlg = 'dlg:' + label; near(app.say(text, [{ label, onSelect: () => { S.dlg = null; cb && cb(); } }], Object.assign({ bg: SOLID }, p))); }
+app.onUpdate(() => { const mg = scene.children.find(c => c.name === 'menu'); if (mg && !mg.userData.solid) { mg.userData.solid = true; solid(mg, 300); } });
+
+// 補間動畫（用真實時間；只改位置、旋轉、顏色、非互動物件的大小）
+const tweens = [];
+function tween(dur, fn, done) { tweens.push({ t0: performance.now(), dur, fn, done }); }
+app.onUpdate(() => { const now = performance.now(); for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; const k = Math.min(1, (now - w.t0) / 1000 / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.done && w.done(); } } });
+const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+
+// ---------- 地基：海底與觀測站 ----------
+// 海底（切細格）比站內地板低 0.4 公尺
+const seabed = new THREE.Mesh(new THREE.PlaneGeometry(80, 80, 40, 40), M(0x3c4b50));
+seabed.rotation.x = -Math.PI / 2; seabed.position.y = -0.4; scene.add(seabed);
+// 站內地板（切細格）＋天花板
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6, 12, 12), M(0x56646c, { roughness: 0.6 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6, 6, 6), M(0x2e3a42, { side: THREE.DoubleSide }));
+ceil.rotation.x = Math.PI / 2; ceil.position.y = 3.3; scene.add(ceil);
+// 底座（地板下的鋼殼）
+mesh(new THREE.BoxGeometry(6.7, 0.42, 6.7), M(0x39454c), 0, -0.21, 0);
+// 四面大玻璃（一個透明盒子）
+const glass = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.3, 6.6), new THREE.MeshStandardMaterial({ color: 0x8fd0ee, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, roughness: 0.1 }));
+glass.position.y = 1.65; glass.renderOrder = 2; scene.add(glass);
+// 鋼架：四個角柱、窗框橫樑（一個 InstancedMesh）
+{
+  const geo = new THREE.BoxGeometry(1, 1, 1), beams = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) beams.push([sx * 3.3, 1.65, sz * 3.3, 0.22, 3.3, 0.22]);
+  for (const y of [0.45, 3.2]) { beams.push([0, y, -3.3, 6.6, 0.14, 0.14], [0, y, 3.3, 6.6, 0.14, 0.14], [-3.3, y, 0, 0.14, 0.14, 6.6], [3.3, y, 0, 0.14, 0.14, 6.6]); }
+  const im = new THREE.InstancedMesh(geo, M(0x7c8a90, { metalness: 0.4, roughness: 0.5 }), beams.length);
+  const d = new THREE.Object3D();
+  beams.forEach(([x, y, z, sx, sy, sz], i) => { d.position.set(x, y, z); d.scale.set(sx, sy, sz); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+  scene.add(im);
+}
+// 天花板燈（關燈時會暗）
+const lampMat = B(0xfff3c8);
+mesh(new THREE.BoxGeometry(1.6, 0.05, 0.3), lampMat, 0, 3.26, 0);
+
+// 海底的石頭（一個 InstancedMesh），讓四面都有東西看
+{
+  const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), M(0x46545a, { flatShading: true }), 34);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.39996, r = 5 + (i * 7 % 13);
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (z > 4.5 && Math.abs(x) < 3) x += 4 * Math.sign(x || 1); // 鯨骨那一側留空
+    const s = 0.2 + (i % 5) * 0.12;
+    d.position.set(x, -0.4 + s * 0.3, z); d.rotation.set(i, i * 0.7, 0); d.scale.set(s * 1.3, s * 0.7, s); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  }
+  scene.add(im);
+}
+
+// 海洋雪：白色小碎屑一直慢慢往下飄（打開前方探照燈後變亮）
+const SNOW_N = 150;
+const snowMat = B(0x4a6272, { transparent: true, opacity: 0.8 });
+const snow = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), snowMat, SNOW_N);
+snow.frustumCulled = false; scene.add(snow);
+const snowP = [];
+for (let i = 0; i < SNOW_N; i++) {
+  const a = Math.random() * Math.PI * 2, r = 3.7 + Math.random() * 9;
+  // 前方探照燈的光柱裡多放一些
+  const front = i < 50;
+  snowP.push({ x: front ? (Math.random() - 0.5) * 2.4 : Math.cos(a) * r, y: Math.random() * 6 - 0.4, z: front ? -3.8 - Math.random() * 2.8 : Math.sin(a) * r, s: 0.08 + Math.random() * 0.1, w: Math.random() * 6 });
+}
+{
+  const d = new THREE.Object3D();
+  app.onUpdate((dt, t) => {
+    for (let i = 0; i < SNOW_N; i++) {
+      const p = snowP[i]; p.y -= p.s * dt; if (p.y < -0.4) p.y = 5.6;
+      d.position.set(p.x + Math.sin(t / 1500 + p.w) * 0.15, p.y, p.z); d.rotation.set(p.w, p.w, 0); d.updateMatrix(); snow.setMatrixAt(i, d.matrix);
+    }
+    snow.instanceMatrix.needsUpdate = true;
+  });
+}
+// 會發光的浮游小點（關燈時更亮）
+const glowMat = B(0x2b8f9a, { transparent: true, opacity: 0.6 });
+const glow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), glowMat, 30);
+glow.frustumCulled = false; scene.add(glow);
+const glowP = [...Array(30)].map((_, i) => ({ a: i * 0.9, r: 4.2 + (i % 6) * 1.4, y: 0.3 + (i % 5) * 0.6, sp: 0.03 + (i % 4) * 0.015 }));
+{
+  const d = new THREE.Object3D();
+  app.onUpdate((dt, t) => {
+    glowP.forEach((p, i) => { p.a += p.sp * dt; d.position.set(Math.cos(p.a) * p.r, p.y + Math.sin(t / 900 + i) * 0.2, Math.sin(p.a) * p.r); d.updateMatrix(); glow.setMatrixAt(i, d.matrix); });
+    glow.instanceMatrix.needsUpdate = true;
+  });
+}
+// 兩條小魚繞著觀測站慢慢游（環境會動）
+const fishes = [0, Math.PI].map((a0, i) => {
+  const g = new THREE.Group(); scene.add(g);
+  mesh(new THREE.ConeGeometry(0.12, 0.45, 6), M(0x8fa7b5, { flatShading: true }), 0, 0, 0, g).rotation.z = -Math.PI / 2;
+  mesh(new THREE.ConeGeometry(0.1, 0.16, 4), M(0x6f8796, { flatShading: true }), -0.28, 0, 0, g).rotation.z = Math.PI / 2;
+  return { g, a0, r: 4.6 + i * 1.5, y: 1.8 + i * 0.9 };
+});
+app.onUpdate((dt, t) => {
+  for (const f of fishes) {
+    const a = f.a0 + t / 9000;
+    f.g.position.set(Math.cos(a) * f.r, f.y + Math.sin(t / 1300) * 0.1, Math.sin(a) * f.r);
+    f.g.rotation.y = -a - Math.PI; // 沿著圓周前進
+  }
+});
+
+// ---------- 珊珊研究員（虛構人物）：會轉頭看你、點頭、搖頭 ----------
+const npc = new THREE.Group(); npc.position.set(-1.2, 0, -1.5); scene.add(npc);
+mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.8, 8), M(0x34414e), 0, 0.4, 0, npc);
+mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 10), M(0xe9a51b), 0, 1.1, 0, npc);
+const npcHead = new THREE.Group(); npcHead.position.set(0, 1.52, 0); npc.add(npcHead);
+mesh(new THREE.SphereGeometry(0.14, 14, 10), M(0xe2b48c), 0, 0, 0, npcHead);
+mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x2b2420), 0, 0.02, -0.01, npcHead);
+mesh(new THREE.BoxGeometry(0.2, 0.06, 0.04), M(0x2b6f8c), 0, 0.02, 0.13, npcHead); // 護目鏡
+mesh(new THREE.BoxGeometry(0.55, 0.42, 0.3), HIT, 0, 1.0, 0, npc).scale.y = 3;
+let nod = 0, shake = 0;
+const nodHead = () => { nod = 1; }, shakeHead = () => { shake = 1; };
+const camP = new THREE.Vector3();
+app.onUpdate(dt => {
+  app.camera.getWorldPosition(camP);
+  const yaw = Math.atan2(camP.x - npc.position.x, camP.z - npc.position.z);
+  npc.rotation.y += Math.atan2(Math.sin(yaw - npc.rotation.y), Math.cos(yaw - npc.rotation.y)) * Math.min(1, dt * 4);
+  nod = Math.max(0, nod - dt * 1.5); shake = Math.max(0, shake - dt * 1.5);
+  npcHead.rotation.x = -Math.sin(nod * Math.PI * 4) * 0.25 * nod;
+  npcHead.rotation.y = Math.sin(shake * Math.PI * 6) * 0.4 * shake;
+});
+const HINT = {
+  A: '送樣管裡有一個保麗龍杯。按控制台上的「送出艙外」，看看它回來會變怎樣。',
+  B: '外面太黑了。按控制台上的「打開前方探照燈」，再看看海底那條粉紅色的海參。',
+  C: '到「暗處觀測窗」，先關掉站內的燈。眼睛習慣黑暗以後，找找那個會晃的小光點。',
+  D: '到「熱泉觀測窗」，伸出溫度計量石柱冒出來的水，再看看底下那些白色的管子。',
+  E: '到「遠方觀測窗」，打開遠光燈，看看聲納說的那個大東西。',
+  F: '紀錄都寫好了。回到「控制台」，按「送出紀錄」。',
+};
+app.interact(npc, { name: 'npc', onSelect: () => {
+  if (!S.started || S.ended || S.dlg) return;
+  sfx.tap(); nodHead();
+  talk(`珊珊研究員：「${HINT[S.step]}」`, '知道了');
+} });
+
+// ---------- 工作面板：每個位置一塊，輪到之前只顯示小名牌 ----------
+const OK_BG = '#f4f8f8', GOOD_BG = '#def0cd', BAD_BG = '#fadfd2', IDLE_BG = '#dbe5ea';
+const boards = {}, tags = {}, active = {};
+function board(k, x, y, z) {
+  const p = billboard(app.panel({ text: '', w: 1.25, h: 0.74, size: 36, bg: OK_BG }));
+  p.position.set(x, y, z); p.visible = false; scene.add(p); boards[k] = p;
+  const t = billboard(app.panel({ text: SPOT_NAME[k], w: 0.8, h: 0.17, size: 40, align: 'center', bg: IDLE_BG, radius: 30 }));
+  t.position.set(x, y - 0.2, z); scene.add(t); tags[k] = t;
+}
+function show(k, text, kind = 'ok') {
+  active[k] = true;
+  boards[k].setText(text, { bg: kind === 'good' ? GOOD_BG : kind === 'bad' ? BAD_BG : OK_BG });
+  boards[k].visible = true; tags[k].visible = false;
+}
+const notYetTimer = {};
+function notYet(k) {
+  const where = SPOT_OF[S.step];
+  show(k, `這裡還沒輪到。\n現在先做：${STEP_NAME[S.step]}${where !== k ? `\n點地上「${SPOT_NAME[where]}」的藍色圓圈走過去。` : ''}`, 'bad'); sfx.bad();
+  clearTimeout(notYetTimer[k]);
+  if (SPOT_OF[S.step] !== k) { active[k] = false; notYetTimer[k] = setTimeout(() => { if (!active[k]) { boards[k].visible = false; tags[k].visible = true; } }, 3000); }
+}
+// 這一步可以做嗎？（還沒開始、有對話框、在忙都不行；不是這站的步驟就提示）
+function guard(step) {
+  if (!S.started || S.ended || S.dlg || S.busy) return false;
+  if (S.step !== step) { notYet(SPOT_OF[step]); return false; }
+  return true;
+}
+board('C', 0, 1.95, -1.55);
+board('W', -2.75, 2.0, 0.95);
+board('E', 2.75, 2.0, -0.95);
+board('S', -0.95, 2.0, 2.75);
+function doneBtn(btn) { btn.setText('✔ 完成', { bg: '#cfd8d0' }); }
+
+// ---------- 小測驗面板：題目＋三個選項，選錯會說明原因、可以再選 ----------
+let quizG = null;
+function quiz(step, q, options, ans, explain, after) {
+  closeQuiz();
+  const g = new THREE.Group(); g.name = 'quiz';
+  const body = app.panel({ text: q, w: 1.3, h: 0.56, size: 34, bg: SOLID });
+  body.position.y = 0.4; g.add(body);
+  options.forEach((label, i) => {
+    const b = app.button(label, () => {
+      if (i === ans) {
+        sfx.ok(); nodHead(); closeQuiz(); S.dlg = null; S.done[step] = true; after && after();
+      } else {
+        S.mistakes++; sfx.bad(); shakeHead();
+        body.setText(explain[i], { bg: BAD_BG });
+        b.setText('✗ ' + label, { bg: '#d5d5d0' }); b.userData.vr.enabled = false;
+      }
+    }, { name: 'q:' + i, w: 1.3, h: 0.22, size: 34, bg: '#f1c75b', radius: 30 });
+    b.position.set(0, -0.03 - i * 0.26, 0.01); g.add(b);
+  });
+  scene.add(g); app.placeInFront(g, app.isXR() ? 1.2 : 1.35, -0.08); solid(g, 200);
+  quizG = g; S.dlg = 'q:' + ans;
+}
+function closeQuiz() {
+  if (!quizG) return;
+  quizG.traverse(x => app.unInteract(x));
+  scene.remove(quizG); quizG = null;
+}
+
+// ---------- 筆記背包：觀測任務單，開場看過後收進背包 ----------
+const TASKS = [
+  ['A', '控制台：壓力實驗', '水壓把杯子壓小了'],
+  ['B', '控制台：前方探照燈', '海參吃飄下來的海洋雪'],
+  ['C', '暗處觀測窗：關燈', '鮟鱇魚用光騙小魚'],
+  ['D', '熱泉觀測窗：溫度計', '管蟲靠細菌變出養分'],
+  ['E', '遠方觀測窗：遠光燈', '鯨落養活一大群生物'],
+  ['F', '控制台：送出紀錄', '紀錄送上海面'],
+];
+function noteText() {
+  return '觀測任務單\n大問題：沒有陽光，\n深海生物靠什麼活下來？\n' +
+    TASKS.map(([k, a, b], i) => `${S.done[k] ? '✅' : '⬜'} ${'①②③④⑤⑥'[i]} ${S.done[k] ? b : a}`).join('\n');
+}
+const menuAnchor = app.rig.getObjectByName('menuAnchor');
+const menuOpenBtn = menuAnchor.children.find(c => c.name === 'menu:open');
+function openNote(label = '收進背包', cb = null, extra = '') {
+  talk(noteText() + extra, label, cb, { w: 1.3, h: extra ? 1.12 : 0.98, size: 32, bg: '#fff6d6' });
+}
+const packBtn = app.button('🎒 筆記', () => {
+  if (!S.started || S.ended || S.dlg) return;
+  sfx.tap(); openNote();
+  // 筆記打開在目前視線上（抬頭按的時候不用再低頭找），仰角最多約 25 度
+  const g = app.dialog, cp = new THREE.Vector3(), cq = new THREE.Quaternion();
+  app.camera.getWorldPosition(cp); app.camera.getWorldQuaternion(cq);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cq);
+  const pitch = Math.max(-0.3, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+  const hz = new THREE.Vector2(f.x, f.z); if (hz.lengthSq() < 1e-4) hz.set(0, -1); hz.normalize();
+  const cam = app.camera, hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+  const d = app.isXR() ? 1.15 : Math.max(1.7, (1.3 * 0.6) / Math.tan(hHalf)); // 手機直式畫面窄：放遠一點，整塊看得到
+  g.position.set(cp.x + hz.x * Math.cos(pitch) * d, cp.y + Math.sin(pitch) * d - 0.1, cp.z + hz.y * Math.cos(pitch) * d);
+  if (!app.isXR() && window.__VR) window.__VR.look(app.camera.rotation.y, pitch);
+}, { name: 'pack:open', w: 0.4, h: 0.14, size: 36, bg: '#fff6d6' });
+// 放在選單鈕正下方（仰角約 51 度）
+const PACK_ELEV = 51 * Math.PI / 180;
+packBtn.position.set(0, Math.sin(PACK_ELEV) * 1.3, -Math.cos(PACK_ELEV) * 1.3); packBtn.rotation.x = PACK_ELEV;
+packBtn.visible = false; menuAnchor.add(packBtn);
+app.onUpdate(() => { packBtn.visible = S.packReady && menuOpenBtn.visible; });
+
+// 完成一個步驟：寫進任務單、換下一步
+function advance(next) { S.step = next; }
+
+// ---------- ① 控制台：壓力實驗（正前方） ----------
+const desk = mesh(new THREE.BoxGeometry(1.5, 0.85, 0.55), M(0x5d6f78, { roughness: 0.6 }), 0, 0.425, -1.15);
+mesh(new THREE.BoxGeometry(1.5, 0.05, 0.6), M(0x2d3a40), 0, 0.875, -1.15);
+// 儀表面板（不能點，純資訊）
+const gauge = billboard(app.panel({ text: '深度 3000 公尺\n水溫 2°C｜水壓約 300 倍', w: 0.62, h: 0.24, size: 30, bg: '#16323f', color: '#bfeaf5', border: '#6fb7cc', radius: 16 }));
+gauge.position.set(-0.5, 1.12, -1.28); scene.add(gauge);
+// 送樣管：從控制台右側穿過前方玻璃通到海裡
+const tube = mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.2, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), 0.55, 1.05, -2.6);
+tube.rotation.x = Math.PI / 2;
+// 保麗龍杯（不能點，動畫用）
+const cup = mesh(new THREE.CylinderGeometry(0.08, 0.055, 0.15, 12), M(0xffffff, { roughness: 0.95 }), 0.55, 1.03, -1.2);
+const sendBtn = billboard(app.button('送出艙外', () => {
+  if (!guard('A')) return;
+  S.busy = true; sfx.clunk(); sfx.hiss();
+  show('C', '杯子沿著送樣管滑出去了……\n外面是三千公尺深的海水。');
+  const z0 = -1.2, z1 = -3.9;
+  tween(0.6, k => { cup.position.z = z0 + (z1 - z0) * ease(k); }, () => {
+    sfx.bubbles();
+    tween(0.5, k => { const s = 1 - 0.5 * ease(k); cup.scale.set(s, s * 0.95, s); }, () => {
+      tween(0.5, k => { cup.position.z = z1 + (z0 - z1) * ease(k); }, () => {
+        S.busy = false; S.cupDone = true; sfx.clunk();
+        show('C', '杯子回來了，整個縮成一半大！');
+        quiz('A', '保麗龍杯在三千公尺深的海裡待一下，拿回來就縮成一半大了。為什麼？',
+          ['水壓很大，把杯子裡的氣泡壓扁了', '海水太冷，杯子凍到縮起來', '被深海的魚咬掉一圈'], 0,
+          [null, '冷會讓東西縮一點點，但不會縮成一半。想想看：三千公尺深，頭上壓著多少海水？', '杯子的邊是完整的，沒有咬痕。它是整個變小的。'],
+          () => { doneBtn(sendBtn); advance('B'); show('C', '對！這裡的水壓，一片指甲大小就壓著約 300 公斤。\n保麗龍裡的小氣泡被壓扁，杯子就縮了。\n下一步：按「打開前方探照燈」。', 'good'); });
+      });
+    });
+  });
+}, { name: 'a:send', w: 0.42, h: 0.14, size: 34 }));
+sendBtn.position.set(0.6, 1.2, -1.0); scene.add(sendBtn);
+
+// ---------- ② 前方海底：探照燈＋海洋雪＋海參 ----------
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const beam = mesh(new THREE.ConeGeometry(1.3, 4.2, 16, 1, true), beamMat, -0.05, 1.42, -4.6);
+beam.rotation.x = 0.5; // 從站外上方的燈座斜照向海參
+mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), M(0x3a464c), 0, 3.25, -3.6).rotation.x = 0.9; // 燈座
+const lightBtn = billboard(app.button('打開前方探照燈', () => {
+  if (!guard('B') || S.bLight) return;
+  S.bLight = true; sfx.light();
+  tween(0.6, k => { beamMat.opacity = 0.13 * k; snowMat.color.setHex(0x4a6272).lerp(new THREE.Color(0xe8f2f6), k); cukeMat.color.setHex(0x0a1a24).lerp(new THREE.Color(0xd88a96), k); });
+  show('C', '燈打開了！白白的小點一直往下飄。\n海底有一條粉紅色的海參在吃泥巴。\n點海參，仔細看看。');
+}, { name: 'b:light', w: 0.58, h: 0.14, size: 32 }));
+lightBtn.position.set(0.6, 1.4, -1.0); scene.add(lightBtn);
+// 海參：一開始藏在黑暗裡
+const cukeMat = M(0x0a1a24, { flatShading: true });
+const cuke = new THREE.Group(); cuke.position.set(-0.1, -0.25, -5.6); scene.add(cuke);
+{
+  const body = mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), cukeMat, 0, 0, 0, cuke); body.rotation.z = Math.PI / 2;
+  const bumps = mesh(new THREE.ConeGeometry(0.04, 0.08, 4), cukeMat, -0.1, 0.12, 0, cuke);
+  var cukeHit = mesh(new THREE.BoxGeometry(1.4, 0.9, 1.0), HIT, 0, 0.25, 0, cuke);
+  app.onUpdate((dt, t) => { body.rotation.y = Math.sin(t / 1400) * 0.15; bumps.position.x = -0.1 + Math.sin(t / 1400) * 0.03; });
+}
+app.interact(cukeHit, { name: 'b:cuke', hover: false, onSelect: () => {
+  if (!S.started || S.ended || S.dlg || S.busy) return;
+  if (S.step === 'B' && !S.bLight) { show('C', '太黑了，看不清楚。\n先按「打開前方探照燈」。', 'bad'); sfx.bad(); return; }
+  if (!guard('B')) return;
+  sfx.tap();
+  quiz('B', '燈光裡白白的小點一直往下飄。海參把海底的泥一口口吞下去。牠在吃什麼？',
+    ['海底長的海草', '從上面飄下來的「海洋雪」', '探照燈的光'], 1,
+    ['深海沒有陽光，植物長不出來。看看燈光裡往下飄的白點。', null, '動物不能吃光喔。燈光裡往下飄的白點是什麼？'],
+    () => { doneBtn(lightBtn); advance('C'); show('C', '對！上層海洋的小生物死掉、碎屑往下沉，像下雪一樣，叫「海洋雪」。\n下一站：點地上「暗處觀測窗」的藍色圓圈。', 'good'); });
+} });
+
+// ---------- ③ 暗處觀測窗：關燈找發光的獵人（鮟鱇魚） ----------
+const anglerMat = M(0x07141d, { flatShading: true });
+const lureMat = B(0x07141d);
+const angler = new THREE.Group(); angler.position.set(-6.2, 0.9, 0.2); angler.rotation.y = -Math.PI / 2 + 0.3; scene.add(angler);
+{
+  const body = mesh(new THREE.SphereGeometry(0.42, 10, 8), anglerMat, 0, 0, 0, angler); body.scale.set(1, 0.85, 1.25);
+  const jaw = mesh(new THREE.ConeGeometry(0.34, 0.32, 8), anglerMat, 0, -0.12, 0.42, angler); jaw.rotation.x = Math.PI / 2;
+  mesh(new THREE.ConeGeometry(0.22, 0.4, 4), anglerMat, 0, 0, -0.62, angler).rotation.x = -Math.PI / 2; // 尾巴
+  const stalk = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 4), anglerMat, 0, 0.42, 0.42, angler); stalk.rotation.x = 0.8;
+  const lure = mesh(new THREE.SphereGeometry(0.07, 10, 8), lureMat, 0, 0.6, 0.62, angler);
+  var anglerHit = mesh(new THREE.SphereGeometry(0.9, 8, 6), HIT, 0, 0.1, 0.1, angler);
+  app.onUpdate((dt, t) => { lure.position.y = 0.6 + Math.sin(t / 500) * 0.04; angler.position.y = 0.9 + Math.sin(t / 1700) * 0.08; });
+}
+function setStationLights(on) {
+  const from = { h: hemi.intensity, s: sun.intensity }, to = on ? LIGHT_ON : LIGHT_OFF;
+  tween(0.8, k => {
+    hemi.intensity = from.h + (to.hemi - from.h) * k; sun.intensity = from.s + (to.sun - from.s) * k;
+    lampMat.color.set(on ? 0x554f3a : 0xfff3c8).lerp(new THREE.Color(on ? 0xfff3c8 : 0x554f3a), k);
+    glowMat.opacity = on ? 0.95 - 0.35 * k : 0.6 + 0.35 * k;
+  });
+}
+const switchBtn = billboard(app.button('💡 關掉站內燈', () => {
+  if (!guard('C') || S.dark) return;
+  S.dark = true; sfx.light(); setStationLights(false);
+  lureMat.color.setHex(0x6ff5e0);
+  show('W', '燈關了。眼睛慢慢習慣黑暗……\n外面有一個藍綠色的小光點在晃！\n點它，用相機閃光燈拍一張。');
+}, { name: 'c:switch', w: 0.56, h: 0.14, size: 32 }));
+switchBtn.position.set(-2.75, 1.2, -0.75); scene.add(switchBtn);
+const flashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const flash = mesh(new THREE.SphereGeometry(1.3, 10, 8), flashMat, -6.2, 0.9, 0.2);
+app.interact(anglerHit, { name: 'c:fish', hover: false, onSelect: () => {
+  if (!S.started || S.ended || S.dlg || S.busy) return;
+  if (S.step === 'C' && !S.dark) { show('W', '站裡的燈太亮，玻璃反光，看不到外面微弱的光。\n先按「💡 關掉站內燈」。', 'bad'); sfx.bad(); return; }
+  if (!guard('C')) return;
+  sfx.flash(); S.fishSeen = true;
+  anglerMat.color.setHex(0x4a3a44);
+  tween(0.5, k => { flashMat.opacity = 0.35 * (1 - k); });
+  quiz('C', '閃光一照：是一條大嘴巴的魚！那個小光點，長在牠頭上的細桿子尾端。這盞「燈」有什麼用？',
+    ['照亮前面的路', '讓身體暖和一點', '像釣竿一樣，把小魚騙過來吃'], 2,
+    ['牠的燈很小，只照得到一點點。燈長在哪裡？是不是正好在大嘴巴前面？', '這種光幾乎不會發熱，叫做「冷光」。看看燈的位置，就在大嘴前面。', null],
+    () => {
+      doneBtn(switchBtn); advance('D'); S.dark = false; setStationLights(true);
+      show('W', '對！這是鮟鱇魚。全黑的深海裡，小光點很顯眼，小魚以為是食物，游過來就被吃掉。\n下一站：點地上「熱泉觀測窗」的藍色圓圈。', 'good');
+    });
+} });
+
+// ---------- ④ 熱泉觀測窗：黑煙囪＋管蟲 ----------
+const rock = M(0x2c2826, { flatShading: true });
+const CHIM = [[6.6, -0.6, 2.8], [7.6, 0.9, 1.9], [6.1, 1.5, 1.3]];
+for (const [x, z, h] of CHIM) mesh(new THREE.ConeGeometry(0.45, h, 7), rock, x, -0.4 + h / 2, z);
+// 冒出來的黑煙（一個 InstancedMesh）
+const SMOKE_N = 36;
+const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.16, 0), B(0x1a1a1c, { transparent: true, opacity: 0.85 }), SMOKE_N);
+smoke.frustumCulled = false; scene.add(smoke);
+{
+  const d = new THREE.Object3D();
+  app.onUpdate((dt, t) => {
+    for (let i = 0; i < SMOKE_N; i++) {
+      const [x, z, h] = CHIM[i % 3], k = ((t / 1000) * 0.18 + i / SMOKE_N) % 1;
+      d.position.set(x + Math.sin(i + t / 1200) * 0.2 * k, -0.4 + h + k * 3.2, z + Math.cos(i) * 0.25 * k);
+      d.scale.setScalar(0.5 + k * 2.2); d.updateMatrix(); smoke.setMatrixAt(i, d.matrix);
+    }
+    smoke.instanceMatrix.needsUpdate = true;
+  });
+}
+// 管蟲：白色管子＋紅色頭（兩個 InstancedMesh）
+const worms = new THREE.Group(); worms.position.set(5.0, -0.4, 0.5); scene.add(worms);
+const wormTip = [];
+{
+  const N = 16, d = new THREE.Object3D();
+  const tubes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.045, 1, 6), M(0xe8e4da), N);
+  const tips = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), M(0xd23a3a, { emissive: 0x401010 }), N);
+  for (let i = 0; i < N; i++) {
+    const a = i * 2.4, r = 0.12 + (i % 4) * 0.12, h = 0.5 + (i % 5) * 0.14;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 1.4;
+    d.position.set(x, h / 2, z); d.scale.set(1, h, 1); d.rotation.set(Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12); d.updateMatrix(); tubes.setMatrixAt(i, d.matrix);
+    wormTip.push([x + Math.cos(a) * 0.06, h, z]);
+  }
+  worms.add(tubes, tips);
+  app.onUpdate((dt, t) => {
+    wormTip.forEach(([x, y, z], i) => { const s = 1 + 0.25 * Math.sin(t / 400 + i); d.position.set(x, y + 0.02, z); d.rotation.set(0, 0, 0); d.scale.set(s, 1.3 * s, s); d.updateMatrix(); tips.setMatrixAt(i, d.matrix); });
+    tips.instanceMatrix.needsUpdate = true;
+  });
+  var wormsHit = mesh(new THREE.BoxGeometry(1.3, 1.4, 1.4), HIT, 0, 0.6, 0, worms);
+}
+// 溫度計手臂（從玻璃伸出去）
+const probe = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), M(0xc9a23a, { metalness: 0.5 }), 3.4, 1.0, -0.4);
+probe.rotation.z = Math.PI / 2; probe.scale.y = 0.2;
+const probeBtn = billboard(app.button('🌡️ 伸出溫度計', () => {
+  if (!guard('D') || S.probe) return;
+  S.probe = true; sfx.clunk();
+  // 手臂往熱泉伸出去（非互動物件，可以改大小）
+  tween(0.8, k => { const L = 0.2 + 2.8 * ease(k); probe.scale.y = L; probe.position.x = 3.3 + L / 2; });
+  let n = 2; const iv = setInterval(() => { n = Math.min(350, n + 29); show('E', `溫度：${n}°C${n >= 350 ? '！\n比煮開的水還燙三倍多，可是水壓太大，水沒有滾。\n石柱底下擠滿白色管子，紅紅的頭在動。點牠們看看。' : ''}`); if (n >= 350) clearInterval(iv); }, 60);
+}, { name: 'd:probe', w: 0.56, h: 0.14, size: 32 }));
+probeBtn.position.set(2.75, 1.2, 0.75); scene.add(probeBtn);
+app.interact(wormsHit, { name: 'd:worms', hover: false, onSelect: () => {
+  if (!S.started || S.ended || S.dlg || S.busy) return;
+  if (S.step === 'D' && !S.probe) { show('E', '先按「🌡️ 伸出溫度計」，量量看石柱冒出來的水有多燙。', 'bad'); sfx.bad(); return; }
+  if (!guard('D')) return;
+  sfx.tap();
+  quiz('D', '這些是管蟲，住在 350°C 熱泉旁邊。這裡一樣沒有陽光，管蟲的能量從哪裡來？',
+    ['吃熱泉旁邊的海草', '身體裡的細菌，把熱泉的化學物質變成養分', '熱就夠了，不用吃東西'], 1,
+    ['這裡沒有陽光，長不出海草。熱泉冒出來的黑煙裡有什麼？', null, '動物都需要養分，光有熱不夠。黑煙裡溶了很多化學物質，誰能利用它？'],
+    () => { doneBtn(probeBtn); advance('E'); show('E', '對！管蟲沒有嘴巴也沒有胃，靠身體裡的細菌把化學物質變成養分。這條食物鏈不靠陽光。\n下一站：點地上「遠方觀測窗」的藍色圓圈。', 'good'); });
+} });
+
+// ---------- ⑤ 遠方觀測窗：鯨落（1:1 大小，比觀測站還長） ----------
+const boneMat = M(0x0b1a24, { flatShading: true });
+const whale = new THREE.Group(); whale.position.set(0.6, -0.4, 6.2); scene.add(whale);
+{
+  mesh(new THREE.BoxGeometry(1.7, 0.7, 2.4), boneMat, 0, 0.35, 0.6, whale).rotation.y = 0.1;       // 頭骨
+  const jl = mesh(new THREE.BoxGeometry(0.18, 0.18, 3.0), boneMat, -0.9, 0.1, -0.6, whale); jl.rotation.y = 0.25; // 下顎
+  const jr = mesh(new THREE.BoxGeometry(0.18, 0.18, 3.0), boneMat, 0.9, 0.1, -0.6, whale); jr.rotation.y = -0.25;
+  const d = new THREE.Object3D(), N = 24;
+  const spine = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.38, 0.32), boneMat, N);
+  const RIB = 14, ribs = new THREE.InstancedMesh(new THREE.TorusGeometry(0.9, 0.06, 5, 10, Math.PI), boneMat, RIB);
+  const spineAt = i => [Math.sin(i * 0.12) * 0.8, 0.22, 2.2 + i * 0.45];
+  for (let i = 0; i < N; i++) { const [x, y, z] = spineAt(i), s = 1 - i / N * 0.6; d.position.set(x, y, z); d.rotation.set(0, Math.cos(i * 0.12) * 0.1, 0); d.scale.set(s, s, 1); d.updateMatrix(); spine.setMatrixAt(i, d.matrix); }
+  for (let i = 0; i < RIB; i++) { const [x, , z] = spineAt(i + 1), s = 1 - i / RIB * 0.5; d.position.set(x, 0, z); d.rotation.set(0, 0, 0); d.scale.set(s, s * 0.9, s); d.updateMatrix(); ribs.setMatrixAt(i, d.matrix); }
+  whale.add(spine, ribs);
+  // 骨頭上的白螃蟹、粉紅盲鰻
+  const crabs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 4), M(0xe6e0d0), 10);
+  const hags = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.035, 0.4, 3, 6), M(0xc98a8a), 8);
+  crabs.frustumCulled = false; hags.frustumCulled = false;
+  whale.add(crabs, hags);
+  app.onUpdate((dt, t) => {
+    for (let i = 0; i < 10; i++) { const [x, y, z] = spineAt(2 + i * 2); d.position.set(x + Math.sin(t / 2000 + i) * 0.4, 0.05, z + Math.cos(t / 2600 + i) * 0.2); d.rotation.set(0, 0, 0); d.scale.set(1.3, 0.5, 1); d.updateMatrix(); crabs.setMatrixAt(i, d.matrix); }
+    for (let i = 0; i < 8; i++) { const [x, , z] = spineAt(1 + i * 2); d.position.set(x + 0.3, 0.45 + Math.sin(t / 700 + i) * 0.06, z); d.rotation.set(Math.PI / 2, Math.sin(t / 500 + i) * 0.6, 0); d.scale.set(1, 1, 1); d.updateMatrix(); hags.setMatrixAt(i, d.matrix); }
+    crabs.instanceMatrix.needsUpdate = true; hags.instanceMatrix.needsUpdate = true;
+  });
+  var whaleHit = mesh(new THREE.BoxGeometry(3.2, 2.2, 13), HIT, 0.3, 0.6, 5.6, whale);
+}
+const farBeamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const farBeam = mesh(new THREE.ConeGeometry(2.6, 9.1, 16, 1, true), farBeamMat, 0.3, 1.45, 7.8);
+farBeam.rotation.x = -1.175; // 從站外上方的燈座往後方遠處照
+mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.34, 10), M(0x3a464c), 0, 3.25, 3.6).rotation.x = -0.9; // 遠光燈座
+const farBtn = billboard(app.button('🔦 打開遠光燈', () => {
+  if (!guard('E') || S.far) return;
+  S.far = true; sfx.light(); sfx.ping();
+  tween(1.0, k => { farBeamMat.opacity = 0.09 * k; boneMat.color.setHex(0x0b1a24).lerp(new THREE.Color(0xe6dcc4), k); });
+  show('S', '哇……好大的骨頭！\n比整個觀測站還長兩倍。\n點骨頭，仔細看看上面有什麼。');
+}, { name: 'e:light', w: 0.56, h: 0.14, size: 32 }));
+farBtn.position.set(0.75, 1.2, 2.75); scene.add(farBtn);
+app.interact(whaleHit, { name: 'e:whale', hover: false, onSelect: () => {
+  if (!S.started || S.ended || S.dlg || S.busy) return;
+  if (S.step === 'E' && !S.far) { show('S', '太遠太暗了，只看得到一團白白的影子。\n先按「🔦 打開遠光燈」。', 'bad'); sfx.bad(); return; }
+  if (!guard('E')) return;
+  sfx.tap();
+  quiz('E', '這是一頭鯨魚的骨頭。骨頭上爬滿了白螃蟹和粉紅色的盲鰻。這頭鯨魚對深海來說是什麼？',
+    ['沒用的垃圾，很快就不見', '一大份食物，能養活很多生物好幾十年', '會把附近的動物都嚇跑'], 1,
+    ['看看骨頭上有多少生物在忙。牠們都在做什麼？', null, '動物沒有被嚇跑，反而越聚越多。牠們都在做什麼？'],
+    () => { doneBtn(farBtn); advance('F'); show('S', '對！這叫「鯨落」。肉先被吃掉，骨頭裡的油還能養細菌和小蟲，一頭鯨魚能撐好幾十年。\n紀錄寫滿了！點地上「控制台」的藍色圓圈，回去送出紀錄。', 'good'); });
+} });
+
+// ---------- ⑥ 控制台：送出紀錄（浮標帶上海面） ----------
+const buoy = new THREE.Group(); buoy.position.set(-0.9, 3.7, -3.9); scene.add(buoy);
+mesh(new THREE.SphereGeometry(0.22, 12, 8), M(0xf0b52c, { emissive: 0x3a2a00 }), 0, 0, 0, buoy);
+mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), M(0x777777), 0, -0.25, 0, buoy);
+const reportBtn = billboard(app.button('📡 送出紀錄', () => {
+  if (!guard('F')) return;
+  S.done.F = true; sfx.ping(); sfx.bubbles(); doneBtn(reportBtn);
+  tween(6, k => { buoy.position.y = 3.7 + k * 18; });
+  finish();
+}, { name: 'f:send', w: 0.5, h: 0.14, size: 34 }));
+reportBtn.position.set(0.6, 1.6, -1.0); reportBtn.visible = false; scene.add(reportBtn);
+app.onUpdate(() => { reportBtn.visible = S.step === 'F' || !!S.done.F; });
+
+// ---------- 傳送點 ----------
+const spotHitGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.6, 12);
+const SPOTS = { C: [0, 0, 0], W: [-2.0, 0, Math.PI / 2], E: [2.0, 0, -Math.PI / 2], S: [0, 2.0, Math.PI] };
+for (const [k, [x, z, face]] of Object.entries(SPOTS)) {
+  const h = app.hotspot(x, z, { name: 'spot:' + k, label: SPOT_NAME[k], face, onArrive: () => { S.at = k; sfx.tap(); } });
+  if (h.userData.labelMesh) billboard(h.userData.labelMesh);
+  const hit = new THREE.Mesh(spotHitGeo, HIT); hit.position.y = 0.3; h.add(hit);
+}
+app.teleport(0, 0);
+
+// ---------- 結局 ----------
+function finish() {
+  S.ended = true;
+  const m = S.mistakes;
+  const tail = m ? `中途猜錯 ${m} 次，看了線索又找到答案。` : '這次每一題都一次答對。';
+  near(app.say(`浮標帶著你的紀錄，往三千公尺上的海面浮上去了。\n大問題的答案：沒有陽光，深海生物還是有辦法。\n・吃從上面飄下來的海洋雪\n・自己發光，把獵物騙過來\n・靠細菌利用熱泉的化學物質\n・一頭鯨魚沉下來，養活一大群\n${tail}`,
+    [{ label: '再潛一次', onSelect: () => location.reload() }], { w: 1.3, h: 1.08, size: 32, bg: SOLID }), 1.25);
+}
+
+// ---------- 開場 ----------
+const INTRO_T = '海底三千公尺觀測站', INTRO_X = '今晚你在海底觀測站值夜班。\n四面玻璃外都是深海，一點陽光也沒有。\n跟著珊珊研究員，找出深海生物活下來的方法。';
+{ const vb = document.getElementById('enterVR'); const tip = vb && vb.parentElement && vb.parentElement.lastElementChild; if (tip && tip !== vb) tip.style.display = 'none'; }
+const introG = app.intro({
+  title: INTRO_T, text: INTRO_X, h: 0.66, size: 36,
+  onStart: () => {
+    S.started = true; ac(); sfx.ping();
+    talk('珊珊研究員：「歡迎來到海底！這裡的窗戶四面都是海。我們今晚要回答一個大問題：沒有陽光，深海生物靠什麼活下來？先從控制台的壓力實驗開始。」', '開始觀測', () => {
+      openNote('收進背包', () => { S.packReady = true; sfx.ok(); show('C', '① 壓力實驗\n送樣管裡有一個保麗龍杯。\n按「送出艙外」，讓它到深海待一下再拿回來。'); },
+        '\n（收進背包後，抬頭看「☰ 選單」下面的「🎒 筆記」就能再打開）');
+    }, { h: 0.72, size: 34 });
+  },
+});
+introG.children[0].setText(`${INTRO_T}\n${INTRO_X}`, { bg: SOLID }); solid(introG);
+
+// ---------- 測試積木 ----------
+window.__GAME = {
+  get ended() { return S.ended; },
+  nextTarget() {
+    if (!S.started) return 'dlg:開始';
+    if (S.ended) return null;
+    if (S.dlg) return S.dlg;
+    if (!S.packReady) return null;
+    const spot = SPOT_OF[S.step];
+    if (S.at !== spot) return 'spot:' + spot;
+    switch (S.step) {
+      case 'A': return 'a:send';
+      case 'B': return S.bLight ? 'b:cuke' : 'b:light';
+      case 'C': return S.dark ? 'c:fish' : 'c:switch';
+      case 'D': return S.probe ? 'd:worms' : 'd:probe';
+      case 'E': return S.far ? 'e:whale' : 'e:light';
+      case 'F': return 'f:send';
+    }
+    return null;
+  },
+};
+</script>
+</body>
+</html>
