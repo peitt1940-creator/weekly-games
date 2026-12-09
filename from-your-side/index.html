@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>從你那邊看</title>
+<meta name="claude:search" content="2 到 4 人的合作積木遊戲：每個人的裝置上只有雕塑的一張照片（正面、右側、空拍或清點表），大家輪流在工作台上蓋積木，用說的把雕塑拼回來。工作台顯示加入用 QR code 和立體積木圖，共四關。類似三視圖拼搭與資訊不對稱的合作解謎。">
+<style>
+:root{--bg:#f4efe4;--card:#fff;--ink:#2a2a35;--ink2:#666377;--line:#2a2a35;--main:#3c7fa6;--teal:#2f8f7a;--warn:#c4573a;--gold:#e0a526;
+--p0:#e46a4f;--p1:#3c7fa6;--p2:#3f9a5a;--p3:#9a5ab8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;line-height:1.6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{max-width:980px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:30px;margin:6px 0}
+h2{font-size:22px;margin:4px 0 8px}
+h3{font-size:18px;margin:4px 0 6px}
+p{margin:6px 0}
+.muted{color:var(--ink2)} .small{font-size:14px}
+.hero{text-align:center;padding:16px 0 4px}
+.hero .icon{font-size:52px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;box-shadow:0 3px 0 var(--line)}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);padding:8px 14px;box-shadow:0 2px 0 var(--line);touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:0 2px 0 var(--line)}
+.btn-big{display:block;width:100%;font-size:20px;padding:14px;margin:10px 0;font-weight:700}
+.btn-main{background:var(--main);color:#fff}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-warn{background:var(--warn);color:#fff}
+.btn-gold{background:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.sign{text-align:center;font-size:13px;color:var(--ink2);margin-top:22px}
+.topbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.pill{display:inline-block;border:2px solid var(--line);border-radius:20px;padding:2px 10px;background:#fff;font-size:14px;font-variant-numeric:tabular-nums}
+.turn{border-radius:12px;padding:10px 14px;color:#fff;font-size:20px;font-weight:700;border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:720px){.layout{grid-template-columns:1fr}}
+.grid{display:grid;gap:6px;margin:6px auto;max-width:330px}
+.cell{aspect-ratio:1;border:2px solid var(--line);border-radius:8px;background:#fffaf0;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 0 var(--line)}
+.cell.h1{background:#d9e8f2}.cell.h2{background:#a9cbe2}.cell.h3{background:#78acd0}.cell.h4{background:#4f8fbd;color:#fff}
+.cell.zero{color:#c9c2b0}
+.edge{text-align:center;font-size:14px;color:var(--ink2)}
+.gridwrap{position:relative;max-width:380px;margin:0 auto;padding-right:30px}
+.rightlabel{position:absolute;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-size:14px;color:var(--ink2)}
+.mode{display:flex;gap:6px;justify-content:center;margin:6px 0}
+.mode button.on{background:var(--ink);color:#fff}
+.iso{display:block;margin:0 auto;max-width:100%;height:auto}
+.res{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;margin:4px 0;border:2px solid var(--line);background:#fff}
+.res.ok{background:#e1f3e4}.res.no{background:#fbe4dc}
+.overlay{position:fixed;inset:0;background:rgba(30,30,40,.55);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.overlay .card{max-width:520px;width:100%;max-height:92vh;overflow:auto}
+.qr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.qr .box{width:190px;height:190px;background:#fff;border:2px solid var(--line);border-radius:8px;padding:4px;flex:none}
+.qr .box svg{width:100%;height:100%;display:block}
+.url{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;background:#f1ede2;border-radius:6px;padding:4px 6px}
+.code{font-size:40px;font-weight:800;letter-spacing:6px;font-variant-numeric:tabular-nums}
+.seats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.seat{font-size:20px;padding:14px;font-weight:700;color:#fff}
+.tabs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.tabs button{flex:1;min-width:64px}
+.tabs button.on{background:var(--ink);color:#fff}
+.view{background:#fffaf0;border:2px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0;text-align:center}
+.view svg{width:100%;max-width:360px;height:auto}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:8px auto}
+.keypad button{font-size:24px;padding:12px}
+input.rc{font-size:34px;width:180px;text-align:center;letter-spacing:6px;border:2px solid var(--line);border-radius:10px;padding:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid #bbb;padding:4px 6px;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:40;max-width:90vw}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+ol li,ul li{margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';s.onload=function(){window.render&&render();};document.head.appendChild(s);"></script>
+<script>
+'use strict';
+/* ========== 地基：存檔（每個分頁各自一份） ========== */
+function ld(k){ try{ const v=sessionStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
+function sv(k,v){ try{ sessionStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function rm(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
+const app = document.getElementById('app');
+const Q = new URLSearchParams(location.search);
+const TEACHER = Q.get('teacher')==='1';
+let MODE = ld('fys-mode');
+let S = ld('fys-board');
+let P = ld('fys-card');
+let UI = {qr:false, check:null, pass:false, rm:false, tLevel:0, tRoom:''};
+
+/* ========== 工具箱：內容表 ========== */
+const LEVELS = [
+  {n:2, h:2, minB:3, maxB:5,  name:'暖身：小小的一角'},
+  {n:3, h:2, minB:6, maxB:9,  name:'入口的矮牆'},
+  {n:3, h:3, minB:7, maxB:11, name:'高高低低的塔'},
+  {n:4, h:3, minB:10,maxB:15, name:'中庭的大雕塑'}
+];
+const VIEWS = {
+  front:{icon:'🧍', name:'正面照片', who:'站在正面拍'},
+  right:{icon:'👉', name:'右側照片', who:'站在右邊拍'},
+  top:  {icon:'🚁', name:'空拍照片', who:'從正上方拍'},
+  rows: {icon:'🧮', name:'清點表',   who:'一排一排數'}
+};
+const ROLES = {
+  4:[{icon:'🧍',name:'正面攝影師',views:['front']},{icon:'👉',name:'右側攝影師',views:['right']},{icon:'🚁',name:'空拍員',views:['top']},{icon:'🧮',name:'清點員',views:['rows']}],
+  3:[{icon:'🧍',name:'正面清點員',views:['front','rows']},{icon:'👉',name:'右側攝影師',views:['right']},{icon:'🚁',name:'空拍員',views:['top']}],
+  2:[{icon:'🧍',name:'正面清點員',views:['front','rows']},{icon:'🚁',name:'空拍側拍員',views:['top','right']}]
+};
+const PCOL = ['var(--p0)','var(--p1)','var(--p2)','var(--p3)'];
+const ACTS = {2:3, 3:2, 4:2};
+const THINK = [
+  '剛剛是誰先發現哪裡不對？他怎麼說，你就聽懂了？',
+  '有沒有哪一次，兩個人說的好像互相矛盾，結果兩個人都沒說錯？',
+  '「左邊第二格」「靠近正面那排」「最高那疊」——你們後來約好用哪一種說法？',
+  '如果你們蓋的和原作不一樣，可是每張照片都對得上，這樣算蓋對嗎？'
+];
+const TALK = {
+  front:'站在正面看，從左數到右，每一直排最高幾層。看不到後面有沒有藏著矮的。',
+  right:'站在右邊往左看。你的左手邊是「靠近正面」那排，右手邊是最後面那排。一樣只看得到最高的。',
+  top:'從正上方往下看，只看得到哪幾格有放東西，看不出有幾層。下面那條邊是正面。',
+  rows:'一排一排數積木，從最後面那排數到最前面那排，每排總共幾塊（疊起來的也算）。'
+};
+
+/* ========== 工具箱：題目產生（同一個房間碼，每台算出一樣的題目） ========== */
+function rng(seed){ let a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function puzzle(room, lv){
+  const L = LEVELS[lv], n=L.n, r = rng(Math.floor(room/10)*131 + lv*7919 + 17);
+  for (let tries=0; tries<500; tries++){
+    const H = Array.from({length:n},()=>Array(n).fill(0));
+    let tot=0, empty=0, top=0;
+    for (let i=0;i<n;i++) for (let j=0;j<n;j++){
+      if (r() < (n===2?0.25:0.38)) { empty++; continue; }
+      const x=r(); const h = L.h===2 ? (x<0.55?1:2) : (x<0.45?1:(x<0.8?2:3));
+      H[i][j]=h; tot+=h; if (h===L.h) top++;
+    }
+    if (tot<L.minB || tot>L.maxB || empty<1 || top<1) continue;
+    // 每一直排、每一橫排至少一塊，照片才不會有空排
+    let ok=true;
+    for (let k=0;k<n;k++){ if (!H[k].some(v=>v>0)) ok=false; if (!H.some(row=>row[k]>0)) ok=false; }
+    if (!ok) continue;
+    // 只靠正面＋右側照片不能猜出空拍（至少有一格「被擋住」的情況）
+    const f=views(H);
+    let hidden=false;
+    for (let i=0;i<n;i++) for (let j=0;j<n;j++){ if (H[i][j]===0 && f.front[j]>0 && f.right[n-1-i]>0) hidden=true; }
+    if (!hidden && n>2) continue;
+    return H;
+  }
+  return [[1,0],[2,1]];
+}
+function views(H){
+  const n=H.length;
+  const front=[], right=[], rows=[], top=H.map(r=>r.map(v=>v>0?1:0));
+  for (let c=0;c<n;c++) front.push(Math.max(...H.map(r=>r[c])));
+  for (let k=0;k<n;k++) right.push(Math.max(...H[n-1-k]));   // 右側照片：左邊＝最前排
+  for (let i=0;i<n;i++) rows.push(H[i].reduce((a,b)=>a+b,0)); // 清點表：由後往前
+  return {front,right,top,rows};
+}
+function same(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
+function total(H){ return H.flat().reduce((a,b)=>a+b,0); }
+
+/* ========== 工具箱：畫圖 ========== */
+function isoSVG(H, hue){
+  const n=H.length, a=26, b=13, hz=26, maxH=4;
+  const W=(2*n)*a+20, Ht=(2*n)*b + maxH*hz + 30;
+  const ox=n*a+10, oy=maxH*hz+14;
+  const P=(x,y,z)=>[(x-y)*a+ox, (x+y)*b-z*hz+oy];
+  const poly=(pts,fill)=>`<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${fill}" stroke="#2a2a35" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const C = hue==='gold' ? ['#ffe08a','#e5b23c','#b88618'] : ['#bfe0f5','#6fa8cf','#3f77a0'];
+  let s='';
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) s+=poly([P(c,r,0),P(c+1,r,0),P(c+1,r+1,0),P(c,r+1,0)], (r+c)%2?'#ece3cf':'#f6efdd');
+  const cubes=[];
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) for (let k=0;k<H[r][c];k++) cubes.push([r,c,k]);
+  cubes.sort((p,q)=> (p[0]+p[1])-(q[0]+q[1]) || p[2]-q[2]);
+  for (const [r,c,k] of cubes){
+    s+=poly([P(c,r+1,k),P(c+1,r+1,k),P(c+1,r+1,k+1),P(c,r+1,k+1)], C[1]); // 正面
+    s+=poly([P(c+1,r,k),P(c+1,r+1,k),P(c+1,r+1,k+1),P(c+1,r,k+1)], C[2]); // 右側
+    s+=poly([P(c,r,k+1),P(c+1,r,k+1),P(c+1,r+1,k+1),P(c,r+1,k+1)], C[0]); // 上面
+  }
+  const fl=P(n/2,n,0), rl=P(n,n/2,0);
+  s+=`<text x="${fl[0]-14}" y="${fl[1]+22}" font-size="14" text-anchor="end" fill="#666377">↙ 正面</text>`;
+  s+=`<text x="${rl[0]+14}" y="${rl[1]+22}" font-size="14" fill="#666377">右側 ↘</text>`;
+  return `<svg class="iso" viewBox="0 0 ${W+40} ${Ht+10}" width="${W+40}">${s}</svg>`;
+}
+function barsSVG(arr, maxH, left, right){
+  const n=arr.length, s=40, W=n*s+140, Ht=maxH*s+50, X0=70;
+  let g='';
+  for (let i=0;i<n;i++){
+    for (let k=0;k<maxH;k++){
+      const x=X0+i*s, y=10+(maxH-1-k)*s;
+      g+= k<arr[i] ? `<rect x="${x+2}" y="${y+2}" width="${s-4}" height="${s-4}" rx="4" fill="#6fa8cf" stroke="#2a2a35" stroke-width="2"/>`
+                   : `<rect x="${x+2}" y="${y+2}" width="${s-4}" height="${s-4}" rx="4" fill="none" stroke="#d8d0bd" stroke-dasharray="4 4"/>`;
+    }
+  }
+  g+=`<line x1="${X0-8}" y1="${10+maxH*s}" x2="${X0+8+n*s}" y2="${10+maxH*s}" stroke="#2a2a35" stroke-width="3"/>`;
+  g+=`<text x="${X0-10}" y="${maxH*s+38}" font-size="14" fill="#666377" text-anchor="end">← ${left}</text><text x="${X0+10+n*s}" y="${maxH*s+38}" font-size="14" fill="#666377">${right} →</text>`;
+  return `<svg viewBox="0 0 ${W} ${Ht}" width="${W}">${g}</svg>`;
+}
+function topSVG(T){
+  const n=T.length, s=46, W=n*s+40, Ht=n*s+44;
+  let g='';
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++){
+    g+=`<rect x="${20+c*s+2}" y="${10+r*s+2}" width="${s-4}" height="${s-4}" rx="5" fill="${T[r][c]?'#6fa8cf':'#fff'}" stroke="#2a2a35" stroke-width="2"/>`;
+  }
+  g+=`<text x="${W/2}" y="${n*s+34}" font-size="14" fill="#666377" text-anchor="middle">⬇ 這邊是正面</text>`;
+  return `<svg viewBox="0 0 ${W} ${Ht}" width="${W}">${g}</svg>`;
+}
+function rowsHTML(R){
+  const n=R.length;
+  return `<table style="max-width:300px;margin:0 auto">${R.map((v,i)=>`<tr><td>${i===0?'最後面那排':(i===n-1?'最前面那排（正面）':'往前第 '+(i+1)+' 排')}</td><td><b>${v}</b> 塊</td></tr>`).join('')}<tr><td>全部加起來</td><td><b>${R.reduce((a,b)=>a+b,0)}</b> 塊</td></tr></table>`;
+}
+function viewHTML(key, V, lv){
+  const h=LEVELS[lv].h;
+  if (key==='front') return barsSVG(V.front, h, '左', '右');
+  if (key==='right') return barsSVG(V.right, h, '靠正面', '靠後面');
+  if (key==='top') return topSVG(V.top);
+  return rowsHTML(V.rows);
+}
+
+/* ========== 工具箱：QR code ========== */
+const PAGES_URL = 'https://peitt1940-creator.github.io/weekly-games/from-your-side/';
+function joinURL(room){
+  const here = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host) ? location.origin + location.pathname : PAGES_URL;
+  return here + '?room=' + room;
+}
+function qrSVG(text){
+  try{ const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:6, margin:2, scalable:true}); }
+  catch(e){ return '<p class="small">QR code 產生失敗，請改用下面的網址和房間碼。</p>'; }
+}
+function qrBlock(room){
+  const u = joinURL(room);
+  return `<div class="qr"><div class="box">${qrSVG(u)}</div><div class="grow"><p><b>用手機或平板掃 QR code</b>，會直接打開「我的照片」並填好房間碼，再選自己的號碼。</p><p>房間碼 <span class="code" style="font-size:28px">${room}</span></p><p class="url">${esc(u)}</p></div></div>`;
+}
+
+/* ========== 小工具 ========== */
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); }
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function mmss(ms){ const s=Math.max(0,Math.round(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+const SIGN = '<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>';
+function roleTag(n,i){ const R=ROLES[n][i]; return `<span style="color:${PCOL[i]};font-weight:700">${i+1} 號 ${R.icon}${R.name}</span>`; }
+
+/* ========== 守門：從 QR 網址進來 ========== */
+(function fromQR(){
+  const r=(Q.get('room')||'').trim();
+  if (!/^\d{4}$/.test(r) || !validRoom(+r)) return;
+  if (P && P.locked && P.room===+r){ MODE='card'; sv('fys-mode',MODE); return; }
+  if (!P || !P.locked){ MODE='card'; sv('fys-mode',MODE); P={room:+r, seat:-1, locked:false, lv:0}; sv('fys-card',P); }
+})();
+function validRoom(r){ return r>=1000 && r<=9999 && [2,3,4].includes(r%10); }
+
+function render(){
+  if (TEACHER) return renderTeacher();
+  if (!MODE) return renderHome();
+  if (MODE==='board') return renderBoard();
+  return renderCard();
+}
+
+/* ========== 入口：首頁 ========== */
+function renderHome(){
+  app.innerHTML = `
+  <div class="hero"><div class="icon">🧱👀</div><h1>從你那邊看</h1>
+  <p class="muted">美術館的積木雕塑倒了。每個人只拍到一面。</p></div>
+  <div class="card">
+    <h3>每組 2～4 人，需要：</h3>
+    <ul>
+      <li><b>一台工作台</b>：平板或電腦，放桌子中間，大家輪流在上面蓋積木。</li>
+      <li><b>每人一台「我的照片」</b>：手機或平板，只有自己看。</li>
+    </ul>
+    <p class="muted small">先開工作台拿到 QR code，其他人掃描加入。四關，約 15 分鐘。</p>
+  </div>
+  <button class="btn-big btn-main" data-act="mode-board">🧱 這台當工作台（放桌子中間）</button>
+  <button class="btn-big btn-teal" data-act="mode-card">📱 這台是我的照片（每人一台）</button>
+  ${SIGN}`;
+}
+
+/* ========== 工作台 ========== */
+function newBoard(n){
+  const room=(100+Math.floor(Math.random()*900))*10+n;
+  S={room, n, phase:'lobby', lv:0, H:null, turn:0, acts:0, snap:null, since:[], checks:0, rounds:0,
+     log:[], placed:Array(n).fill(0), removed:Array(n).fill(0), t0:0, lt0:0, last:null};
+  sv('fys-board',S);
+}
+function startLevel(lv){
+  const L=LEVELS[lv];
+  S.lv=lv; S.phase='play'; S.H=Array.from({length:L.n},()=>Array(L.n).fill(0));
+  S.turn=0; S.acts=0; S.snap=JSON.stringify(S.H); S.since=[]; S.checks=0; S.rounds=0; S.last=null; S.lt0=Date.now();
+  UI.check=null; UI.rm=false; UI.pass=false;
+  sv('fys-board',S);
+}
+function renderBoard(){
+  if (!S) return renderBoardSetup();
+  if (S.phase==='lobby') return renderLobby();
+  if (S.phase==='story') return renderStory();
+  if (S.phase==='play') return renderPlay();
+  if (S.phase==='clear') return renderClear();
+  return renderEnd();
+}
+function renderBoardSetup(){
+  app.innerHTML=`<div class="hero"><div class="icon">🧱</div><h2>這一組有幾個人？</h2></div>
+  <div class="row">${[2,3,4].map(n=>`<button class="btn-big btn-main grow" data-act="new-${n}">${n} 人</button>`).join('')}</div>
+  <button data-act="home">← 回首頁</button>${SIGN}`;
+}
+function renderLobby(){
+  app.innerHTML=`<h2>🧱 工作台：請大家加入</h2>
+  <div class="card">${qrBlock(S.room)}</div>
+  <div class="card"><h3>這一組 ${S.n} 人，號碼和角色：</h3>
+  <ul>${ROLES[S.n].map((R,i)=>`<li>${roleTag(S.n,i)}：${R.views.map(v=>VIEWS[v].name).join('＋')}</li>`).join('')}</ul>
+  <p class="muted small">每人在自己的裝置選一個號碼。選好就不能換，要換請老師處理。</p></div>
+  <button class="btn-big btn-main" data-act="to-story">大家都拿到角色了 →</button>
+  <button data-act="reset-board">重新選人數</button>${SIGN}`;
+}
+function renderStory(){
+  app.innerHTML=`<h2>📖 發生什麼事</h2>
+  <div class="card">
+  <p>學校美術館明天要開展，中庭的積木雕塑在打掃時被撞倒了，積木散了一地。</p>
+  <p>還好，每位志工前幾天都幫雕塑拍過一張照片。可是<b>每個人只拍到一面</b>，沒有人拍到全部。</p>
+  <p>照片只在你自己的裝置上。<b>不能把畫面拿給別人看</b>，只能用說的。</p>
+  </div>
+  <div class="card"><h3>怎麼玩</h3>
+  <ol>
+    <li>輪到誰，誰就在工作台上蓋，每次最多動 <b>${ACTS[S.n]} 下</b>（放一塊或拿走一塊都算一下），然後交給下一號。</li>
+    <li>沒輪到的人也可以說話：告訴他「從我這邊看」是什麼樣子。</li>
+    <li>每個人都輪過一次以後，可以按「📸 對照片」，看看哪幾張照片已經對上了。</li>
+    <li>全部照片都對上，這一關就蓋好了。一共四關。</li>
+  </ol></div>
+  <button class="btn-big btn-main" data-act="go-1">開始第 1 關</button>${SIGN}`;
+}
+function canCheck(){ return S.since.length>=S.n; }
+function renderPlay(){
+  const L=LEVELS[S.lv], n=S.n, i=S.turn, R=ROLES[n][i];
+  const need=[...Array(n).keys()].filter(k=>!S.since.includes(k));
+  const cells=S.H.map((row,r)=>row.map((v,c)=>`<button class="cell h${v} ${v?'':'zero'}" data-act="cell-${r}-${c}" aria-label="第${r+1}排第${c+1}格，${v}層">${v}</button>`).join('')).join('');
+  app.innerHTML=`
+  <div class="topbar"><span class="pill">第 ${S.lv+1}／4 關｜${L.name}</span><span class="pill">⏱ <span id="clk">${mmss(Date.now()-S.t0)}</span></span><span class="pill">📸 已對 ${S.checks} 次</span>
+  <span class="grow"></span><button data-act="qr">📷 加入 QR</button></div>
+  <div class="turn" style="background:${PCOL[i]}">輪到 ${i+1} 號 ${R.icon}${R.name}｜還可以動 ${ACTS[n]-S.acts} 下</div>
+  <p class="muted small">請大家在「我的照片」翻到<b>第 ${S.lv+1} 張</b>。最高 ${L.h} 層。</p>
+  <div class="layout">
+    <div class="card">
+      <h3>從上面往下看（點格子蓋積木）</h3>
+      <div class="mode"><button class="${UI.rm?'':'on'}" data-act="m-add">➕ 放上去</button><button class="${UI.rm?'on':''}" data-act="m-rm">➖ 拿下來</button></div>
+      <div class="edge">⬆ 後面</div>
+      <div class="gridwrap"><div class="grid" style="grid-template-columns:repeat(${L.n},1fr)">${cells}</div><div class="rightlabel">右側 ➡</div></div>
+      <div class="edge">⬇ 正面</div>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button data-act="undo" ${S.acts?'':'disabled'}>↩ 這一輪重來</button>
+        <button class="btn-teal" data-act="pass">✋ 換 ${(i+1)%n+1} 號</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>現在蓋成這樣</h3>
+      ${isoSVG(S.H)}
+      <p class="small muted" style="text-align:center">共 ${total(S.H)} 塊</p>
+      <button class="btn-big btn-gold" data-act="check" ${canCheck()?'':'disabled'}>📸 對照片</button>
+      <p class="small muted">${canCheck()?'每對一次，要等全部的人再輪一次，才能再對。':'還沒輪過：'+need.map(k=>(k+1)+' 號').join('、')}</p>
+      ${S.last?lastHTML(S.last):''}
+    </div>
+  </div>
+  ${UI.check?checkOverlay():''}
+  ${UI.pass?passOverlay():''}
+  ${UI.qr?qrOverlay():''}`;
+}
+function compare(){
+  const T=views(puzzle(S.room,S.lv)), C=views(S.H);
+  const out=[];
+  ROLES[S.n].forEach((R,i)=>R.views.forEach(v=>out.push({i, v, ok:same(T[v],C[v]), where:whereDiff(v,T[v],C[v])})));
+  return out;
+}
+function whereDiff(v,t,c){
+  if (same(t,c)) return '';
+  const n=t.length;
+  if (v==='front'){ const k=t.findIndex((x,j)=>x!==c[j]); return `從左數第 ${k+1} 直排不一樣`; }
+  if (v==='right'){ const k=t.findIndex((x,j)=>x!==c[j]); return `從正面往後數第 ${k+1} 排不一樣`; }
+  if (v==='rows'){ const k=t.findIndex((x,j)=>x!==c[j]); return `從後面往前數第 ${k+1} 排不一樣`; }
+  for (let r=0;r<n;r++) for (let j=0;j<n;j++) if (t[r][j]!==c[r][j]) return `從後面數第 ${r+1} 排、從左數第 ${j+1} 格不一樣`;
+  return '';
+}
+function lastHTML(L){
+  return `<div style="margin-top:8px"><b class="small">上次對照片（第 ${L.no} 次）：</b>${L.res.map(x=>`<div class="res ${x.ok?'ok':'no'} small">${x.ok?'✅':'❌'} ${roleTag(S.n,x.i)} 的${VIEWS[x.v].name}${!x.ok&&L.no>=3?'：'+x.where:''}</div>`).join('')}</div>`;
+}
+function checkOverlay(){
+  const res=UI.check, all=res.every(x=>x.ok);
+  return `<div class="overlay"><div class="card">
+  <h2>${all?'🎉 每張照片都對上了！':'📸 對照片結果'}</h2>
+  ${res.map(x=>`<div class="res ${x.ok?'ok':'no'}">${x.ok?'✅':'❌'} ${roleTag(S.n,x.i)} 的${VIEWS[x.v].name}${!x.ok&&S.checks>=3?'<br><span class="small">提示：'+x.where+'</span>':''}</div>`).join('')}
+  ${all?'':`<p class="small">${S.checks<3?'❌ 的人，請再看一次自己的照片，用說的告訴大家哪裡不一樣。（對到第 3 次起，會提示哪一排不一樣）':'照著提示，請 ❌ 的人說說那一排在照片上是什麼樣子。'}</p>`}
+  <button class="btn-big ${all?'btn-main':'btn-teal'}" data-act="${all?'clear':'close-check'}">${all?'看看原作 →':'回去繼續蓋'}</button>
+  </div></div>`;
+}
+function passOverlay(){
+  const j=(S.turn+1)%S.n;
+  return `<div class="overlay"><div class="card" style="text-align:center">
+  <p>把工作台交給</p><h2 style="color:${PCOL[j]}">${j+1} 號 ${ROLES[S.n][j].icon}${ROLES[S.n][j].name}</h2>
+  <p class="small muted">交出去之前，可以先說說你剛剛為什麼這樣蓋。</p>
+  <button class="btn-big btn-main" data-act="pass-ok">我是 ${j+1} 號，換我</button>
+  <button data-act="pass-no">等一下，我還沒好</button></div></div>`;
+}
+function qrOverlay(){
+  return `<div class="overlay"><div class="card"><h3>📷 加入或重新加入</h3>${qrBlock(S.room)}
+  <p class="small muted">分頁關掉或換裝置的人，掃描後選回原本的號碼。</p>
+  <button class="btn-big" data-act="qr-close">關閉</button></div></div>`;
+}
+function renderClear(){
+  const T=puzzle(S.room,S.lv), exact=same(T,S.H), rec=S.log[S.lv];
+  app.innerHTML=`<h2>✅ 第 ${S.lv+1} 關蓋好了</h2>
+  <div class="card"><div class="compare">
+    <div><h3>你們蓋的</h3>${isoSVG(S.H)}</div>
+    <div><h3>原作</h3>${isoSVG(T,'gold')}</div></div>
+  <p style="text-align:center;font-size:18px"><b>${exact?'跟原作一模一樣。':'跟原作不太一樣，可是每張照片都對得上。'}</b></p>
+  ${exact?'':'<p class="small muted" style="text-align:center">被擋在後面的積木，有時候所有照片都拍不到。</p>'}
+  <p style="text-align:center" class="small">這關用了 ${mmss(rec.ms)}，輪了 ${rec.turns} 次，對照片 ${rec.checks} 次。</p></div>
+  <div class="card"><h3>💬 想一想（說給組員聽）</h3><p>${THINK[S.lv]}</p></div>
+  <button class="btn-big btn-main" data-act="next">${S.lv<3?'下一關：第 '+(S.lv+2)+' 關 →':'看看這次的紀錄 →'}</button>`;
+}
+function renderEnd(){
+  const n=S.n, exact=S.log.filter(x=>x.exact).length;
+  app.innerHTML=`<div class="hero"><div class="icon">🏛️</div><h2>雕塑都回到展台上了</h2>
+  <p>四關總共 ${mmss(S.log.reduce((a,x)=>a+x.ms,0))}，其中 ${exact} 關跟原作一模一樣。</p></div>
+  <div class="card"><h3>每一關</h3><table><tr><th>關</th><th>時間</th><th>輪了幾次</th><th>對照片</th><th>跟原作</th></tr>
+  ${S.log.map((x,k)=>`<tr><td>${k+1}</td><td>${mmss(x.ms)}</td><td>${x.turns}</td><td>${x.checks}</td><td>${x.exact?'一模一樣':'照片都對上'}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>每個人動了幾下</h3><table><tr><th>號碼</th><th>放上去</th><th>拿下來</th></tr>
+  ${ROLES[n].map((R,i)=>`<tr><td>${roleTag(n,i)}</td><td>${S.placed[i]}</td><td>${S.removed[i]}</td></tr>`).join('')}</table>
+  <p class="small muted">放了又拿下來，常常是聽到別人的照片之後改的。</p></div>
+  <div class="card"><h3>💬 小組回顧</h3><ol>
+  <li>遊戲裡，你的照片和別人的說法有沒有「好像吵起來」的時候？後來怎麼發現兩邊都沒錯？</li>
+  <li>輪到你蓋的時候，你是照自己的照片蓋，還是照別人說的蓋？為什麼？</li>
+  <li>想一件班上的事：兩個人站的位置不一樣，看到的也不一樣。如果要先問「從你那邊看是什麼樣子」，你會怎麼開口？</li>
+  </ol></div>
+  <button class="btn-big" data-act="again">同一組再玩一次（換一批雕塑）</button>
+  <button data-act="reset-board">換一組人</button>${SIGN}`;
+}
+
+/* ========== 我的照片（每人一台） ========== */
+function renderCard(){
+  if (!P) { P={room:0, seat:-1, locked:false, lv:0}; sv('fys-card',P); }
+  if (!P.room) return renderJoin();
+  if (!P.locked) return renderSeat();
+  return renderPhotos();
+}
+function renderJoin(){
+  app.innerHTML=`<h2>📱 我的照片：輸入房間碼</h2>
+  <div class="card" style="text-align:center"><p>看工作台上的 4 位數房間碼（或直接掃 QR code）。</p>
+  <input class="rc" id="rc" inputmode="numeric" maxlength="4" value="${esc(UI.tRoom)}" readonly>
+  <div class="keypad">${[1,2,3,4,5,6,7,8,9].map(k=>`<button data-act="k-${k}">${k}</button>`).join('')}<button data-act="k-del">⌫</button><button data-act="k-0">0</button><button class="btn-main" data-act="k-ok">OK</button></div></div>
+  <button data-act="home">← 回首頁</button>${SIGN}`;
+}
+function renderSeat(){
+  const n=P.room%10;
+  app.innerHTML=`<h2>📱 房間 ${P.room}：你是幾號？</h2>
+  <p class="muted">和組員說好，一人一個號碼。選了就不能換。</p>
+  <div class="seats">${ROLES[n].map((R,i)=>`<button class="seat" style="background:${PCOL[i]}" data-act="seat-${i}">${i+1} 號<br>${R.icon}${R.name}</button>`).join('')}</div>
+  <button data-act="card-out" style="margin-top:12px">房間碼打錯了</button>${SIGN}`;
+}
+function renderPhotos(){
+  const n=P.room%10, R=ROLES[n][P.seat], lv=P.lv, V=views(puzzle(P.room,lv));
+  app.innerHTML=`
+  <div class="turn" style="background:${PCOL[P.seat]}">${P.seat+1} 號 ${R.icon}${R.name}</div>
+  <p class="small muted">房間 ${P.room}｜不要把畫面給別人看，用說的。</p>
+  <div class="tabs">${LEVELS.map((L,k)=>`<button class="${k===lv?'on':''}" data-act="lv-${k}">第 ${k+1} 張</button>`).join('')}</div>
+  <p class="small">工作台在第幾關，就翻到第幾張。</p>
+  ${R.views.map(v=>`<div class="card"><h3>${VIEWS[v].icon} ${VIEWS[v].name}（${VIEWS[v].who}）</h3>
+    <div class="view">${viewHTML(v,V,lv)}</div><p class="small muted">${TALK[v]}</p></div>`).join('')}
+  <details class="card"><summary>要換號碼？（請老師來）</summary>
+  <p class="small">老師輸入密碼才能重選號碼。</p><div class="row"><input class="rc" id="tc" style="width:140px;font-size:24px" inputmode="numeric" maxlength="4"><button data-act="tcode">確定</button></div></details>
+  ${SIGN}`;
+}
+
+/* ========== 老師預覽（?teacher=1） ========== */
+function renderTeacher(){
+  const r=+UI.tRoom;
+  let body='';
+  if (validRoom(r)){
+    const n=r%10;
+    body = LEVELS.map((L,lv)=>{ const H=puzzle(r,lv), V=views(H);
+      return `<div class="card"><h3>第 ${lv+1} 關｜${L.name}（${total(H)} 塊）</h3><div class="layout"><div>${isoSVG(H,'gold')}</div>
+      <div>${ROLES[n].map((R,i)=>R.views.map(v=>`<p class="small"><b>${i+1} 號 ${VIEWS[v].name}</b></p><div class="view">${viewHTML(v,V,lv)}</div>`).join('')).join('')}</div></div></div>`; }).join('');
+  }
+  app.innerHTML=`<h2>🧑‍🏫 老師預覽：輸入房間碼看答案</h2>
+  <div class="card"><input class="rc" id="trc" inputmode="numeric" maxlength="4" value="${esc(UI.tRoom)}"> <button data-act="t-show">顯示</button>
+  <p class="small muted">房間碼最後一碼是人數（2～4）。這頁只給老師看。</p></div>${body}`;
+}
+
+/* ========== 事件 ========== */
+app.addEventListener('click', e=>{
+  const b=e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a=b.dataset.act;
+  if (a==='mode-board'){ MODE='board'; sv('fys-mode',MODE); }
+  else if (a==='mode-card'){ MODE='card'; sv('fys-mode',MODE); }
+  else if (a==='home'){ MODE=null; rm('fys-mode'); }
+  else if (a.startsWith('new-')){ newBoard(+a.slice(4)); }
+  else if (a==='reset-board'){ S=null; rm('fys-board'); }
+  else if (a==='to-story'){ S.phase='story'; }
+  else if (a==='go-1'){ S.t0=Date.now(); startLevel(0); }
+  else if (a==='m-add') UI.rm=false;
+  else if (a==='m-rm') UI.rm=true;
+  else if (a.startsWith('cell-')){
+    const [r,c]=a.slice(5).split('-').map(Number), L=LEVELS[S.lv];
+    if (S.acts>=ACTS[S.n]){ toast('這一輪已經動 '+ACTS[S.n]+' 下了，換下一位吧'); return; }
+    if (!UI.rm){ if (S.H[r][c]>=L.h){ toast('這一關最高 '+L.h+' 層'); return; } S.H[r][c]++; S.placed[S.turn]++; }
+    else { if (S.H[r][c]<=0){ toast('這格是空的'); return; } S.H[r][c]--; S.removed[S.turn]++; }
+    S.acts++;
+  }
+  else if (a==='undo'){
+    const old=JSON.parse(S.snap);
+    for (let r=0;r<old.length;r++) for (let c=0;c<old.length;c++){ const d=S.H[r][c]-old[r][c]; if (d>0) S.placed[S.turn]-=d; if (d<0) S.removed[S.turn]-=(-d); }
+    S.H=old; S.acts=0;
+  }
+  else if (a==='pass') UI.pass=true;
+  else if (a==='pass-no') UI.pass=false;
+  else if (a==='pass-ok'){
+    if (!S.since.includes(S.turn)) S.since.push(S.turn);
+    S.rounds++; S.turn=(S.turn+1)%S.n; S.acts=0; S.snap=JSON.stringify(S.H); UI.pass=false;
+  }
+  else if (a==='check'){
+    if (!canCheck()) return;
+    S.checks++; const res=compare(); S.last={no:S.checks,res}; S.since=[]; UI.check=res;
+  }
+  else if (a==='close-check') UI.check=null;
+  else if (a==='clear'){
+    UI.check=null; const T=puzzle(S.room,S.lv);
+    S.log[S.lv]={ms:Date.now()-S.lt0, turns:S.rounds+1, checks:S.checks, exact:same(T,S.H)};
+    S.phase='clear';
+  }
+  else if (a==='next'){ if (S.lv<3) startLevel(S.lv+1); else S.phase='end'; }
+  else if (a==='again'){ const n=S.n; newBoard(n); S.phase='lobby'; }
+  else if (a==='qr') UI.qr=true;
+  else if (a==='qr-close') UI.qr=false;
+  else if (a.startsWith('k-')){
+    const k=a.slice(2);
+    if (k==='del') UI.tRoom=UI.tRoom.slice(0,-1);
+    else if (k==='ok'){ const r=+UI.tRoom; if (!/^\d{4}$/.test(UI.tRoom)||!validRoom(r)){ toast('房間碼是 4 位數，最後一碼是 2、3 或 4'); return; } P={room:r, seat:-1, locked:false, lv:0}; sv('fys-card',P); UI.tRoom=''; }
+    else if (UI.tRoom.length<4) UI.tRoom+=k;
+  }
+  else if (a.startsWith('seat-')){ P.seat=+a.slice(5); P.locked=true; P.lv=0; }
+  else if (a==='card-out'){ P={room:0,seat:-1,locked:false,lv:0}; }
+  else if (a.startsWith('lv-')){ P.lv=+a.slice(3); }
+  else if (a==='tcode'){
+    const v=(document.getElementById('tc')||{}).value;
+    if (v==='1010'){ P={room:P.room, seat:-1, locked:false, lv:0}; toast('已重設，請重新選號碼'); } else { toast('密碼不對'); return; }
+  }
+  else if (a==='t-show'){ UI.tRoom=(document.getElementById('trc')||{}).value||''; }
+  if (S) sv('fys-board',S); if (P) sv('fys-card',P);
+  render();
+});
+setInterval(()=>{ const el=document.getElementById('clk'); if (el && S) el.textContent=mmss(Date.now()-S.t0); }, 1000);
+window.__GAME={get S(){return S;}, get P(){return P;}, puzzle, views, compare, LEVELS, ROLES, joinURL};
+render();
+</script>
+</body>
+</html>
