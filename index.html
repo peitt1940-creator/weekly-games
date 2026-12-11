@@ -19,6 +19,21 @@ h1{font-size:28px;margin:0 0 4px}
 .t{font-size:19px;font-weight:700}
 .d{font-size:15px;color:var(--ink2);margin-top:2px}
 .date{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;margin-bottom:4px}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;font:inherit;font-size:17px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.search input:focus-visible{outline:3px solid var(--wed);outline-offset:1px}
+.search button{font:inherit;font-size:15px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;min-height:46px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font:inherit;font-size:15px;padding:6px 14px;border:2px solid var(--line);border-radius:20px;background:#fff;color:var(--ink);cursor:pointer;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+.chip[aria-pressed="true"].mon{background:var(--mon);border-color:var(--mon)}.chip[aria-pressed="true"].wed{background:var(--wed);border-color:var(--wed)}.chip[aria-pressed="true"].fri{background:var(--fri);border-color:var(--fri)}.chip[aria-pressed="true"].sun{background:#6b4fa0;border-color:#6b4fa0}
+.chip:not([aria-pressed="true"]).mon,.chip:not([aria-pressed="true"]).wed,.chip:not([aria-pressed="true"]).fri,.chip:not([aria-pressed="true"]).sun{background:#fff}
+.chip .n{font-size:13px;opacity:.8;margin-left:4px;font-variant-numeric:tabular-nums}
+.count{font-size:14px;color:var(--ink2);margin-top:8px}
+.empty{background:#fff;border:2px dashed var(--ink2);border-radius:10px;padding:16px;color:var(--ink2);text-align:center}
+.g[hidden]{display:none}
+mark{background:#f6e2a8;color:inherit;border-radius:3px;padding:0 1px}
 footer{font-size:12px;color:var(--ink2);margin-top:32px}
 </style>
 </head>
@@ -27,6 +42,21 @@ footer{font-size:12px;color:var(--ink2);margin-top:32px}
 <h1>每週遊戲原型</h1>
 <p class="sub">週一 RPG／週三合作／週五熱門玩法改編／週日 VR 情境</p>
 <p class="sub">🥽 第一次用 Meta Quest 玩週日 VR？先開 <a href="./vr-test/">VR 測試場</a>，點亮三顆燈泡就代表可以玩。</p>
+<div class="tools" role="search">
+  <div class="search">
+    <input id="q" type="search" placeholder="🔍 搜尋名稱、玩法或日期" aria-label="搜尋遊戲" autocomplete="off">
+    <button id="clear" type="button" hidden>清除</button>
+  </div>
+  <div class="chips" role="group" aria-label="依類別篩選">
+    <button class="chip" type="button" data-cat="all" aria-pressed="true">全部<span class="n"></span></button>
+    <button class="chip mon" type="button" data-cat="mon" aria-pressed="false">2D RPG<span class="n"></span></button>
+    <button class="chip wed" type="button" data-cat="wed" aria-pressed="false">合作<span class="n"></span></button>
+    <button class="chip fri" type="button" data-cat="fri" aria-pressed="false">熱門遊戲<span class="n"></span></button>
+    <button class="chip sun" type="button" data-cat="sun" aria-pressed="false">VR<span class="n"></span></button>
+  </div>
+  <div class="count" id="count" aria-live="polite"></div>
+</div>
+<p class="empty" id="empty" hidden>找不到符合的遊戲。換個關鍵字，或把類別切回「全部」。</p>
 <!-- GAMES:START 新遊戲加在這一行下面，最新的放最上面 -->
 <a class="g" href="./halfway-squirrel/"><span class="tag fri">週五熱門</span><span class="date">2026-12-11</span><div class="t">跑一半的松鼠</div><div class="d">朋友一叫，松鼠就跑到正中間停下來；想好要叫誰、叫幾次，讓牠剛好停在埋橡果的地方。</div></a>
 <a class="g" href="./from-your-side/"><span class="tag wed">週三合作</span><span class="date">2026-12-09</span><div class="t">從你那邊看</div><div class="d">每人手上只有雕塑的一張照片，輪流在工作台上蓋積木，用說的把倒掉的積木雕塑拼回來。</div></a>
@@ -48,5 +78,61 @@ footer{font-size:12px;color:var(--ink2);margin-top:32px}
 <!-- GAMES:END -->
 <footer>本遊戲由Peiching開發，角色與情境均為虛構</footer>
 </main>
+<script>
+// 搜尋＋類別篩選：直接讀頁面上的遊戲卡片，排程新加的卡片也會自動算進來
+(() => {
+  const cards = [...document.querySelectorAll('a.g')];
+  const CATS = ['mon', 'wed', 'fri', 'sun'];
+  const catOf = c => { const t = c.querySelector('.tag'); return t ? CATS.find(k => t.classList.contains(k)) || '' : ''; };
+  const data = cards.map(c => {
+    const t = c.querySelector('.t'), d = c.querySelector('.d');
+    return { el: c, cat: catOf(c), t, d, tt: t ? t.textContent : '', dd: d ? d.textContent : '',
+      hay: c.textContent.toLowerCase() };
+  });
+  const q = document.getElementById('q'), clearBtn = document.getElementById('clear');
+  const chips = [...document.querySelectorAll('.chip')];
+  const countEl = document.getElementById('count'), emptyEl = document.getElementById('empty');
+  let cat = 'all';
+  // 網址可記住篩選，例如 ?cat=sun 直接看 VR、?q=合作
+  try {
+    const u = new URLSearchParams(location.search);
+    if (CATS.includes(u.get('cat'))) cat = u.get('cat');
+    if (u.get('q')) q.value = u.get('q');
+  } catch (e) {}
+  const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function mark(text, words) {
+    let h = esc(text);
+    for (const w of words) { if (!w) continue; const re = new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); h = h.replace(re, m => '<mark>' + m + '</mark>'); }
+    return h;
+  }
+  function apply() {
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    const perCat = { all: 0, mon: 0, wed: 0, fri: 0, sun: 0 };
+    for (const g of data) {
+      const textOk = words.every(w => g.hay.includes(w));
+      if (textOk) { perCat.all++; if (g.cat) perCat[g.cat]++; }
+      const ok = textOk && (cat === 'all' || g.cat === cat);
+      g.el.hidden = !ok; if (ok) shown++;
+      if (g.t) g.t.innerHTML = words.length ? mark(g.tt, words) : esc(g.tt);
+      if (g.d) g.d.innerHTML = words.length ? mark(g.dd, words) : esc(g.dd);
+    }
+    chips.forEach(b => { b.setAttribute('aria-pressed', b.dataset.cat === cat ? 'true' : 'false'); b.querySelector('.n').textContent = perCat[b.dataset.cat]; });
+    countEl.textContent = (words.length || cat !== 'all') ? `找到 ${shown} 款` : `共 ${data.length} 款`;
+    emptyEl.hidden = shown > 0;
+    clearBtn.hidden = !q.value;
+    try {
+      const u = new URLSearchParams();
+      if (cat !== 'all') u.set('cat', cat);
+      if (q.value.trim()) u.set('q', q.value.trim());
+      history.replaceState(null, '', u.toString() ? '?' + u : location.pathname);
+    } catch (e) {}
+  }
+  q.addEventListener('input', apply);
+  clearBtn.addEventListener('click', () => { q.value = ''; apply(); q.focus(); });
+  chips.forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; apply(); }));
+  apply();
+})();
+</script>
 </body>
 </html>
