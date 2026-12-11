@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>跑一半的松鼠</title>
+<style>
+:root{--bg:#fbf6ec;--ink:#3b2f22;--soft:#8a7660;--card:#fff;--line:#e5d8c3;--green:#4f8a4b;--orange:#d9822b;--red:#c2483d;--blue:#3c78a8;--gold:#e0a400}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;touch-action:manipulation}
+.screen{display:none;max-width:980px;margin:0 auto;padding:16px 14px 40px}
+.screen.on{display:block}
+h1{font-size:30px;margin:8px 0 4px}
+h2{font-size:22px;margin:6px 0}
+.sub{color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 0 var(--line)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:12px;background:#efe4d2;font-weight:700;margin:4px 4px 4px 0;transition:transform .08s,background .15s}
+.btn:active{transform:scale(.96)}
+.btn.main{background:var(--green);color:#fff}
+.btn.on{background:var(--blue);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.sign{font-size:13px;color:var(--soft);margin-top:18px}
+.hero{font-size:64px;line-height:1}
+/* map */
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.lv{background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;text-align:left}
+.lv b{display:block;font-size:17px}
+.lv .st{color:var(--gold);letter-spacing:2px}
+.lv.lock{opacity:.45}
+/* play */
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px}
+.chip.done{background:#e3f1df;border-color:#a8cfa2;text-decoration:line-through;color:var(--green)}
+.chip.now{border-color:var(--orange);font-weight:700}
+.stage{position:relative;height:210px;margin:10px 0 4px;background:linear-gradient(#dff0f7,#f5f9ef 70%);border-radius:16px;border:1px solid var(--line);overflow:hidden;user-select:none}
+.branch{position:absolute;left:3%;right:4%;top:128px;height:14px;background:linear-gradient(#a0703f,#7b5228);border-radius:7px}
+.trunk{position:absolute;left:0;top:0;bottom:0;width:3%;background:#7b5228}
+.tick{position:absolute;top:142px;width:1px;height:8px;background:#7b5228}
+.tick.big{height:14px;width:2px}
+.tnum{position:absolute;top:156px;font-size:12px;color:var(--soft);transform:translateX(-50%)}
+.friend{position:absolute;top:18px;transform:translateX(-50%);text-align:center;font-size:30px;line-height:1;transition:transform .15s}
+.friend small{display:block;white-space:nowrap;font-size:11px;color:var(--soft);margin-top:2px}
+.friend .pole{position:absolute;left:50%;top:46px;width:0;height:64px;border-left:2px dashed #c9b597}
+.friend.call{transform:translateX(-50%) scale(1.25)}
+.acorn{position:absolute;top:100px;transform:translateX(-50%);font-size:24px;text-align:center}
+.acorn small{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;color:var(--orange);white-space:nowrap}
+.acorn.got{opacity:.25}
+.sq{position:absolute;top:92px;transform:translateX(-50%) scaleX(-1);font-size:36px;transition:left .65s cubic-bezier(.4,1.4,.6,1);z-index:3}
+.sq.face-l{transform:translateX(-50%)}
+.sqlab{position:absolute;top:180px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:0 7px;font-size:13px;font-weight:700;transition:left .65s cubic-bezier(.4,1.4,.6,1);white-space:nowrap}
+.ghost{position:absolute;top:96px;transform:translateX(-50%);font-size:26px;opacity:.55;z-index:2}
+.ghost i{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;background:var(--blue);color:#fff;border-radius:6px;padding:0 4px;white-space:nowrap}
+.ghost.bad{filter:grayscale(1)}
+.trail{position:absolute;top:136px;height:4px;transform:translateX(-50%);width:4px;border-radius:2px;background:#fff;opacity:.9}
+.flash{animation:fl .6s}
+@keyframes fl{0%{background:#fff6c9}100%{background:transparent}}
+.pop{animation:pop .5s}
+@keyframes pop{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.6)}100%{transform:translateX(-50%) scale(1)}}
+.calls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.call{flex:1 1 140px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;text-align:left;transition:transform .08s,border-color .15s}
+.call:active{transform:scale(.97)}
+.call:hover{border-color:var(--orange)}
+.call .em{font-size:26px;margin-right:6px;vertical-align:middle}
+.call .pv{display:block;font-size:13px;color:var(--soft)}
+.call.back{border-color:var(--blue);background:#eef5fb}
+.msg{min-height:48px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.msg.good{background:#e9f5e6;border-color:#a8cfa2}
+.msg.bad{background:#fbeceb;border-color:#e6b0ab}
+.msg.info{background:#eef5fb;border-color:#b5d0e6}
+.log{font-size:14px;color:var(--soft);margin-top:8px;word-break:break-all}
+.log b{color:var(--ink)}
+.backbar{font-size:14px;background:#eef5fb;border:1px dashed var(--blue);border-radius:12px;padding:8px 10px;margin-top:8px;display:none}
+.backbar.on{display:block}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(40,30,20,.45);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:18px;max-height:92vh;overflow:auto}
+.stars{font-size:34px;color:var(--gold);letter-spacing:4px}
+.think{background:#fff8e6;border-left:4px solid var(--gold);padding:8px 10px;border-radius:8px;margin:10px 0}
+.guess{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.guess button{padding:10px 14px;border-radius:12px;background:#efe4d2;font-weight:700}
+.guess button.right{background:#cfe8c9}
+.guess button.wrong{background:#f2cfcb}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+@media (max-width:520px){
+ h1{font-size:25px}
+ .stage{height:200px}
+ .friend{font-size:24px}
+ .sq{font-size:30px}
+ .call{flex:1 1 100%}
+ .tnum{font-size:10px}
+}
+</style>
+</head>
+<body>
+
+<!-- 開始畫面 -->
+<section class="screen on" id="sStart">
+  <div class="hero">🐿️🌰</div>
+  <h1>跑一半的松鼠</h1>
+  <p class="sub">松鼠半半住在一根長長的樹枝上。朋友一叫牠，牠就朝朋友跑過去——可是每次都只跑到<b>一半</b>就停下來喘氣。</p>
+  <div class="card">
+    <h2>怎麼玩</h2>
+    <p>1. 樹枝上有刻度 0 到 64。半半在某個位置，橡果🌰埋在另一個位置。</p>
+    <p>2. 按一位朋友，半半會跑到「自己」和「那位朋友」<b>正中間</b>的位置。例如半半在 8、小鳥在 64，叫小鳥後半半會停在 36。</p>
+    <p>3. 叫的次數有限（🐾），要讓半半<b>剛好</b>停在橡果上。差一點點也不算。</p>
+    <p>4. 卡住的時候，試試「🔭 倒著想」：從橡果往回推，看半半前一步應該在哪裡。</p>
+    <p>一共 7 關，大約 10 分鐘。</p>
+  </div>
+  <button class="btn main" id="goMap">開始 ▶</button>
+  <details class="card"><summary><b>給老師</b></summary>
+    <p>核心概念：中點（(a+b)÷2）、逆向思考（倒推：前一步＝2×目標−朋友位置）、分數（第 6 關會出現 ¼）、二進位的影子（第 4 關只用 0 和 64 兩位朋友，任何整數都走得到，步數和二進位位數有關）。</p>
+    <p>建議用法：兩人一台討論，先不開「倒著想」，卡住再開。結局頁有 3 個討論題。</p>
+    <p>不存檔、不連網、不蒐集任何資料；重新整理就從頭開始。</p>
+  </details>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<!-- 關卡選單 -->
+<section class="screen" id="sMap">
+  <div class="top"><h2>🌳 大橡樹的七根樹枝</h2><button class="btn" id="toEnd">📒 看紀錄</button></div>
+  <p class="sub">過一關就開下一關。⭐ 過關、⭐⭐ 用最少次數、⭐⭐⭐ 最少次數而且沒用提示。</p>
+  <div class="levels" id="levels"></div>
+</section>
+
+<!-- 遊戲 -->
+<section class="screen" id="sPlay">
+  <div class="top">
+    <div><b id="lvTitle"></b> <span class="sub" id="lvNo"></span></div>
+    <div class="chips"><span class="chip" id="paws"></span><span id="tchips" class="chips"></span></div>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="calls" id="calls"></div>
+  <div class="msg" id="msg"></div>
+  <div class="backbar" id="backbar"></div>
+  <div style="margin-top:8px">
+    <button class="btn" id="bUndo">↩️ 退一步</button>
+    <button class="btn" id="bReset">🔄 重來</button>
+    <button class="btn" id="bBack">🔭 倒著想</button>
+    <button class="btn" id="bHint">💡 提示</button>
+    <button class="btn" id="bMap">🌳 選關</button>
+  </div>
+  <div class="log" id="log"></div>
+</section>
+
+<!-- 結局 -->
+<section class="screen" id="sEnd">
+  <h2>📒 半半的橡果紀錄</h2>
+  <div class="card"><table id="recT"></table></div>
+  <div class="card" id="endTalk">
+    <h2>一起想一想</h2>
+    <p>1. 第 4 關只有兩位朋友（0 和 64）。你覺得 0 到 64 之間的每個整數都走得到嗎？要幾步？試著找出規律。</p>
+    <p>2. 哪一關你是「往前想」解出來的？哪一關是「倒著想」？兩種想法各在什麼時候比較好用？</p>
+    <p>3. 第 6 關要先往反方向跑才到得了。生活裡有沒有「先退一步，反而比較快到」的事？</p>
+  </div>
+  <button class="btn main" id="endMap">🌳 回選關</button>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<!-- 彈窗 -->
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script>
+(function(){
+'use strict';
+const MAX=64;
+// 每關：start 起點、friends 朋友[位置,emoji,名字]、targets 橡果（依序）、par 最少次數、limit 可叫次數
+const LEVELS=[
+ {name:'第一次叫朋友',start:0,friends:[[64,'🐦','小鳥']],targets:[48],par:2,limit:2,preview:true,
+  intro:'半半在樹幹邊（0），小鳥在樹梢（64）。橡果埋在 48。叫一次小鳥，半半會停在哪裡？',
+  guess:{q:'先猜：叫一次小鳥，半半會停在哪裡？',opts:[64,32,48],ans:32},
+  find:'每次只跑一半：從 0 叫小鳥到 32，再叫一次到 48。離朋友越近，每一步就跑得越短。',
+  think:'如果一直叫小鳥，半半會不會到 64？'},
+ {name:'左邊也有朋友',start:0,friends:[[0,'🦔','刺蝟'],[64,'🐦','小鳥']],targets:[40],par:3,limit:4,preview:true,
+  intro:'這次樹幹邊多了刺蝟（0）。橡果在 40。光叫小鳥會跑過頭，要怎麼辦？',
+  find:'0 → 32 → 16 → 40：先往右、再往左、再往右。往回走一步，反而湊得到 40。',
+  think:'40 是 32 和 48 中間，也是 16 和 64 中間。你是怎麼找到 16 的？'},
+ {name:'多了一棵小樹',start:8,friends:[[0,'🦔','刺蝟'],[24,'🦉','貓頭鷹'],[64,'🐦','小鳥']],targets:[30],par:2,limit:3,preview:false,
+  intro:'從這關開始，按鈕不再告訴你半半會跑到哪，要自己算。橡果在 30，只要 2 次就到得了。卡住就按「🔭 倒著想」。',
+  newTool:true,
+  find:'倒著想：最後一步要叫誰？叫貓頭鷹（24）的話，前一步要在 36（因為 36 和 24 的中間是 30）。36 又是 8 和 64 的中間。',
+  think:'倒著想的規則是「前一步＝目標×2−朋友的位置」。為什麼是這樣？'},
+ {name:'只有兩位朋友',start:0,friends:[[0,'🦔','刺蝟'],[64,'🐦','小鳥']],targets:[44],par:4,limit:5,preview:false,
+  intro:'只有刺蝟（0）和小鳥（64）。橡果在 44，最少要 4 次。',
+  guess:{q:'先猜：最後一次要叫誰？',opts:['🦔 刺蝟','🐦 小鳥'],ans:'🐦 小鳥'},
+  find:'倒推：44 ← 24 ← 48 ← 32 ← 0。叫的順序是 小鳥、小鳥、刺蝟、小鳥。把小鳥寫成 1、刺蝟寫成 0，倒過來看是 1011——這就是 11 的二進位，而 44 = 11 × 4。',
+  think:'換成橡果在 37，要叫幾次？順序會是什麼？'},
+ {name:'兩顆橡果',start:32,friends:[[0,'🦔','刺蝟'],[16,'🐰','兔子'],[64,'🐦','小鳥']],targets:[20,42],par:3,limit:5,preview:false,
+  intro:'這根樹枝埋了兩顆橡果，要<b>先</b>拿 20，<b>再</b>拿 42。',
+  find:'32 → 24 → 20 → 42。拿第二顆時要想：從 20 出發，誰的中間點是 42？（20 和 64 中間）',
+  think:'如果順序反過來（先 42 再 20），會比較好走還是比較難？'},
+ {name:'先退才會到',start:10,friends:[[0,'🦔','刺蝟'],[40,'🦉','貓頭鷹'],[64,'🐦','小鳥']],targets:[21.25],par:3,limit:4,preview:false,
+  intro:'橡果埋在 21¼ 這個很奇怪的地方。半半在 10。這次會出現分數喔。',
+  find:'10 → 5 → 2½ → 21¼。要先往刺蝟那邊退兩次，再叫貓頭鷹。直覺往右跑反而到不了。',
+  think:'為什麼 21¼ 的「¼」一定要跑 2 次一半才做得出來？'},
+ {name:'最長的樹枝',start:4,friends:[[0,'🦔','刺蝟'],[20,'🐰','兔子'],[56,'🦜','鸚鵡']],targets:[12,33],par:5,limit:6,preview:false,
+  intro:'最後一關：先拿 12，再拿 33。這次只能多錯一次。',
+  find:'4 → 12 → 16 → 36 → 46 → 33。第二顆 33 是倒推出來的：33 ← 46 ← 36 ← 16。',
+  think:'你這關是先往前試，還是一開始就倒著想？'}
+];
+const S={lv:0,pos:0,ti:0,hist:[],hints:0,undos:0,busy:false,back:false,bpins:[],rec:LEVELS.map(()=>null),unlocked:1,guessed:false};
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0)}
+function fmt(x){
+  const neg=x<0;x=Math.abs(x);
+  const w=Math.floor(x+1e-9),f=x-w;
+  if(f<1e-9) return (neg?'-':'')+w;
+  let d=1;while(Math.abs(f*d-Math.round(f*d))>1e-9&&d<4096)d*=2;
+  const n=Math.round(f*d);
+  const sym={'1/2':'½','1/4':'¼','3/4':'¾'}[n+'/'+d];
+  return (neg?'-':'')+(w?w:'')+(sym||((w?' ':'')+n+'/'+d));
+}
+const X=v=>(7+v/MAX*86)+'%';
+function lvl(){return LEVELS[S.lv]}
+// 求解器：在剩下次數內走完剩下的橡果，回傳第一步
+function solveFrom(pos,ti,left){
+  const L=lvl();const T=L.targets;
+  let q=[[pos,ti,null]];const seen=new Set();
+  for(let d=0;d<left;d++){
+    const nq=[];
+    for(const [p,t,first] of q){
+      for(const [a] of L.friends){
+        const np=(p+a)/2;let nt=t;if(np===T[nt])nt++;
+        const f=first===null?a:first;
+        if(nt===T.length) return f;
+        const k=np+'|'+nt;if(seen.has(k))continue;seen.add(k);nq.push([np,nt,f]);
+      }
+    }
+    q=nq;
+  }
+  return null;
+}
+// 地圖
+function renderMap(){
+  const box=$('levels');box.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const b=document.createElement('button');
+    const r=S.rec[i];const lock=i>=S.unlocked;
+    b.className='lv'+(lock?' lock':'');
+    b.innerHTML=`<b>${i+1}. ${L.name}</b><span class="sub">${L.targets.length>1?'兩顆橡果':'橡果在 '+fmt(L.targets[0])}・🐾 ${L.limit}</span><div class="st">${r?'⭐'.repeat(r.stars)+'☆'.repeat(3-r.stars):(lock?'🔒':'☆☆☆')}</div>`;
+    if(!lock) b.onclick=()=>startLevel(i);
+    box.appendChild(b);
+  });
+  show('sMap');
+}
+function startLevel(i){
+  S.lv=i;S.pos=lvl().start;S.ti=0;S.hist=[];S.hints=0;S.undos=0;S.back=false;S.bpins=[];S.busy=false;S.guessed=false;
+  show('sPlay');buildStage();refresh();
+  setMsg('info','按一位朋友，叫半半跑過去。');
+  const L=lvl();
+  let html=`<h2>${i+1}. ${L.name}</h2><p>${L.intro}</p>`;
+  if(L.newTool) html+=`<div class="think">🔭 <b>新工具：倒著想</b><br>打開後，藍色圖釘會插在橡果上。按一位朋友，圖釘會往回跳到「前一步應該在的位置」。圖釘跳到半半腳下，就代表找到路了。用倒著想<b>不會</b>花掉🐾。</div>`;
+  if(L.guess){
+    html+=`<div class="think">${L.guess.q}</div><div class="guess" id="gq">`+L.guess.opts.map(o=>`<button data-o="${o}">${o}</button>`).join('')+`</div><div id="gres" class="sub"></div>`;
+  }
+  html+=`<button class="btn main" id="mGo" ${L.guess?'disabled':''}>開始</button>`;
+  modal(html);
+  if(L.guess){
+    document.querySelectorAll('#gq button').forEach(b=>b.onclick=()=>{
+      if(S.guessed)return;S.guessed=true;
+      const ok=String(L.guess.ans)===b.dataset.o;
+      b.classList.add(ok?'right':'wrong');
+      document.querySelectorAll('#gq button').forEach(x=>{if(String(L.guess.ans)===x.dataset.o)x.classList.add('right')});
+      $('gres').textContent=ok?'猜對了！開始驗證看看。':'答案是 '+L.guess.ans+'。開始玩，看看為什麼。';
+      $('mGo').disabled=false;
+    });
+  }
+  $('mGo').onclick=closeModal;
+}
+function buildStage(){
+  const L=lvl();const st=$('stage');
+  let h='<div class="trunk"></div><div class="branch"></div>';
+  for(let v=0;v<=MAX;v+=4){h+=`<div class="tick ${v%8===0?'big':''}" style="left:${X(v)}"></div>`;if(v%8===0)h+=`<div class="tnum" style="left:${X(v)}">${v}</div>`;}
+  L.friends.forEach(([a,e,n],k)=>{h+=`<div class="friend" id="fr${k}" style="left:${X(a)}">${e}<small>${n} ${a}</small><span class="pole"></span></div>`});
+  L.targets.forEach((t,k)=>{h+=`<div class="acorn" id="ac${k}" style="left:${X(t)}">🌰<small>${L.targets.length>1?(k+1)+'號 ':''}${fmt(t)}</small></div>`});
+  h+=`<div id="trails"></div><div id="ghosts"></div><div class="sq" id="sq" style="left:${X(S.pos)}">🐿️</div><div class="sqlab" id="sqlab" style="left:${X(S.pos)}">${fmt(S.pos)}</div>`;
+  st.innerHTML=h;
+}
+function refresh(){
+  const L=lvl();
+  $('lvTitle').textContent=(S.lv+1)+'. '+L.name;
+  $('lvNo').textContent='';
+  const left=L.limit-S.hist.length;
+  $('paws').textContent='🐾 還能叫 '+left+' 次';
+  $('tchips').innerHTML=L.targets.map((t,k)=>`<span class="chip ${k<S.ti?'done':(k===S.ti?'now':'')}">🌰 ${fmt(t)}</span>`).join('');
+  L.targets.forEach((t,k)=>{const a=$('ac'+k);if(a)a.classList.toggle('got',k<S.ti)});
+  const sq=$('sq'),lab=$('sqlab');sq.style.left=X(S.pos);lab.style.left=X(S.pos);lab.textContent=fmt(S.pos);
+  // 足跡
+  let tr='';S.hist.forEach(hh=>{tr+=`<div class="trail" style="left:${X(hh.from)}"></div>`});$('trails').innerHTML=tr;
+  // 按鈕
+  const box=$('calls');box.innerHTML='';
+  L.friends.forEach(([a,e,n],k)=>{
+    const b=document.createElement('button');b.className='call'+(S.back?' back':'');
+    let pv;
+    if(S.back){const p=S.bpins.length?S.bpins[S.bpins.length-1]:L.targets[S.ti];const prev=2*p-a;pv=`倒推：前一步要在 ${fmt(prev)}`+((prev<0||prev>MAX)?'（不在樹枝上）':'');}
+    else pv=L.preview?`半半會跑到 ${fmt((S.pos+a)/2)}`:'半半會跑到 ？';
+    b.innerHTML=`<span class="em">${e}</span><b>叫${n}</b>（在 ${a}）<span class="pv">${pv}</span>`;
+    b.onclick=()=>S.back?backStep(k):call(k);
+    b.disabled=S.busy||(!S.back&&left<=0);
+    box.appendChild(b);
+  });
+  $('bUndo').disabled=S.busy||!S.hist.length;
+  $('bBack').classList.toggle('on',S.back);
+  $('bBack').textContent=S.back?'🔭 收起倒著想':'🔭 倒著想';
+  $('bBack').style.display=(S.lv>=2||S.rec[2])?'':'none';
+  // 倒推
+  const bb=$('backbar');bb.classList.toggle('on',S.back);
+  let gh='';
+  if(S.back){
+    const chain=[L.targets[S.ti],...S.bpins];
+    chain.forEach((p,k)=>{if(k===0)return;const bad=p<0||p>MAX;if(!bad)gh+=`<div class="ghost" style="left:${X(p)}">📍<i>${k}</i></div>`;});
+    bb.innerHTML='🔭 倒著想（不花🐾）：'+chain.map(fmt).join(' ← ')+
+      `　<button class="btn" id="bpUndo" style="padding:4px 10px">拔掉一根圖釘</button>`;
+    const last=chain[chain.length-1];
+    if(last===S.pos&&S.bpins.length) bb.innerHTML+=`<div><b>接上了！</b>圖釘到了半半腳下。照「倒過來」的順序叫朋友就對了。</div>`;
+    else if(last<0||last>MAX) bb.innerHTML+=`<div>這根圖釘跑出樹枝外了，這條路不通，拔掉換一位朋友試試。</div>`;
+    const u=$('bpUndo');if(u)u.onclick=()=>{S.bpins.pop();refresh()};
+  }
+  $('ghosts').innerHTML=gh;
+  // 紀錄
+  $('log').innerHTML='走過的路：<b>'+[L.start,...S.hist.map(h=>h.to)].map(fmt).join(' → ')+'</b>'+(S.hist.length?'　叫了：'+S.hist.map(h=>h.e).join(' '):'');
+}
+function setMsg(c,t){const m=$('msg');m.className='msg '+c;m.innerHTML=t}
+function call(k){
+  if(S.busy)return;const L=lvl();
+  if(S.hist.length>=L.limit)return;
+  const [a,e,n]=L.friends[k];
+  const from=S.pos,to=(S.pos+a)/2;
+  S.hist.push({from,to,a,e,ti:S.ti});
+  S.busy=true;
+  const fr=$('fr'+k);fr.classList.add('call');setTimeout(()=>fr.classList.remove('call'),300);
+  const sq=$('sq');sq.classList.toggle('face-l',a<from);
+  S.pos=to;refresh();
+  setMsg('info',`${e} ${n}喊：「半半～」　半半從 ${fmt(from)} 跑向 ${a}……`);
+  setTimeout(()=>land(),680);
+}
+function land(){
+  S.busy=false;const L=lvl();
+  const from=S.hist[S.hist.length-1].from,a=S.hist[S.hist.length-1].a;
+  const mid=`（${fmt(from)} 和 ${a} 的正中間）`;
+  if(S.pos===L.targets[S.ti]){
+    const ac=$('ac'+S.ti);if(ac){ac.classList.remove('pop');void ac.offsetWidth;ac.classList.add('pop')}
+    S.ti++;
+    if(S.ti>=L.targets.length){refresh();setTimeout(win,450);setMsg('good',`停在 ${fmt(S.pos)} ${mid}，剛好挖到橡果！`);return}
+    setMsg('good',`停在 ${fmt(S.pos)} ${mid}，挖到第 ${S.ti} 顆橡果！下一顆在 ${fmt(L.targets[S.ti])}。`);
+    refresh();return;
+  }
+  const left=L.limit-S.hist.length;
+  const t=L.targets[S.ti];
+  let tip=S.pos>t?'跑過頭了，在橡果右邊 '+fmt(S.pos-t)+' 格。':'還差 '+fmt(t-S.pos)+' 格。';
+  if(left<=0){setMsg('bad',`停在 ${fmt(S.pos)} ${mid}。🐾 用完了，${tip}按「↩️ 退一步」或「🔄 重來」。`);}
+  else if(solveFrom(S.pos,S.ti,left)===null){setMsg('bad',`停在 ${fmt(S.pos)} ${mid}。${tip}<br>剩下 ${left} 次，從這裡已經到不了橡果了，退一步試試。`);}
+  else setMsg('info',`停在 ${fmt(S.pos)} ${mid}。${tip}`);
+  refresh();
+}
+function undo(){
+  if(S.busy||!S.hist.length)return;
+  const h=S.hist.pop();S.pos=h.from;S.ti=h.ti;S.undos++;
+  $('sq').classList.toggle('face-l',false);
+  setMsg('info','退回 '+fmt(S.pos)+'。');refresh();
+}
+function reset(){if(S.busy)return;S.undos+=S.hist.length?1:0;S.pos=lvl().start;S.ti=0;S.hist=[];S.bpins=[];setMsg('info','從頭再來。');refresh()}
+function backStep(k){
+  const L=lvl();const chain=[L.targets[S.ti],...S.bpins];const last=chain[chain.length-1];
+  if(last<0||last>MAX){setMsg('bad','上一根圖釘已經在樹枝外，先拔掉它。');return}
+  if(S.bpins.length>=8){setMsg('bad','圖釘插太多了，拔掉幾根再試。');return}
+  const a=L.friends[k][0];const p=2*last-a;
+  S.bpins.push(p);
+  if(p===S.pos) setMsg('good',`倒推到 ${fmt(p)}，正好是半半現在的位置！`);
+  else if(p<0||p>MAX) setMsg('bad',`要在 ${fmt(p)} 才行，可是樹枝只有 0 到 ${MAX}。`);
+  else setMsg('info',`如果最後叫${L.friends[k][2]}，前一步要在 ${fmt(p)}（${fmt(p)} 和 ${a} 的中間是 ${fmt(last)}）。`);
+  refresh();
+}
+function hint(){
+  if(S.busy)return;const L=lvl();const left=L.limit-S.hist.length;
+  const f=solveFrom(S.pos,S.ti,left);
+  if(f===null){setMsg('bad','💡 照現在這樣走不到了。先「↩️ 退一步」，再按提示。');return}
+  S.hints++;
+  const fr=L.friends.find(x=>x[0]===f);
+  setMsg('info',`💡 下一步可以叫 ${fr[1]} ${fr[2]}。想想看為什麼？`);
+  const i=L.friends.indexOf(fr);const el=$('fr'+i);el.classList.add('call');setTimeout(()=>el.classList.remove('call'),900);
+}
+function win(){
+  const L=lvl();const used=S.hist.length;
+  let stars=1;if(used<=L.par){stars=2;if(!S.hints)stars=3}
+  const prev=S.rec[S.lv];
+  const rec={used,par:L.par,hints:S.hints,undos:S.undos,stars,path:[L.start,...S.hist.map(h=>h.to)].map(fmt).join('→'),first:prev?prev.first:used};
+  if(!prev||stars>prev.stars||(stars===prev.stars&&used<prev.used))S.rec[S.lv]=rec;else S.rec[S.lv].first=prev.first;
+  S.unlocked=Math.max(S.unlocked,S.lv+2);
+  const last=S.lv===LEVELS.length-1;
+  modal(`<div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+  <h2>挖到橡果了！</h2>
+  <p>叫了 <b>${used}</b> 次（最少 ${L.par} 次）${S.hints?'・用了 '+S.hints+' 次提示':''}${S.undos?'・退了 '+S.undos+' 次':''}</p>
+  <p class="sub">走過的路：${rec.path}</p>
+  <p>🔎 ${L.find}</p>
+  <div class="think">🤔 ${L.think}</div>
+  ${stars<3?'<button class="btn" id="wRe">🔄 再挑戰三星</button>':''}
+  <button class="btn main" id="wNext">${last?'📒 看紀錄':'下一關 ▶'}</button>
+  <button class="btn" id="wMap">🌳 選關</button>`);
+  if($('wRe'))$('wRe').onclick=()=>{closeModal();startLevel(S.lv)};
+  $('wNext').onclick=()=>{closeModal();last?showEnd():startLevel(S.lv+1)};
+  $('wMap').onclick=()=>{closeModal();renderMap()};
+}
+function showEnd(){
+  let h='<tr><th>關卡</th><th>星</th><th>叫了幾次／最少</th><th>提示</th><th>走過的路</th></tr>';
+  LEVELS.forEach((L,i)=>{const r=S.rec[i];h+=`<tr><td>${i+1}. ${L.name}</td><td>${r?'⭐'.repeat(r.stars):'—'}</td><td>${r?r.used+'／'+L.par:'—'}</td><td>${r?r.hints:'—'}</td><td>${r?r.path:'還沒過'}</td></tr>`});
+  $('recT').innerHTML=h;show('sEnd');
+}
+function modal(h){$('modal').innerHTML=h;$('mask').classList.add('on')}
+function closeModal(){$('mask').classList.remove('on')}
+$('goMap').onclick=renderMap;$('toEnd').onclick=showEnd;$('endMap').onclick=renderMap;$('bMap').onclick=renderMap;
+$('bUndo').onclick=undo;$('bReset').onclick=reset;$('bHint').onclick=hint;
+$('bBack').onclick=()=>{S.back=!S.back;S.bpins=[];setMsg('info',S.back?'🔭 藍色模式：按朋友，圖釘會從橡果往回跳。':'收起倒著想。');refresh()};
+document.addEventListener('keydown',e=>{if($('sPlay').classList.contains('on')&&!$('mask').classList.contains('on')){const n=parseInt(e.key,10);if(n>=1&&n<=lvl().friends.length){S.back?backStep(n-1):call(n-1)}if(e.key==='z'||e.key==='Backspace')undo()}});
+// 測試接口
+window.__GAME={S,LEVELS,startLevel,call,undo,reset,hint,backStep,solveFrom,fmt,win,showEnd};
+})();
+</script>
+</body>
+</html>
