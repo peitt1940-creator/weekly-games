@@ -504,9 +504,10 @@ export function createVR(THREE, opts = {}) {
 
 /* VR-KIT:END */
 
-// ===== 遊戲本體：自然教室安全練習（週日 VR｜技能練習） =====
+// ===== 遊戲本體：自然教室安全練習（週日 VR｜技能練習）v2 =====
 // 玩家站在自然教室中間：前＝實驗桌、右＝藥品桌、左＝走道與滅火毯、後＝水槽流理台。
 // 第一段轉身找 4 個危險；第二段在實驗桌照安全步驟加熱試管；第三段同學燙到手，帶他去沖冷水。
+// v2：器材做得更像真的、加上名牌、危險有看得見的線索（酒精蒸氣、點著的燈、走道黃線）。
 // 人物與教室都是虛構。
 const THREE = await loadThree();
 document.getElementById('loading').remove();
@@ -517,6 +518,34 @@ function mesh(geo, mat, x, y, z, parent = scene) { const m = new THREE.Mesh(geo,
 const HIT = new THREE.MeshBasicMaterial({ visible: false });
 // 看不見的點擊範圍：小東西（杯子、蓋子）也容易點中
 function hit(parent, w, h, d, y = h / 2) { return mesh(new THREE.BoxGeometry(w, h, d), HIT, 0, y, 0, parent); }
+
+// ---------- 合併靜態零件：同一個父物件、同一種材質的零件合成一個網格（Quest 2 網格要少） ----------
+const decoBuckets = new Map();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function deco(geo, mat, x, y, z, rot = [0, 0, 0], scl = [1, 1, 1], parent = scene) {
+  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  g.applyMatrix4(new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rot[0], rot[1], rot[2])), _s.set(scl[0], scl[1], scl[2])));
+  if (!decoBuckets.has(parent)) decoBuckets.set(parent, new Map());
+  const b = decoBuckets.get(parent); if (!b.has(mat)) b.set(mat, []); b.get(mat).push(g);
+}
+function bake() {
+  for (const [parent, b] of decoBuckets) for (const [mat, list] of b) {
+    let n = 0; list.forEach(g => { n += g.attributes.position.count; });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+    list.forEach(g => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    parent.add(new THREE.Mesh(geo, mat));
+  }
+  decoBuckets.clear();
+}
+const G = {
+  box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
+  cyl: (rt, rb, h, s = 12) => new THREE.CylinderGeometry(rt, rb, h, s),
+  sph: (r, ws = 12, hs = 8) => new THREE.SphereGeometry(r, ws, hs),
+  torus: (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 6, 14, arc),
+  cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s),
+};
 
 // ---------- 聲音：Web Audio 自己合成，不用外部音檔 ----------
 let actx = null;
@@ -551,28 +580,40 @@ const sfx = {
   bell: () => { tone(880, 1.2, { vol: 0.1 }); tone(660, 1.4, { vol: 0.1, delay: 0.5 }); },
 };
 
+// ---------- 材質（共用） ----------
+const mat = {
+  benchTop: M(0x2f3a3a), wood: M(0xb89a72), woodDark: M(0x8c7558),
+  glass: M(0xdff3f8, { transparent: true, opacity: 0.5, roughness: 0.1 }),
+  water: M(0x6fb6d8, { roughness: 0.3 }), steel: M(0xb8bcbc, { metalness: 0.5, roughness: 0.35 }),
+  iron: M(0x6d716f, { metalness: 0.4, roughness: 0.5 }), white: M(0xf4f2ec), black: M(0x2a2a2a),
+  brown: M(0x7a4a26, { roughness: 0.4 }), red: M(0xc0392b), green: M(0x2e8b57), yellow: M(0xf2c230),
+  blue: M(0x3c7fa6), blueDark: M(0x2c5f80), pink: M(0xf0a7b8), skin: M(0xe2b48c),
+};
+const flameMatOf = () => new THREE.MeshBasicMaterial({ color: 0xffa640, transparent: true, opacity: 0.85 });
+
 // ---------- 教室：地板、四面牆、天花板（大平面都切細格） ----------
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10, 10, 10), M(0xcbbfa8));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const ceil = new THREE.Mesh(new THREE.PlaneGeometry(10, 10, 10, 10), new THREE.MeshBasicMaterial({ color: 0xeeebe2 }));
 ceil.rotation.x = Math.PI / 2; ceil.position.y = 3; scene.add(ceil);
-const wallMat = M(0xeee6d2);
-function wall(x, z, ry) { const w = new THREE.Mesh(new THREE.PlaneGeometry(10, 3, 10, 3), wallMat); w.position.set(x, 1.5, z); w.rotation.y = ry; scene.add(w); }
-wall(0, -5, 0); wall(0, 5, Math.PI); wall(-5, 0, Math.PI / 2); wall(5, 0, -Math.PI / 2);
+const wallMat = M(0xeee6d2), wallGeo = new THREE.PlaneGeometry(10, 3, 10, 3);
+[[0, -5, 0], [0, 5, Math.PI], [-5, 0, Math.PI / 2], [5, 0, -Math.PI / 2]].forEach(([x, z, ry]) => deco(wallGeo, wallMat, x, 1.5, z, [0, ry, 0]));
 // 前牆：黑板
-mesh(new THREE.BoxGeometry(3.2, 1.2, 0.06), M(0x3d5a46), 0, 1.6, -4.96);
+deco(G.box(3.2, 1.2, 0.06), M(0x3d5a46), 0, 1.6, -4.96);
 const chalk = app.panel({ text: '今天的實驗：\n把試管裡的水加熱到冒泡', w: 2.8, h: 0.8, size: 96, bg: '#3d5a46', color: '#f4f1e6', border: null });
 chalk.position.set(0, 1.62, -4.9); scene.add(chalk);
-// 右牆：兩扇窗（窗外的天空）
-const winMat = new THREE.MeshBasicMaterial({ color: 0xbfe0f5 });
-for (const z of [-2.5, 2.2]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1, 2, 2), winMat); w.position.set(4.97, 1.7, z); w.rotation.y = -Math.PI / 2; scene.add(w); }
-// 兩側的學生實驗桌（沒在用，讓教室像教室）
-const benchTopMat = M(0x2f3a3a), benchBodyMat = M(0xb89a72);
+// 右牆：兩扇窗
+const winMat = new THREE.MeshBasicMaterial({ color: 0xbfe0f5 }), winGeo = new THREE.PlaneGeometry(1.6, 1.1, 2, 2);
+for (const z of [-2.5, 2.2]) { deco(winGeo, winMat, 4.97, 1.7, z, [0, -Math.PI / 2, 0]); deco(G.box(0.04, 1.2, 0.06), mat.white, 4.95, 1.7, z); }
+// 實驗桌（黑色桌面＋木頭桌身＋前面的抽屜線）
 function bench(x, z, w = 2.4, d = 0.8) {
-  mesh(new THREE.BoxGeometry(w, 0.06, d), benchTopMat, x, 0.82, z);
-  mesh(new THREE.BoxGeometry(w - 0.1, 0.79, d - 0.1), benchBodyMat, x, 0.395, z);
+  deco(G.box(w, 0.06, d), mat.benchTop, x, 0.82, z);
+  deco(G.box(w - 0.1, 0.79, d - 0.1), mat.wood, x, 0.395, z);
+  for (let i = 0; i < 2; i++) deco(G.box(0.18, 0.03, 0.02), mat.iron, x - w / 4 + i * w / 2, 0.62, z + d / 2 - 0.04);
 }
 bench(-3.3, -3.2, 2.0); bench(3.0, -3.4, 2.0);
+// 走道：地上的黃色警示線（書包擋在兩條線之間，一看就知道擋路）
+for (const x of [-1.25, -2.15]) deco(G.box(0.06, 0.005, 5.5), mat.yellow, x, 0.004, 0.4);
 
 // ---------- 遊戲狀態 ----------
 const S = {
@@ -581,6 +622,22 @@ const S = {
 };
 const HAZ = ['h:cup', 'h:bottle', 'h:bag', 'h:paper'];
 const TOP = 0.85; // 實驗桌桌面高度
+
+// ---------- 名牌：物品上方的深色小標籤（只在用得到的階段出現） ----------
+const nameTags = [];
+const billboards = [];
+// 遠的名牌放大：從站的位置（view）算距離，超過 1.8 公尺就等比例放大，3～4 公尺外也看得清楚
+function nameTag(text, x, y, z, phases, { bb = true, rx = 0, view = [0, 0] } = {}) {
+  const k = Math.min(2.4, Math.max(1, Math.hypot(x - view[0], z - view[1]) / 1.8));
+  const w = Math.max(0.24, text.length * 0.068 + 0.1) * k;
+  y += (k - 1) * 0.06;
+  const t = app.panel({ text, w, h: 0.1 * k, size: 34 * k, align: 'center', bg: 'rgba(34,48,42,0.9)', color: '#ffffff', border: null, radius: 22 });
+  t.material.side = THREE.FrontSide; t.position.set(x, y, z); t.rotation.x = rx; scene.add(t);
+  t.userData.phases = phases; t.userData.base = text; nameTags.push(t); if (bb) billboards.push(t);
+  return t;
+}
+function tagDone(t, text) { t.setText(text || `${t.userData.base} ✓`, { bg: 'rgba(46,125,70,0.92)' }); }
+app.onUpdate(() => { for (const t of nameTags) t.visible = S.started && t.userData.phases.includes(S.phase); });
 
 // ---------- 提示面板：出現在玩家目前看的方向，幾秒後收起 ----------
 const OK_BG = '#faf8f0', GOOD_BG = '#def0cd', BAD_BG = '#fadfd2';
@@ -613,8 +670,7 @@ function choose(text, opts, p) {
   near(app.say(text, opts.map(o => ({ label: o.label, onSelect: () => { S.dlg = null; o.onSelect(); } })), Object.assign({ bg: SOLID }, p)));
 }
 app.onUpdate(() => { const mg = scene.children.find(c => c.name === 'menu'); if (mg && !mg.userData.solid) { mg.userData.solid = true; solid(mg, 300); } });
-// 對話框與地上標籤都轉向玩家（只轉水平方向）
-const billboards = [];
+// 對話框與名牌都轉向玩家（只轉水平方向）
 const bbP = new THREE.Vector3(), bbC = new THREE.Vector3();
 app.onUpdate(() => {
   app.camera.getWorldPosition(bbC);
@@ -628,15 +684,20 @@ function tween(dur, fn, done) { tweens.push({ t0: performance.now(), dur, fn, do
 app.onUpdate(() => { const now = performance.now(); for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; const k = Math.min(1, (now - w.t0) / 1000 / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.done && w.done(); } } });
 function moveTo(obj, x, y, z, dur = 0.6) { const a = obj.position.clone(); tween(dur, k => { const e = 1 - Math.pow(1 - k, 3); obj.position.set(a.x + (x - a.x) * e, a.y + (y - a.y) * e, a.z + (z - a.z) * e); }); }
 
-// ---------- 阿哲（虛構的同組同學）：會轉頭看你，戴著護目鏡 ----------
+// ---------- 阿哲（虛構的同組同學）：會轉頭看你，戴著護目鏡、穿實驗衣 ----------
 const npc = new THREE.Group(); npc.position.set(1.6, 0, -1.85); scene.add(npc);
-mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.72, 8), M(0x3d4a5c), 0, 0.36, 0, npc);
-mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.56, 10), M(0xf4f1e6), 0, 0.99, 0, npc); // 白色實驗衣
-const npcHead = new THREE.Group(); npcHead.position.set(0, 1.38, 0); npc.add(npcHead);
-mesh(new THREE.SphereGeometry(0.13, 14, 10), M(0xe2b48c), 0, 0, 0, npcHead);
-mesh(new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), M(0x2b2420), 0, 0.02, -0.01, npcHead);
-mesh(new THREE.BoxGeometry(0.22, 0.06, 0.05), M(0x9fd3e6, { transparent: true, opacity: 0.8 }), 0, 0.03, 0.12, npcHead);
-hit(npc, 0.45, 1.6, 0.45);
+const pants = M(0x3d4a5c);
+for (const sx of [-0.07, 0.07]) { deco(G.cyl(0.06, 0.06, 0.66, 8), pants, sx, 0.33, 0, undefined, undefined, npc); deco(G.box(0.09, 0.05, 0.16), mat.black, sx, 0.025, 0.03, undefined, undefined, npc); }
+deco(G.cyl(0.17, 0.19, 0.6, 10), mat.white, 0, 0.98, 0, undefined, undefined, npc); // 白色實驗衣
+for (const sx of [-0.21, 0.21]) { deco(G.cyl(0.045, 0.05, 0.5, 8), mat.white, sx, 0.98, 0.02, [0.15, 0, sx > 0 ? 0.12 : -0.12], undefined, npc); deco(G.sph(0.045, 8, 6), mat.skin, sx * 1.12, 0.71, 0.05, undefined, undefined, npc); }
+const npcHead = new THREE.Group(); npcHead.position.set(0, 1.42, 0); npc.add(npcHead);
+deco(G.sph(0.13, 14, 10), mat.skin, 0, 0, 0, undefined, undefined, npcHead);
+deco(new THREE.SphereGeometry(0.137, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), M(0x2b2420), 0, 0.02, -0.01, undefined, undefined, npcHead);
+deco(G.box(0.22, 0.06, 0.05), mat.glass, 0, 0.03, 0.12, undefined, undefined, npcHead);
+deco(G.torus(0.13, 0.008, Math.PI), mat.black, 0, 0.03, 0, [Math.PI / 2, 0, 0], undefined, npcHead);
+for (const sx of [-0.045, 0.045]) deco(G.sph(0.014, 6, 4), mat.black, sx, 0.0, 0.122, undefined, undefined, npcHead);
+hit(npc, 0.5, 1.6, 0.45);
+const npcTag = nameTag('阿哲', 1.6, 1.78, -1.85, ['hunt', 'lab', 'hurt']);
 let nod = 0, shake = 0, npcLook = true;
 function nodHead() { nod = 1; }
 function shakeHead() { shake = 1; }
@@ -650,13 +711,14 @@ app.onUpdate(dt => {
   nod = Math.max(0, nod - dt * 1.5); shake = Math.max(0, shake - dt * 1.5);
   npcHead.rotation.x = -Math.sin(nod * Math.PI * 4) * 0.25 * nod;
   npcHead.rotation.y = Math.sin(shake * Math.PI * 6) * 0.4 * shake;
+  npcTag.position.set(npc.position.x, 1.78, npc.position.z);
 });
 function hintText() {
-  if (S.phase === 'hunt') return `還有 ${4 - S.found.size} 個危險。前、後、左、右都要看，地上也看一下。`;
+  if (S.phase === 'hunt') return `還有 ${4 - S.found.size} 個危險。前、後、左、右都要看，地上也看一下。物品上方有名牌，想想它放在那裡會發生什麼事。`;
   if (S.phase === 'lab') {
     if (S.at !== 'bench') return '東西都在實驗桌上。點地上「實驗桌」的藍色圓圈走過來。';
     return {
-      goggles: '要用火之前，先把自己保護好。打開🎒筆記看看第一步。',
+      goggles: '要用火之前，先把自己保護好。桌上有黃色光圈的就是下一步要用的東西。',
       pour: '先量 50 mL 的水。點右邊的量筒。',
       read: '讀刻度要從哪裡看？筆記裡有寫。',
       tube: '把架子上的試管夾到酒精燈上方。',
@@ -671,7 +733,7 @@ function hintText() {
 app.interact(npc, { name: 'npc', onSelect: () => {
   if (!S.started || S.ended || S.dlg) return;
   sfx.tap(); nodHead();
-  talk(`阿哲：「${hintText()}」`, '知道了');
+  talk(`阿哲：「${hintText()}」`, '知道了', null, { h: 0.66, size: 34 });
 } });
 
 // ---------- 筆記背包：開場介紹後收進背包，按鈕掛在「☰ 選單」下面，隨時可以打開 ----------
@@ -702,51 +764,91 @@ app.onUpdate(() => { packBtn.visible = S.packReady && menuOpenBtn.visible; });
 // ---------- 前方：今天的實驗桌 ----------
 const BZ = -2.2;
 bench(0, BZ);
-// 危險①：桌上的飲料杯
-const cup = new THREE.Group(); cup.position.set(-0.95, TOP, BZ + 0.15); scene.add(cup);
-mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.15, 12), M(0xf0a7b8), 0, 0.075, 0, cup);
-mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), M(0x3c7fa6), 0.015, 0.18, 0, cup);
-hit(cup, 0.22, 0.3, 0.22);
-// 護目鏡
-const goggles = new THREE.Group(); goggles.position.set(-0.55, TOP, BZ + 0.1); scene.add(goggles);
-mesh(new THREE.BoxGeometry(0.22, 0.07, 0.05), M(0x2f3a3a), 0, 0.06, 0, goggles);
-mesh(new THREE.BoxGeometry(0.2, 0.05, 0.055), M(0x9fd3e6, { transparent: true, opacity: 0.75 }), 0, 0.06, 0.003, goggles);
-hit(goggles, 0.3, 0.2, 0.2);
-// 試管架與試管（試管的原點在管底，方便傾斜）
-mesh(new THREE.BoxGeometry(0.22, 0.08, 0.1), M(0xb89a72), -0.2, TOP + 0.04, BZ + 0.05);
-const tube = new THREE.Group(); tube.position.set(-0.2, TOP + 0.02, BZ + 0.05); scene.add(tube);
-const glassMat = M(0xdff3f8, { transparent: true, opacity: 0.55, roughness: 0.1 });
-const tubeGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.22, 12); tubeGeo.translate(0, 0.11, 0);
-mesh(tubeGeo, glassMat, 0, 0, 0, tube);
-const tubeWaterGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.08, 12); tubeWaterGeo.translate(0, 0.04, 0);
-mesh(tubeWaterGeo, M(0x6fb6d8), 0, 0.005, 0, tube);
+// 桌上的名牌卡：立在桌子前緣、往後斜，像展示卡（不擋器材）
+const CARD_Z = BZ + 0.37, CARD_Y = TOP + 0.06, CARD_RX = -0.7;
+// 危險①：桌上的飲料杯（旁邊就是裝藥品的燒杯）
+const cup = new THREE.Group(); cup.position.set(-0.98, TOP, BZ + 0.12); scene.add(cup);
+deco(G.cyl(0.05, 0.038, 0.15, 14), mat.pink, 0, 0.075, 0, undefined, undefined, cup);
+deco(G.cyl(0.052, 0.052, 0.04, 14), mat.white, 0, 0.09, 0, undefined, undefined, cup); // 杯套
+deco(new THREE.SphereGeometry(0.052, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat.glass, 0, 0.15, 0, undefined, undefined, cup); // 杯蓋
+deco(G.cyl(0.006, 0.006, 0.16, 6), mat.blue, 0.015, 0.2, 0, [0, 0, -0.15], undefined, cup); // 吸管
+hit(cup, 0.22, 0.32, 0.22);
+deco(G.cyl(0.05, 0.05, 0.12, 14), mat.glass, -0.8, TOP + 0.06, BZ - 0.05);           // 燒杯
+deco(G.cyl(0.046, 0.046, 0.07, 14), M(0x8fd18a), -0.8, TOP + 0.036, BZ - 0.05);       // 綠色藥液
+const cupTag = nameTag('飲料', -0.98, TOP + 0.42, BZ + 0.12, ['hunt']);
+nameTag('藥品燒杯', -0.8, TOP + 0.26, BZ - 0.12, ['hunt']);
+// 護目鏡：鏡框＋透明鏡片＋鬆緊帶
+const goggles = new THREE.Group(); goggles.position.set(-0.55, TOP, BZ + 0.08); scene.add(goggles);
+deco(G.box(0.2, 0.07, 0.035), mat.black, 0, 0.045, 0, [-0.3, 0, 0], undefined, goggles);
+deco(G.box(0.18, 0.05, 0.04), M(0x9fd3e6, { transparent: true, opacity: 0.8, roughness: 0.1 }), 0, 0.045, 0.006, [-0.3, 0, 0], undefined, goggles);
+deco(G.torus(0.1, 0.008, Math.PI), M(0x3c7fa6), 0, 0.02, -0.05, [Math.PI / 2, 0, 0], [1, 0.8, 1], goggles);
+hit(goggles, 0.3, 0.18, 0.22);
+const gogglesTag = nameTag('護目鏡', -0.55, CARD_Y, CARD_Z, ['lab'], { bb: false, rx: CARD_RX });
+// 試管架與試管（試管的原點在管底，圓底，方便傾斜）
+deco(G.box(0.24, 0.015, 0.1), mat.wood, -0.2, TOP + 0.12, BZ + 0.05);
+deco(G.box(0.24, 0.015, 0.1), mat.wood, -0.2, TOP + 0.01, BZ + 0.05);
+for (const sx of [-0.11, 0.11]) deco(G.box(0.015, 0.12, 0.1), mat.wood, -0.2 + sx, TOP + 0.065, BZ + 0.05);
+const tube = new THREE.Group(); tube.position.set(-0.2, TOP + 0.03, BZ + 0.05); scene.add(tube);
+deco(G.cyl(0.025, 0.025, 0.2, 12), mat.glass, 0, 0.12, 0, undefined, undefined, tube);
+deco(new THREE.SphereGeometry(0.025, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat.glass, 0, 0.02, 0, undefined, undefined, tube);
+deco(G.torus(0.026, 0.004), mat.glass, 0, 0.22, 0, [Math.PI / 2, 0, 0], undefined, tube); // 管口
+deco(G.cyl(0.021, 0.021, 0.07, 12), mat.water, 0, 0.055, 0, undefined, undefined, tube);
 hit(tube, 0.12, 0.3, 0.12);
-// 酒精燈＋火焰
+const tubeTag = nameTag('試管', -0.2, CARD_Y, CARD_Z, ['lab'], { bb: false, rx: CARD_RX });
+// 酒精燈：圓肚玻璃瓶＋裡面的酒精＋金屬燈頸＋白色燈芯
 const LX = 0.2;
+function alcoholLamp(parent) {
+  deco(G.sph(0.07, 16, 10), mat.glass, 0, 0.055, 0, undefined, [1, 0.78, 1], parent);
+  deco(G.cyl(0.055, 0.06, 0.05, 14), M(0xbfe3ef, { transparent: true, opacity: 0.7 }), 0, 0.03, 0, undefined, undefined, parent);
+  deco(G.cyl(0.022, 0.026, 0.035, 10), mat.steel, 0, 0.11, 0, undefined, undefined, parent);
+  deco(G.cyl(0.006, 0.006, 0.025, 6), mat.white, 0, 0.14, 0, undefined, undefined, parent);
+}
 const lamp = new THREE.Group(); lamp.position.set(LX, TOP, BZ); scene.add(lamp);
-mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.1, 14), glassMat, 0, 0.05, 0, lamp);
-mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.04, 10), M(0xc8c8c0), 0, 0.12, 0, lamp);
-const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa640, transparent: true, opacity: 0.85 });
-const flame = mesh(new THREE.ConeGeometry(0.022, 0.09, 10), flameMat, 0, 0.185, 0, lamp); flame.visible = false;
+alcoholLamp(lamp);
+const flame = mesh(G.cone(0.02, 0.085, 10), flameMatOf(), 0, 0.195, 0, lamp); flame.visible = false;
 hit(lamp, 0.2, 0.26, 0.2);
-// 燈帽
-const cap = new THREE.Group(); cap.position.set(LX + 0.25, TOP, BZ + 0.2); scene.add(cap);
-const capMesh = mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.07, 10), M(0xc8c8c0), 0, 0.035, 0, cap);
+nameTag('酒精燈', LX, CARD_Y, CARD_Z, ['lab'], { bb: false, rx: CARD_RX });
+// 燈帽：和燈同一種玻璃，一看就是一組
+const cap = new THREE.Group(); cap.position.set(LX + 0.3, TOP, BZ + 0.18); scene.add(cap);
+deco(G.cyl(0.024, 0.034, 0.06, 12), mat.glass, 0, 0.03, 0, undefined, undefined, cap);
+deco(G.sph(0.024, 10, 6), mat.glass, 0, 0.06, 0, undefined, undefined, cap);
 hit(cap, 0.16, 0.16, 0.16);
-// 鐵架（夾試管用）
-mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.55, 6), M(0x777b78), LX + 0.2, TOP + 0.275, BZ - 0.05);
-mesh(new THREE.BoxGeometry(0.2, 0.015, 0.015), M(0x777b78), LX + 0.1, TOP + 0.3, BZ - 0.05);
-// 量筒（100 mL）：水位從管底長上來
-const CX = 0.75;
+nameTag('燈帽', LX + 0.3, CARD_Y, CARD_Z, ['lab'], { bb: false, rx: CARD_RX });
+// 鐵架（夾試管用）：底座＋直桿＋橫桿＋夾子
+deco(G.box(0.16, 0.012, 0.12), mat.iron, LX + 0.2, TOP + 0.006, BZ - 0.05);
+deco(G.cyl(0.008, 0.008, 0.55, 6), mat.iron, LX + 0.2, TOP + 0.275, BZ - 0.05);
+deco(G.box(0.2, 0.014, 0.014), mat.iron, LX + 0.1, TOP + 0.3, BZ - 0.05);
+deco(G.torus(0.03, 0.006), mat.iron, LX, TOP + 0.3, BZ - 0.05, [Math.PI / 2, 0, 0]);
+// 量筒（100 mL）：六角底座＋細長玻璃管＋倒水嘴＋刻度
+const CX = 0.82;
 const cyl = new THREE.Group(); cyl.position.set(CX, TOP, BZ); scene.add(cyl);
-mesh(new THREE.BoxGeometry(0.12, 0.015, 0.12), M(0x2f3a3a), 0, 0.008, 0, cyl);
-const cylGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.42, 14); cylGeo.translate(0, 0.21, 0);
-mesh(cylGeo, glassMat, 0, 0.015, 0, cyl);
+deco(G.cyl(0.07, 0.07, 0.015, 6), mat.glass, 0, 0.008, 0, undefined, undefined, cyl);
+deco(G.cyl(0.035, 0.035, 0.42, 14), mat.glass, 0, 0.225, 0, undefined, undefined, cyl);
+deco(G.cone(0.02, 0.03, 6), mat.glass, 0.03, 0.43, 0, [0, 0, -Math.PI / 2], undefined, cyl);
 const cylWaterGeo = new THREE.CylinderGeometry(0.031, 0.031, 0.4, 14); cylWaterGeo.translate(0, 0.2, 0);
-const cylWater = mesh(cylWaterGeo, M(0x6fb6d8), 0, 0.016, 0, cyl); cylWater.scale.y = 0.02;
+const cylWater = mesh(cylWaterGeo, mat.water, 0, 0.016, 0, cyl); cylWater.scale.y = 0.02;
+{ // 刻度：每 10 mL 一條線，50 和 100 寫數字
+  const c = document.createElement('canvas'); c.width = 96; c.height = 512; const x = c.getContext('2d');
+  x.strokeStyle = '#1d2a24'; x.fillStyle = '#1d2a24'; x.font = 'bold 30px sans-serif';
+  for (let i = 1; i <= 10; i++) { const y = 512 - i * 51.2 + 2; x.lineWidth = i % 5 ? 3 : 5; x.beginPath(); x.moveTo(0, y); x.lineTo(i % 5 ? 26 : 44, y); x.stroke(); if (i % 5 === 0) x.fillText(String(i * 10), 46, y + 11); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const scaleM = mesh(new THREE.PlaneGeometry(0.06, 0.32), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), 0.012, 0.016 + 0.16, 0.0365, cyl);
+  // 刻度 0～100 mL 對應水柱 0～0.32 公尺（50 mL 剛好在水位 0.16）
+  scaleM.userData.note = 'scale';
+}
 hit(cyl, 0.18, 0.5, 0.18);
+nameTag('量筒', CX, CARD_Y, CARD_Z, ['lab'], { bb: false, rx: CARD_RX });
+// 下一步的器材：桌面上一圈慢慢明暗的黃色光圈（安全判斷的步驟不給光圈）
+const glow = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.13, 28), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+glow.rotation.x = -Math.PI / 2; glow.visible = false; scene.add(glow);
+const GLOW_AT = { goggles: [-0.55, BZ + 0.08], pour: [CX, BZ], tube: [-0.2, BZ + 0.05], light: [LX, BZ] };
+app.onUpdate(() => {
+  const g = S.phase === 'lab' && S.at === 'bench' && !S.dlg && GLOW_AT[S.step];
+  glow.visible = !!g; if (!g) return;
+  glow.position.set(g[0], TOP + 0.004, g[1]); glow.material.opacity = 0.45 + 0.3 * Math.sin(performance.now() / 400);
+});
 // 讀刻度時眼睛的三個位置：上面、平視、下面
-const eyeBtns = [['eye:hi', 1.34], ['eye:mid', TOP + 0.22], ['eye:lo', TOP + 0.06]].map(([name, y]) => {
+const eyeBtns = [['eye:hi', 1.34], ['eye:mid', TOP + 0.18], ['eye:lo', TOP + 0.06]].map(([name, y]) => {
   const b = app.button('👁 從這裡看', () => readAt(name), { name, w: 0.42, h: 0.11, size: 34, bg: '#dfe7cc' });
   b.position.set(CX + 0.36, y, BZ + 0.05); b.visible = false; scene.add(b); billboards.push(b); return b;
 });
@@ -759,7 +861,7 @@ const blowBtn = app.button('💨 用嘴吹熄', () => blow(), { name: 'blow', w:
 blowBtn.position.set(LX - 0.45, 1.2, BZ - 0.1); blowBtn.visible = false; scene.add(blowBtn);
 // 水蒸氣：試管口冒出的白色小霧團
 const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
-const steam = [0, 1, 2].map(i => { const m = mesh(new THREE.SphereGeometry(0.018, 8, 6), steamMat, 0, 0, 0); m.userData.ph = i / 3; m.visible = false; return m; });
+const steam = [0, 1, 2].map(i => { const m = mesh(G.sph(0.018, 8, 6), steamMat, 0, 0, 0); m.userData.ph = i / 3; m.visible = false; return m; });
 const mouth = new THREE.Vector3();
 let heating = false;
 app.onUpdate(dt => {
@@ -774,84 +876,125 @@ app.onUpdate(dt => {
 });
 
 // ---------- 右邊：藥品桌 ----------
-mesh(new THREE.BoxGeometry(0.7, 0.85, 1.6), benchBodyMat, 3.4, 0.425, 0.2);
-mesh(new THREE.BoxGeometry(0.5, 2.0, 1.8), M(0x8c7558), 4.7, 1.0, 0.2); // 藥品櫃
-mesh(new THREE.BoxGeometry(0.04, 1.7, 1.6), M(0xcfe6ea, { transparent: true, opacity: 0.6 }), 4.43, 1.05, 0.2);
-const bottleGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), capGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10);
-const brown = M(0x7a4a26, { roughness: 0.4 }), black = M(0x22302a);
-for (const z of [-0.35, -0.1]) { mesh(bottleGeo, brown, 3.35, TOP + 0.08, z); mesh(capGeo, black, 3.35, TOP + 0.18, z); }
-// 危險②：沒蓋的酒精瓶（蓋子躺在旁邊）
-const bottle = new THREE.Group(); bottle.position.set(3.3, TOP, 0.4); scene.add(bottle);
-mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), M(0xe6eef0, { transparent: true, opacity: 0.8 }), 0, 0.1, 0, bottle);
-const bottleCap = mesh(capGeo, M(0xd0453a), 0.1, 0.02, 0.12, bottle); bottleCap.rotation.z = Math.PI / 2;
-const bottleTag = app.panel({ text: '酒精', w: 0.16, h: 0.08, size: 30, align: 'center', bg: '#ffffff', border: null, radius: 8 });
-bottleTag.position.set(-0.061, 0.1, 0); bottleTag.rotation.y = -Math.PI / 2; bottle.add(bottleTag);
-hit(bottle, 0.3, 0.3, 0.35);
+deco(G.box(0.7, 0.06, 1.6), mat.benchTop, 3.4, 0.82, 0.2);
+deco(G.box(0.62, 0.79, 1.5), mat.wood, 3.4, 0.395, 0.2);
+deco(G.box(0.5, 2.0, 1.8), mat.woodDark, 4.7, 1.0, 0.2); // 藥品櫃
+deco(G.box(0.04, 1.7, 1.6), mat.glass, 4.43, 1.05, 0.2);
+for (const y of [0.55, 1.05, 1.55]) deco(G.box(0.4, 0.02, 1.6), mat.wood, 4.62, y, 0.2);
+for (let i = 0; i < 6; i++) deco(G.cyl(0.04, 0.04, 0.14, 8), i % 2 ? mat.brown : mat.glass, 4.6, 0.63 + Math.floor(i / 3) * 0.5, -0.3 + (i % 3) * 0.5);
+// 蓋好的藥品瓶（不是危險，點了會說明）
+const okBottles = new THREE.Group(); okBottles.position.set(3.35, TOP, -0.22); scene.add(okBottles);
+for (const z of [-0.13, 0.13]) { deco(G.cyl(0.05, 0.05, 0.16, 12), mat.brown, 0, 0.08, z, undefined, undefined, okBottles); deco(G.cyl(0.03, 0.03, 0.04, 10), mat.black, 0, 0.18, z, undefined, undefined, okBottles); }
+hit(okBottles, 0.2, 0.25, 0.45);
+const okTag = nameTag('藥品瓶', 3.35, TOP + 0.36, -0.22, ['hunt']);
+// 危險②：沒蓋的酒精瓶（紅蓋子躺在旁邊，瓶口冒出看得見的酒精蒸氣）
+const bottle = new THREE.Group(); bottle.position.set(3.3, TOP, 0.45); scene.add(bottle);
+deco(G.cyl(0.06, 0.06, 0.18, 12), M(0xe6eef0, { transparent: true, opacity: 0.85 }), 0, 0.09, 0, undefined, undefined, bottle);
+deco(G.cyl(0.03, 0.055, 0.04, 12), M(0xe6eef0, { transparent: true, opacity: 0.85 }), 0, 0.2, 0, undefined, undefined, bottle);
+const bottleCap = mesh(G.cyl(0.032, 0.032, 0.035, 10), mat.red, 0.1, 0.018, 0.12, bottle); bottleCap.rotation.z = Math.PI / 2;
+const bottleTag = app.panel({ text: '🔥酒精', w: 0.18, h: 0.08, size: 30, align: 'center', bg: '#ffffff', border: '#d0453a', radius: 8 });
+bottleTag.position.set(-0.062, 0.09, 0); bottleTag.rotation.y = -Math.PI / 2; bottle.add(bottleTag);
+hit(bottle, 0.3, 0.32, 0.35);
+const vaporMat = new THREE.MeshBasicMaterial({ color: 0xa9b8ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+const vapors = [0, 1, 2].map(i => { const m = mesh(G.torus(0.045, 0.009), vaporMat, 3.3, 0, 0.45); m.rotation.x = Math.PI / 2; m.userData.ph = i / 3; return m; });
+let vaporOn = true;
+app.onUpdate(dt => vapors.forEach((v, i) => {
+  v.visible = vaporOn; if (!vaporOn) return;
+  v.userData.ph = (v.userData.ph + dt * 0.35) % 1; const p = v.userData.ph;
+  v.position.set(3.3 + Math.sin(p * 6 + i) * 0.02, TOP + 0.23 + p * 0.3, 0.45);
+  v.material.opacity = 0.7 * (1 - p);
+}));
+const bottleNameTag = nameTag('酒精瓶', 3.3, TOP + 0.62, 0.45, ['hunt']);
 
 // ---------- 左邊：走道、置物櫃、滅火毯 ----------
-// 危險③：走道上的書包
+// 危險③：走道上的書包（背帶攤在地上）
 const bag = new THREE.Group(); bag.position.set(-1.7, 0, 0.5); bag.rotation.y = 0.4; scene.add(bag);
-mesh(new THREE.BoxGeometry(0.34, 0.4, 0.18), M(0x3c7fa6), 0, 0.2, 0, bag);
-mesh(new THREE.BoxGeometry(0.26, 0.16, 0.06), M(0x2c5f80), 0, 0.14, 0.11, bag);
-hit(bag, 0.5, 0.6, 0.4);
-mesh(new THREE.BoxGeometry(0.5, 1.4, 1.6), M(0xb89a72), -4.7, 0.7, 2.0); // 置物櫃
+deco(G.box(0.34, 0.4, 0.18), mat.blue, 0, 0.2, 0, undefined, undefined, bag);
+deco(G.box(0.26, 0.16, 0.06), mat.blueDark, 0, 0.14, 0.11, undefined, undefined, bag);
+deco(G.torus(0.07, 0.012, Math.PI), mat.blueDark, 0, 0.4, 0, undefined, undefined, bag); // 提把
+for (const sx of [-0.1, 0.1]) deco(G.torus(0.13, 0.014, Math.PI), mat.blueDark, sx, 0.2, -0.09, [0, Math.PI / 2, Math.PI / 2], [1, 1.4, 1], bag); // 背後的兩條肩帶
+hit(bag, 0.5, 0.6, 0.45);
+const bagTag = nameTag('書包', -1.7, 0.78, 0.5, ['hunt']);
+// 置物櫃（九個格子）
+deco(G.box(0.5, 1.4, 1.6), mat.wood, -4.7, 0.7, 2.0);
+for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) deco(G.box(0.02, 0.36, 0.42), mat.woodDark, -4.44, 0.25 + r * 0.45, 1.5 + c * 0.5);
+nameTag('置物櫃', -4.4, 1.62, 2.0, ['hunt']);
+// 滅火毯：紅色袋子＋兩條黑色拉帶＋標示
 const blanket = new THREE.Group(); blanket.position.set(-4.93, 1.2, -0.9); blanket.rotation.y = Math.PI / 2; scene.add(blanket);
-mesh(new THREE.BoxGeometry(0.42, 0.5, 0.08), M(0xc0392b), 0, 0, 0, blanket);
-const blanketTag = app.panel({ text: '滅火毯', w: 0.36, h: 0.13, size: 40, align: 'center', bg: '#ffffff', border: null, radius: 10 });
-blanketTag.position.set(0, 0.06, 0.045); blanket.add(blanketTag);
-hit(blanket, 0.5, 0.6, 0.2, 0);
+deco(G.box(0.5, 0.56, 0.08), mat.red, 0, 0, 0, undefined, undefined, blanket);
+for (const sx of [-0.12, 0.12]) deco(G.box(0.05, 0.14, 0.02), mat.black, sx, -0.3, 0.03, undefined, undefined, blanket);
+const blanketTag = app.panel({ text: '🔥 滅火毯', w: 0.46, h: 0.13, size: 36, align: 'center', bg: '#ffffff', border: null, radius: 10 });
+blanketTag.position.set(0, 0.08, 0.045); blanket.add(blanketTag);
+hit(blanket, 0.5, 0.7, 0.2, -0.05);
+nameTag('滅火毯', -4.75, 1.72, -0.9, ['hunt']);
 
 // ---------- 後面：水槽流理台 ----------
 const SZ = 3.6;
-mesh(new THREE.BoxGeometry(3.6, 0.85, 0.7), benchBodyMat, 0, 0.425, SZ);
-mesh(new THREE.BoxGeometry(3.6, 0.04, 0.72), benchTopMat, 0, 0.86, SZ);
-mesh(new THREE.BoxGeometry(0.6, 0.02, 0.42), M(0x9aa3a6, { metalness: 0.4, roughness: 0.4 }), 0, 0.885, SZ - 0.02);
+deco(G.box(3.6, 0.85, 0.7), mat.wood, 0, 0.425, SZ);
+deco(G.box(3.6, 0.04, 0.72), mat.benchTop, 0, 0.86, SZ);
+deco(G.box(0.62, 0.02, 0.44), mat.steel, 0, 0.885, SZ - 0.02);
+deco(G.box(0.54, 0.02, 0.36), M(0x7d8689), 0, 0.89, SZ - 0.02); // 水槽凹下去的部分
+// 水龍頭：鵝頸出水管＋把手
 const faucet = new THREE.Group(); faucet.position.set(0, 0.88, SZ + 0.25); scene.add(faucet);
-const steel = M(0xb8bcbc, { metalness: 0.5, roughness: 0.35 });
-mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.3, 8), steel, 0, 0.15, 0, faucet);
-mesh(new THREE.BoxGeometry(0.03, 0.03, 0.2), steel, 0, 0.29, -0.09, faucet);
-const stream = mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.26, 6), new THREE.MeshBasicMaterial({ color: 0x9fd3f0, transparent: true, opacity: 0.7 }), 0, 0.15, -0.18, faucet);
+deco(G.cyl(0.02, 0.025, 0.26, 8), mat.steel, 0, 0.13, 0, undefined, undefined, faucet);
+deco(G.torus(0.07, 0.016, Math.PI), mat.steel, 0, 0.26, -0.07, [0, Math.PI / 2, 0], undefined, faucet);
+deco(G.cyl(0.016, 0.016, 0.05, 8), mat.steel, 0, 0.235, -0.14, undefined, undefined, faucet);
+deco(G.box(0.12, 0.02, 0.03), mat.blue, 0.06, 0.2, 0, [0, 0, 0.3], undefined, faucet); // 藍色把手＝冷水
+const stream = mesh(G.cyl(0.01, 0.012, 0.3, 6), new THREE.MeshBasicMaterial({ color: 0x9fd3f0, transparent: true, opacity: 0.7 }), 0, 0.06, -0.14, faucet);
 stream.visible = false;
 hit(faucet, 0.25, 0.4, 0.4);
+nameTag('水龍頭（冷水）', 0, 1.42, SZ + 0.25, ['sink'], { view: [0, 2.7] });
+// 牙膏（干擾選項）：軟管＋藍色蓋子
 const paste = new THREE.Group(); paste.position.set(0.6, 0.88, SZ - 0.15); paste.rotation.y = 0.3; scene.add(paste);
-mesh(new THREE.BoxGeometry(0.2, 0.045, 0.06), M(0xf4f6f8), 0, 0.023, 0, paste);
-mesh(new THREE.BoxGeometry(0.06, 0.05, 0.065), M(0x3c7fa6), 0.08, 0.025, 0, paste);
+deco(G.cyl(0.018, 0.028, 0.18, 10), mat.white, 0, 0.028, 0, [0, 0, Math.PI / 2], undefined, paste);
+deco(G.box(0.006, 0.05, 0.03), mat.white, -0.093, 0.028, 0, undefined, undefined, paste);
+deco(G.cyl(0.014, 0.014, 0.03, 8), mat.blue, 0.105, 0.028, 0, [0, 0, Math.PI / 2], undefined, paste);
 hit(paste, 0.28, 0.16, 0.18);
-// 危險④：另一盞酒精燈旁邊堆著紙
-mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.09, 12), glassMat, 1.25, 0.925, SZ - 0.05);
-const paper = new THREE.Group(); paper.position.set(1.42, 0.88, SZ - 0.05); scene.add(paper);
-mesh(new THREE.BoxGeometry(0.3, 0.06, 0.22), M(0xfbfaf5), 0, 0.03, 0, paper);
-mesh(new THREE.BoxGeometry(0.28, 0.01, 0.2), M(0xe9a51b), 0.02, 0.065, 0.01, paper);
-hit(paper, 0.38, 0.2, 0.3);
+nameTag('牙膏', 0.6, 1.12, SZ - 0.15, ['sink'], { view: [0, 2.7] });
+// 危險④：點著的酒精燈，旁邊的紙已經碰到火焰
+const lamp2 = new THREE.Group(); lamp2.position.set(1.2, 0.88, SZ - 0.05); scene.add(lamp2);
+alcoholLamp(lamp2);
+const flame2 = mesh(G.cone(0.02, 0.085, 10), flameMatOf(), 0, 0.195, 0, lamp2);
+const paper = new THREE.Group(); paper.position.set(1.36, 0.88, SZ - 0.05); scene.add(paper);
+deco(G.box(0.28, 0.06, 0.22), mat.white, 0, 0.03, 0, undefined, undefined, paper);
+deco(G.box(0.26, 0.004, 0.2), M(0xfff3b0), -0.03, 0.12, 0, [0, 0, 0.55], undefined, paper); // 翹起來、靠近火的那一張
+for (let i = 0; i < 3; i++) deco(G.box(0.16, 0.004, 0.01), M(0x9aa3a6), 0, 0.062, -0.06 + i * 0.05, undefined, undefined, paper);
+hit(paper, 0.36, 0.2, 0.3);
+const paperTag = nameTag('一疊紙', 1.36, 1.3, SZ - 0.05, ['hunt']);
+nameTag('酒精燈（點著）', 1.05, 1.5, SZ - 0.05, ['hunt']);
+app.onUpdate(dt => { if (flame2.visible) { flame2.rotation.y += dt * 3; flame2.position.x = Math.sin(performance.now() / 110) * 0.003; } });
+// 洗眼器：綠色管子＋碗＋標示牌
 const eyewash = new THREE.Group(); eyewash.position.set(-1.1, 0.88, SZ + 0.15); scene.add(eyewash);
-mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 8), M(0x2e8b57), 0, 0.15, 0, eyewash);
-mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.05, 10), M(0x2e8b57), 0, 0.31, 0, eyewash);
-const eyewashTag = app.panel({ text: '洗眼器', w: 0.36, h: 0.13, size: 40, align: 'center', bg: '#ffffff', border: null, radius: 10 });
+deco(G.cyl(0.02, 0.02, 0.3, 8), mat.green, 0, 0.15, 0, undefined, undefined, eyewash);
+deco(G.cyl(0.08, 0.05, 0.05, 12), mat.green, 0, 0.31, 0, undefined, undefined, eyewash);
+const eyewashTag = app.panel({ text: '👁 洗眼器', w: 0.5, h: 0.14, size: 38, align: 'center', bg: '#2e8b57', color: '#ffffff', border: null, radius: 10 });
 eyewashTag.position.set(0, 0.52, 0.02); eyewash.add(eyewashTag); billboards.push(eyewashTag);
 hit(eyewash, 0.3, 0.6, 0.3);
 
 // ---------- 第一段：轉身找出四個危險 ----------
 const HAZ_MSG = {
   'h:cup': '桌上有飲料。\n藥品可能濺進杯子裡，實驗室不吃不喝。飲料先拿出去。',
-  'h:bottle': '酒精瓶沒蓋。\n酒精會跑到空氣裡，碰到火會燒起來。蓋子蓋好了。',
+  'h:bottle': '酒精瓶沒蓋，一直有酒精蒸氣飄出來。\n碰到火會燒起來。蓋子蓋好了。',
   'h:bag': '書包擋在走道上。\n拿著燒杯走路很容易絆倒。書包收進置物櫃了。',
-  'h:paper': '酒精燈旁邊堆著紙。\n火的旁邊不放紙，紙已經移開了。',
+  'h:paper': '點著的酒精燈旁邊堆著紙。\n紙移開了，沒人顧的燈也用燈帽蓋熄了。',
 };
 function fixHazard(name) {
   if (!S.started || S.ended || S.dlg || S.found.has(name)) return;
   S.found.add(name); sfx.ok(); nodHead();
-  if (name === 'h:cup') { moveTo(cup, -0.95, TOP + 0.5, BZ + 0.6, 0.5); setTimeout(() => { cup.visible = false; }, 520); }
-  if (name === 'h:bottle') { bottleCap.rotation.z = 0; moveTo(bottleCap, 0, 0.215, 0, 0.4); }
-  if (name === 'h:bag') { moveTo(bag, -4.6, 1.4, 1.7, 0.8); bag.rotation.y = Math.PI / 2; }
-  if (name === 'h:paper') moveTo(paper, -1.6, 0.88, SZ - 0.1, 0.8);
+  if (name === 'h:cup') { moveTo(cup, -0.98, TOP + 0.5, BZ + 0.6, 0.5); setTimeout(() => { cup.visible = false; }, 520); tagDone(cupTag, '飲料 ✓ 拿走了'); }
+  if (name === 'h:bottle') { bottleCap.rotation.z = 0; moveTo(bottleCap, 0, 0.235, 0, 0.4); vaporOn = false; tagDone(bottleNameTag, '酒精瓶 ✓ 蓋好了'); }
+  if (name === 'h:bag') { moveTo(bag, -4.45, 1.1, 1.5, 0.8); bag.rotation.y = Math.PI / 2; tagDone(bagTag, '書包 ✓ 收好了'); }
+  if (name === 'h:paper') { moveTo(paper, -1.7, 0.88, SZ - 0.1, 0.8); flame2.visible = false; tagDone(paperTag, '紙 ✓ 移開了'); paperTag.position.set(-1.7, 1.3, SZ - 0.1); }
   const n = S.found.size;
   if (n < 4) { toast(`${HAZ_MSG[name]}（${n}/4）`, 'good'); return; }
   talk(`${HAZ_MSG[name]}\n\n阿哲：「四個危險都排除了！來實驗桌吧。點地上「實驗桌」的藍色圓圈走過來。」`, '走吧', () => { S.phase = 'lab'; }, { h: 0.8, size: 34 });
 }
 [[cup, 'h:cup'], [bottle, 'h:bottle'], [bag, 'h:bag'], [paper, 'h:paper']].forEach(([o, name]) => app.interact(o, { name, onSelect: () => fixHazard(name) }));
 function safeInfo(text) { if (!S.started || S.ended || S.dlg) return; sfx.tap(); toast(text, 'ok'); }
-app.interact(blanket, { name: 'safe:blanket', onSelect: () => safeInfo('這是滅火毯，不是危險。\n小火燒起來時拉出來蓋住火。記住它掛在左邊牆上。') });
+app.interact(blanket, { name: 'safe:blanket', onSelect: () => safeInfo('這是滅火毯，不是危險。\n小火燒起來時，拉下面兩條黑帶子抽出來蓋住火。') });
 app.interact(eyewash, { name: 'safe:eyewash', onSelect: () => safeInfo('這是洗眼器，不是危險。\n藥品噴進眼睛時，用它一直沖水。') });
+app.interact(okBottles, { name: 'safe:bottles', onSelect: () => safeInfo('這兩瓶藥品的蓋子都蓋好了，這裡沒問題。\n旁邊那瓶呢？') });
+app.interact(lamp2, { name: 'safe:lamp2', onSelect: () => { if (S.found.has('h:paper')) return safeInfo('燈已經熄了，紙也移開了。'); safeInfo('這盞酒精燈點著，沒有人顧。\n看看它旁邊放了什麼？'); } });
 
 // ---------- 第二段：實驗桌上的安全步驟 ----------
 const ORDER = ['goggles', 'pour', 'read', 'tube', 'dir', 'light', 'off'];
@@ -873,13 +1016,13 @@ function labGuard(step) {
 }
 app.interact(goggles, { name: 'goggles', onSelect: () => {
   if (!labGuard('goggles')) return;
-  goggles.visible = false; S.step = 'pour'; sfx.ok(); nodHead();
+  goggles.visible = false; tagDone(gogglesTag, '護目鏡 ✓ 戴上了'); S.step = 'pour'; sfx.ok(); nodHead();
   toast('護目鏡戴好了。\n藥品或熱水濺起來，眼睛也不會受傷。\n接著點量筒，量 50 mL 的水。', 'good');
 } });
 app.interact(cyl, { name: 'cyl', onSelect: () => {
   if (!labGuard('pour')) return;
   S.step = 'read'; sfx.pour();
-  tween(1.0, k => { cylWater.scale.y = 0.02 + 0.48 * k; });
+  tween(1.0, k => { cylWater.scale.y = 0.02 + 0.38 * k; }); // 0.4 × 0.4 = 0.16 公尺 → 刻度 50
   eyeBtns.forEach(b => { b.visible = true; });
   toast('水倒進量筒了，水面中間有點凹下去。\n要從哪個高度看刻度，才讀得準？選一個「👁」。', 'ok');
 } });
@@ -895,7 +1038,7 @@ app.interact(tube, { name: 'tube', onSelect: () => {
   if (S.step === 'dir' && S.at === 'bench' && !S.dlg) { toast('選一個試管口的方向：\n點上面三個按鈕之一。', 'ok', 5000); return; }
   if (!labGuard('tube')) return;
   S.step = 'dir'; sfx.tap();
-  moveTo(tube, LX, TOP + 0.24, BZ, 0.6);
+  moveTo(tube, LX, TOP + 0.24, BZ - 0.05, 0.6);
   dirBtns.forEach(b => { b.visible = true; });
   toast('試管夾好了。加熱時試管要斜斜的。\n管口要朝哪裡？', 'ok');
 } });
@@ -927,7 +1070,7 @@ function blow() {
 app.interact(cap, { name: 'cap', onSelect: () => {
   if (!labGuard('off')) return;
   blowBtn.visible = false; sfx.ok();
-  moveTo(cap, LX, TOP + 0.1, BZ, 0.5);
+  moveTo(cap, LX, TOP + 0.11, BZ, 0.5);
   setTimeout(() => { flame.visible = false; heating = false; }, 450);
   S.step = 'done'; S.phase = 'hurt';
   // 第三段：阿哲伸手去拿還很燙的試管
@@ -940,15 +1083,14 @@ app.interact(cap, { name: 'cap', onSelect: () => {
 } });
 
 // ---------- 第三段：燙傷先沖冷水，再陪他 ----------
+const SEL_Q = '\n你想對他說什麼？\nA「小傷而已，別哭啦。」\nB「先沖水，我陪你。等一下一起去跟老師說。」';
 app.interact(faucet, { name: 'faucet', onSelect: () => {
   if (!S.started || S.ended || S.dlg) return;
-  if (S.phase !== 'sink') { sfx.tap(); toast('這是水槽的水龍頭。\n燙到的時候，先來這裡沖冷水。', 'ok', 5000); return; }
+  if (S.phase !== 'sink') { sfx.tap(); toast('這是水槽的水龍頭，藍色把手是冷水。\n燙到的時候，先來這裡沖冷水。', 'ok', 5000); return; }
   if (S.at !== 'sink') { toast('離水槽太遠了。\n點地上「水槽」的藍色圓圈走過去。', 'bad', 5000); sfx.bad(); return; }
   stream.visible = true; sfx.water(); S.phase = 'talk';
-  {
-    choose('冷水嘩嘩地沖著阿哲的手。\n他低著頭說：「我好笨……」\n你想對他說什麼？\nA「小傷而已，別哭啦。」\nB「先沖水，我陪你。等一下一起去跟老師說。」',
-      [{ label: 'A', onSelect: () => sayA() }, { label: 'B', onSelect: () => sayB() }], { h: 0.92, size: 34 });
-  }
+  choose('冷水嘩嘩地沖著阿哲的手。\n他低著頭說：「我好笨……」' + SEL_Q,
+    [{ label: 'A', onSelect: () => sayA() }, { label: 'B', onSelect: () => sayB() }], { h: 0.92, size: 34 });
 } });
 app.interact(paste, { name: 'paste', onSelect: () => {
   if (!S.started || S.ended || S.dlg) return;
@@ -957,10 +1099,8 @@ app.interact(paste, { name: 'paste', onSelect: () => {
 } });
 function sayA() {
   S.mistakes.push('只說「小傷別哭」'); sfx.bad(); shakeHead();
-  {
-    choose('阿哲把頭壓得更低，不說話了。\n他其實很痛，也很怕被罵。\n再想想，他現在需要聽到什麼？\nA「小傷而已，別哭啦。」\nB「先沖水，我陪你。等一下一起去跟老師說。」',
-      [{ label: 'A', onSelect: () => sayA() }, { label: 'B', onSelect: () => sayB() }], { h: 0.92, size: 34 });
-  }
+  choose('阿哲把頭壓得更低，不說話了。\n他其實很痛，也很怕被罵。\n再想想，他現在需要聽到什麼？' + SEL_Q.replace('\n你想對他說什麼？', ''),
+    [{ label: 'A', onSelect: () => sayA() }, { label: 'B', onSelect: () => sayB() }], { h: 0.92, size: 34 });
 }
 function sayB() { sfx.ok(); nodHead(); finish(); }
 
@@ -973,6 +1113,8 @@ for (const [k, [x, z, label, face]] of Object.entries(SPOTS)) {
   const hm = new THREE.Mesh(spotHitGeo, HIT); hm.position.y = 0.3; h.add(hm);
 }
 app.teleport(0, 0); // 站在教室中間：藏起腳下的圓圈
+
+bake(); // 把所有靜態零件合併成少數網格
 
 // ---------- 結局 ----------
 function finish() {
@@ -990,9 +1132,9 @@ const introG = app.intro({
   title: INTRO_T, text: INTRO_X, h: 0.66, size: 36,
   onStart: () => {
     S.started = true; ac(); sfx.ok();
-    talk('阿哲：「小組長，老師說上課前要先檢查教室。\n前、後、左、右都轉頭看看，看到不安全的東西就點它。卡住了可以點我。」', '好，開始找', () => {
+    talk('阿哲：「小組長，老師說上課前要先檢查教室。\n東西上面都有名牌。前、後、左、右都轉頭看看，看到不安全的東西就點它。卡住了可以點我。」', '好，開始找', () => {
       talk(`${NOTE_TEXT}\n（之後抬頭看「☰ 選單」下面的「🎒 筆記」就能再打開）`, '收進背包', () => { S.packReady = true; sfx.ok(); }, { h: 1.2, size: 31, bg: '#fff6d6' });
-    }, { h: 0.66, size: 34 });
+    }, { h: 0.74, size: 34 });
   },
 });
 introG.children[0].setText(`${INTRO_T}\n${INTRO_X}`, { bg: SOLID }); solid(introG);
