@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>只有一捲線</title>
+<meta name="claude:search" content="俯視 2D 小鎮的角色扮演遊戲：玩家在風箏比賽前四處收集材料，路上不斷有人請託幫忙，要先選心裡的感受，再決定答應、答應一部分、約晚一點或拒絕。用方向鍵或觸控移動，地圖藏有走近才出現的小路。結局列出每次回應與約定是否做到。">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#1d2b3a;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b2b2b;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.chip{background:rgba(255,250,238,.94);border-radius:10px;padding:5px 10px;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:auto}
+#clock{font-weight:700;font-size:17px}
+#clock.late{color:#c0392b}
+.part{opacity:.35}.part.got{opacity:1}
+#promBtn{cursor:pointer}
+#dlg{position:absolute;left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 16px));background:#fffaf0;border:3px solid #6b4f2a;border-radius:14px;padding:12px 14px 10px;box-shadow:0 6px 20px rgba(0,0,0,.4);bottom:12px;z-index:5}
+#dlg.top{bottom:auto;top:60px}
+#dlg .who{font-weight:700;color:#6b4f2a;margin-bottom:4px;font-size:15px}
+#dlg .txt{font-size:18px;line-height:1.6;white-space:pre-line}
+#dlg .sub{font-size:13px;color:#7a6a55;margin-top:6px;white-space:pre-line}
+#dlg .next{text-align:right;font-size:13px;color:#a08560;margin-top:4px}
+#dlg .opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#dlg button{font:inherit;font-size:16px;text-align:left;padding:9px 12px;border-radius:10px;border:2px solid #d8c39a;background:#fff;cursor:pointer;min-height:44px}
+#dlg button:hover,#dlg button:focus{background:#fff1d0;outline:none;border-color:#c49a4a}
+#dlg.think{background:#eef4ff;border-color:#4a6fa5}
+#dlg.think .who{color:#4a6fa5}
+.hide{display:none!important}
+#pad{position:absolute;left:10px;bottom:12px;width:150px;height:150px;z-index:3}
+#pad button,#act{position:absolute;width:50px;height:50px;border-radius:12px;border:none;background:rgba(255,250,238,.85);font-size:22px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#pu{left:50px;top:0}#pd{left:50px;top:100px}#pl{left:0;top:50px}#pr{left:100px;top:50px}
+#act{right:14px;bottom:40px;width:74px;height:74px;border-radius:50%;font-size:17px;font-weight:700;z-index:3;background:rgba(255,226,150,.92)}
+.screen{position:absolute;inset:0;background:linear-gradient(#bfe3f5,#fdf3d7);z-index:10;overflow:auto;padding:24px 16px 40px}
+.card{max-width:640px;margin:0 auto;background:#fffaf0;border-radius:16px;padding:20px 18px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.card h1{font-size:30px;color:#6b4f2a;margin-bottom:4px}
+.card h2{font-size:19px;color:#6b4f2a;margin:16px 0 6px}
+.card p,.card li{font-size:16px;line-height:1.7}
+.card ul{padding-left:20px}
+.big{display:block;width:100%;font:inherit;font-size:20px;font-weight:700;padding:12px;margin-top:16px;border-radius:12px;border:none;background:#f0a93b;color:#fff;cursor:pointer}
+.sign{font-size:13px;color:#8a7a60;margin-top:14px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
+td,th{border-bottom:1px solid #eadcbf;padding:6px 4px;text-align:left;vertical-align:top}
+th{color:#6b4f2a;font-weight:700}
+.kite{font-size:64px;text-align:center;animation:fly 3s ease-in-out infinite}
+@keyframes fly{0%,100%{transform:translate(-20px,8px) rotate(-8deg)}50%{transform:translate(20px,-8px) rotate(8deg)}}
+.rq button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;padding:8px 10px;margin-top:6px;border-radius:10px;border:2px solid #d8c39a;background:#fff;cursor:pointer}
+.ans{background:#eef4ff;border-radius:10px;padding:10px;margin-top:8px;font-size:15px;line-height:1.6}
+#toast{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:#2e5e3a;color:#fff;padding:8px 14px;border-radius:10px;font-size:15px;z-index:6;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+#err{position:absolute;right:6px;bottom:6px;font-size:11px;color:#fff;background:#a33;padding:2px 6px;border-radius:6px;z-index:20}
+#promList{position:absolute;top:52px;right:8px;background:#fffaf0;border-radius:10px;padding:8px 12px;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:4;max-width:260px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="chip" id="clock">14:00</div>
+    <div class="chip">風箏：<span class="part" id="pPaper">📄棉紙</span> <span class="part" id="pLine">🧵線</span> <span class="part" id="pTail">🎀布條</span> <span class="part" id="pKite">🪁</span></div>
+    <div class="chip" id="promBtn">⏳ 答應的事：<b id="promN">0</b></div>
+  </div>
+  <div id="promList" class="hide"></div>
+  <div id="pad"><button id="pu" aria-label="上">▲</button><button id="pl" aria-label="左">◀</button><button id="pr" aria-label="右">▶</button><button id="pd" aria-label="下">▼</button></div>
+  <button id="act">查看</button>
+  <div id="dlg" class="hide"><div class="who"></div><div class="txt"></div><div class="sub"></div><div class="opts"></div><div class="next">點一下繼續 ▶</div></div>
+  <div id="toast"></div>
+  <div id="start" class="screen"><div class="card">
+    <h1>🪁 只有一捲線</h1>
+    <p>週六下午兩點，海風里的風箏節四點開始。</p>
+    <p>爺爺幫你綁好了風箏骨架，還缺三樣東西：<b>文具店的棉紙</b>、<b>漁具店的風箏線</b>、<b>曬衣場的布條</b>。拿齊了回爺爺的工作檯糊好，四點前拿到堤防草地給林伯，就能上場。</p>
+    <p>路上會有人叫住你。每一次，先聽聽自己心裡怎麼想，再決定要怎麼回答。</p>
+    <h2>怎麼玩</h2>
+    <ul>
+      <li>電腦：方向鍵移動，空白鍵或 Enter 查看、說話</li>
+      <li>平板、手機：左下方向鍵移動，右下「查看」</li>
+      <li>每走一步、每做一件事都會花時間，右上角看得到現在幾點</li>
+      <li>小鎮有些地方走近了才看得出來</li>
+    </ul>
+    <button class="big" id="go">出門</button>
+    <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+  </div></div>
+  <div id="end" class="screen hide"><div class="card" id="endCard"></div></div>
+</div>
+<script>
+(function(){
+'use strict';
+var errBox=null;
+window.addEventListener('error',function(e){ if(!errBox){errBox=document.createElement('div');errBox.id='err';document.getElementById('app').appendChild(errBox);} errBox.textContent='錯誤代碼：'+(e.message||'?').slice(0,60); });
+
+// ===== 地圖 =====
+var W=44,H=30,TS=32;
+var M=[];for(var y=0;y<H;y++){M.push([]);for(var x=0;x<W;x++)M[y].push('H');}
+function rect(x,y,w,h,t){for(var j=y;j<y+h;j++)for(var i=x;i<x+w;i++)M[j][i]=t;}
+rect(0,0,44,3,'~');rect(0,3,44,1,'s');rect(0,4,44,1,'W');
+rect(19,5,2,25,'r');rect(19,24,2,1,'=');
+rect(1,13,17,2,'.');
+rect(2,17,6,3,'B');rect(1,15,9,2,'.');
+rect(10,9,6,3,'B');rect(10,12,6,1,'.');
+rect(3,8,6,5,'W');
+rect(15,15,2,10,'.');rect(15,24,4,1,'.');
+rect(17,19,2,1,'.');rect(21,19,1,1,'.');
+rect(21,24,3,1,'.');rect(22,15,2,10,'.');
+rect(21,13,22,2,'.');
+rect(25,17,5,3,'B');rect(24,15,7,2,'.');
+rect(33,11,4,2,'S');
+rect(35,16,7,7,'.');rect(37,15,2,1,'.');
+rect(29,5,14,5,'g');rect(40,10,2,3,'.');
+rect(31,16,3,7,'N');
+rect(2,21,13,7,'D');
+[[36,17],[40,17],[36,21],[40,21]].forEach(function(p){M[p[1]][p[0]]='P';});
+
+// 隱藏小路：tiles＝格子，dis＝偽裝，ev＝走到該格的事件
+var HID=[
+ {id:'stones',name:'水面下的踏石',dis:'r',tiles:[[19,19],[20,19]],found:'stones'},
+ {id:'wall',name:'石牆裡的小院',dis:'W',tiles:[[6,12],[6,11],[6,10],[5,10],[4,10],[7,10],[7,9]],ev:{'4,10':'board','7,9':'dead_gecko'}},
+ {id:'net',name:'漁網後面',dis:'N',tiles:[[31,16],[31,17],[31,18],[32,18],[32,19],[32,20],[31,20],[31,21],[33,20],[33,21],[33,22]],ev:{'31,21':'spare','33,22':'dead_float'}},
+ {id:'dune',name:'沙丘間的小徑',dis:'D',tiles:[[14,22],[13,22],[12,22],[11,22],[11,23],[11,24],[10,24],[9,24],[8,24],[8,25],[8,26],[12,24],[12,25],[12,26]],ev:{'8,26':'teacher','12,26':'dead_crab'}}
+];
+var hidAt={};HID.forEach(function(g){g.tiles.forEach(function(t){M[t[1]][t[0]]=g.dis;hidAt[t[0]+','+t[1]]=g;});});
+var DISC=['stones','board','spare','teacher'],DEAD=['dead_gecko','dead_float','dead_crab'];
+
+var WALK={'.':1,'g':1,'=':1};
+function isHid(x,y){return !!hidAt[x+','+y];}
+function baseWalk(x,y){return x>=0&&y>=0&&x<W&&y<H&&WALK[M[y][x]]&&!isHid(x,y);}
+
+// ===== 人物 =====
+var NPC0=[
+ {id:'grandpa',name:'爺爺',e:'👴',x:7,y:15},
+ {id:'shi',name:'表弟小石',e:'🧒',x:11,y:14},
+ {id:'ama',name:'隔壁阿嬤',e:'👵',x:14,y:13},
+ {id:'paper',name:'文具店阿姨',e:'👩',x:12,y:12},
+ {id:'fish',name:'漁具店伯伯',e:'🧔',x:27,y:16},
+ {id:'pang',name:'小胖',e:'🧑',x:31,y:14},
+ {id:'mei',name:'阿美姐姐',e:'👩‍🎓',x:35,y:13},
+ {id:'cloth',name:'陳阿姨',e:'👩‍🦱',x:39,y:19},
+ {id:'kai',name:'阿凱',e:'👦',x:39,y:9},
+ {id:'tou',name:'大頭',e:'😎',x:31,y:7},
+ {id:'judge',name:'裁判林伯',e:'🧓',x:36,y:6}
+];
+var OBJ0=[{id:'bench',name:'工作檯',e:'🪵',x:3,y:15},{id:'sign',name:'小木牌',e:'🪧',x:18,y:18}];
+
+// ===== 狀態 =====
+var S;
+function reset(){
+  S={t:840,px:5,py:16,face:'d',paper:false,line:false,tail:false,kite:false,spare:false,lineGone:false,
+     npcs:NPC0.map(function(n){return Object.assign({},n);}),rev:{},seenHid:{},found:{},firstHint:false,
+     req:{},log:[],prom:{},busy:false,ended:false,toldLate:false,steps:0,peng:false,talked:{}};
+}
+function fmt(t){var h=Math.floor(t/60),m=Math.floor(t%60);return h+':'+(m<10?'0':'')+m;}
+function npcAt(x,y){for(var i=0;i<S.npcs.length;i++){var n=S.npcs[i];if(n.x===x&&n.y===y&&!n.gone)return n;}return null;}
+function objAt(x,y){for(var i=0;i<OBJ0.length;i++)if(OBJ0[i].x===x&&OBJ0[i].y===y)return OBJ0[i];return null;}
+function N(id){for(var i=0;i<S.npcs.length;i++)if(S.npcs[i].id===id)return S.npcs[i];}
+function canWalk(x,y){
+  if(x<0||y<0||x>=W||y>=H)return false;
+  if(npcAt(x,y)||objAt(x,y))return false;
+  if(isHid(x,y))return !!S.rev[x+','+y];
+  return !!WALK[M[y][x]];
+}
+
+// ===== 介面 =====
+var $=function(id){return document.getElementById(id);};
+var dlg=$('dlg'),dWho=dlg.querySelector('.who'),dTxt=dlg.querySelector('.txt'),dSub=dlg.querySelector('.sub'),dOpts=dlg.querySelector('.opts'),dNext=dlg.querySelector('.next');
+var AUTO=null; // 測試用
+function placeDlg(){ var vh=window.innerHeight; var py=(S.py*TS - cam.y); if(py>vh*0.55)dlg.classList.add('top');else dlg.classList.remove('top'); }
+function say(who,txt,opt){
+  opt=opt||{};
+  var pm=/^（([^（）]*)）$/.exec(txt);if(pm){who='';txt=pm[1];}
+  if(AUTO){AUTO.lines.push((who?who+'：':'')+txt);return Promise.resolve();}
+  return new Promise(function(res){
+    placeDlg();dlg.classList.remove('hide');dlg.classList.toggle('think',!!opt.think);
+    dWho.textContent=who||'';dTxt.textContent=txt;dSub.textContent=opt.sub||'';dOpts.innerHTML='';dNext.classList.remove('hide');
+    var done=false;function go(e){if(done)return;if(e&&e.type==='keydown'&&!(e.key===' '||e.key==='Enter'))return;done=true;e&&e.preventDefault&&e.preventDefault();dlg.removeEventListener('click',go);window.removeEventListener('keydown',go,true);dlg.classList.add('hide');res();}
+    setTimeout(function(){dlg.addEventListener('click',go);window.addEventListener('keydown',go,true);},120);
+  });
+}
+function choose(who,txt,opts,o){
+  o=o||{};
+  if(AUTO){var i=AUTO.pick(o.tag||txt,opts);AUTO.lines.push('['+(o.tag||'')+'] → '+opts[i].t);return Promise.resolve(opts[i]);}
+  return new Promise(function(res){
+    placeDlg();dlg.classList.remove('hide');dlg.classList.toggle('think',!!o.think);
+    dWho.textContent=who||'';dTxt.textContent=txt;dSub.textContent=o.sub||'';dNext.classList.add('hide');dOpts.innerHTML='';
+    var btns=[];
+    opts.forEach(function(op,i){var b=document.createElement('button');b.textContent=op.t;b.onclick=function(ev){ev.stopPropagation();cleanup();res(op);};dOpts.appendChild(b);btns.push(b);});
+    function key(e){var k=parseInt(e.key,10);if(k>=1&&k<=opts.length){e.preventDefault();cleanup();res(opts[k-1]);}}
+    function cleanup(){window.removeEventListener('keydown',key,true);dlg.classList.add('hide');dlg.classList.remove('think');}
+    window.addEventListener('keydown',key,true);
+  });
+}
+var toastT;function toast(s){var t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},2600);}
+function hud(){
+  var c=$('clock');c.textContent='🕑 '+fmt(Math.min(S.t,960))+'　（四點比賽）';c.classList.toggle('late',S.t>=930);
+  $('pPaper').classList.toggle('got',S.paper||S.kite);$('pLine').classList.toggle('got',S.line||S.kite);$('pTail').classList.toggle('got',S.tail||S.kite);$('pKite').classList.toggle('got',S.kite);
+  var open=Object.keys(S.prom).filter(function(k){return !S.prom[k].kept;});$('promN').textContent=open.length;
+  var pl=$('promList');pl.innerHTML=open.length?open.map(function(k){return '・'+S.prom[k].name+'：'+S.prom[k].text;}).join('<br>'):'目前沒有答應別人還沒做的事。';
+}
+$('promBtn').onclick=function(){$('promList').classList.toggle('hide');};
+function missing(){var m=[];if(!S.kite){if(!S.paper)m.push('棉紙');if(!S.line)m.push('線');if(!S.tail)m.push('布條');}return m;}
+function status(){var m=missing();return '現在 '+fmt(S.t)+'，四點比賽。'+(S.kite?'風箏已經糊好了。':(m.length?'風箏還缺：'+m.join('、')+'。':'東西齊了，還沒回工作檯糊。'));}
+function spend(m){S.t+=m;hud();}
+
+// ===== 隱藏小路揭露 =====
+function revealAround(){
+  var nb=[[1,0],[-1,0],[0,1],[0,-1]],any=false;
+  var changed=true;
+  // 只揭露玩家旁邊的格子
+  nb.forEach(function(d){
+    var x=S.px+d[0],y=S.py+d[1],k=x+','+y,g=hidAt[k];
+    if(!g||S.rev[k])return;
+    var ok=false;
+    nb.forEach(function(e){var a=x+e[0],b=y+e[1],kk=a+','+b;if(baseWalk(a,b))ok=true;if(hidAt[kk]===g&&S.rev[kk])ok=true;});
+    if(ok){S.rev[k]=true;any=g;}
+  });
+  if(any&&!S.seenHid[any.id]){S.seenHid[any.id]=true;
+    if(!S.firstHint){S.firstHint=true;toast('咦？這裡有路！小鎮有些地方要走近才看得出來。');}
+    else toast('又一條：'+any.name);
+  }
+}
+
+// ===== 對話腳本 =====
+var LABEL={yes:'答應',part:'答應一部分',later:'約晚一點',kind:'好好說不',harsh:'直接拒絕',cave:'被拜託後答應'};
+var INNER={want:'想幫',no:'不太想',unsure:'還不確定'};
+var REQ={
+ shi:{ask:'你來啦！陪我玩捉迷藏！你當鬼，數到一百！',
+  opts:[
+   {t:'好啊，來玩！',k:'yes',cost:15,rep:['耶！','（你們玩了好幾輪，他躲在漁船後面那次最久）'],after:'玩了大約十五分鐘。'},
+   {t:'只玩一輪喔，我數到二十。',k:'part',cost:5,rep:['一輪喔……好啦！我要躲很好！']},
+   {t:'等我風箏做好，帶你去堤防看我放，好不好？',k:'later',cost:0,prom:'風箏做好後，回來帶他去堤防',rep:['真的喔？你要回來找我喔！']},
+   {t:'現在不行，我要趕四點的風箏比賽。',k:'kind',cost:0,rep:['喔……','（小石踢了一下地上的石頭）','那你的風箏會飛很高嗎？']},
+   {t:'不要啦，你很煩耶。',k:'harsh',cost:0,rep:['……','（小石嘴巴扁扁的，跑回家裡）']}
+  ]},
+ ama:{ask:'孩子，幫阿嬤把這袋菜提到門口好嗎？就前面那間。',
+  opts:[
+   {t:'好，我幫你提。',k:'yes',cost:3,rep:['（菜比想像中重，有一整顆高麗菜）','謝謝喔，你真有力。']},
+   {t:'我先去買東西，等一下回來幫你提。',k:'later',cost:0,prom:'回來幫阿嬤提菜',rep:['好啊，阿嬤在這邊坐一下。']},
+   {t:'阿嬤，我在趕時間，今天沒辦法。',k:'kind',cost:0,rep:['沒關係沒關係，你去忙，阿嬤慢慢走。']},
+   {t:'假裝沒聽到，走過去',k:'harsh',cost:0,rep:['（阿嬤又叫了一聲，然後自己提起袋子）']}
+  ]},
+ mei:{ask:'欸你來得正好！你數學最好了，幫我顧攤子三十分鐘、順便算錢，我去拿貨！',
+  opts:[
+   {t:'好，你去吧。',k:'yes',cost:30,rep:['你最好了！我馬上回來！','（結果她三十二分鐘後才回來）']},
+   {t:'我只能顧十分鐘，十分鐘後我要走喔。',k:'part',cost:10,rep:['十分鐘也好！我快去快回。','（她第九分鐘就跑回來了）']},
+   {t:'等我拿到布條再回來，幫你顧十分鐘。',k:'later',cost:0,prom:'拿到布條後回來幫阿美顧攤十分鐘',rep:['好喔，我先撐著。']},
+   {t:'我四點要比賽，今天沒辦法顧攤。',k:'kind',cost:0,rep:['好吧，那我問隔壁攤的阿伯。比賽加油！']},
+   {t:'為什麼要我顧？我又不是你們家的。',k:'harsh',cost:0,rep:['……好啦，不用就不用。','（她轉過去整理東西，沒再看你）']}
+  ]},
+ pang:{ask:'你有線！我的風箏線斷了，整捲借我好不好？我也想比賽。',
+  opts:[
+   {t:'整捲給你。',k:'yes',cost:1,gone:true,rep:['真的嗎！謝啦！','（你手上的線沒了）']},
+   {t:'我分你一半，兩個人都夠放。',k:'part',cost:3,rep:['一半就夠了！我們一起剪。','（你們量了兩次才剪下去）']},
+   {t:'我只有一捲，比賽要用，沒辦法借你。漁具店伯伯可能還有。',k:'kind',cost:0,rep:['嗯……好，我去問問看。']},
+   {t:'不要，自己的東西自己顧好。',k:'harsh',cost:0,rep:['小氣鬼。','（他小聲說了一句就走開了）']}
+  ]},
+ kai:{ask:'你畫畫最厲害了！幫我在風箏上畫一條龍，二十分鐘就好！',
+  opts:[
+   {t:'好，我幫你畫。',k:'yes',cost:20,rep:['（你畫了一條有鬍鬚的龍，阿凱一直說「再加火」）','太帥了！']},
+   {t:'我教你畫龍鱗的方法，你自己畫，五分鐘。',k:'part',cost:5,push:true,rep:['……喔，好吧，一個半圓接一個半圓？']},
+   {t:'比完賽我再教你畫，下次風箏節用。',k:'later',cost:0,prom:'比完賽教阿凱畫龍',push:true,rep:['比完賽喔……']},
+   {t:'我的風箏還要趕，今天沒辦法幫你畫。',k:'kind',cost:0,push:true,rep:['……']},
+   {t:'自己畫啦，又不難。',k:'harsh',cost:0,rep:['對你來說當然不難啊。','（阿凱把風箏收到背後）']}
+  ],
+  pushLine:'拜託啦，你那麼會畫，一下下就好嘛！',
+  pushOpts:[
+   {t:'我真的沒有時間。我剛剛說的還是算數。',k:'hold',rep:['好啦好啦，我知道了。','（他自己拿出筆開始畫，畫得歪歪的，但很用力）']},
+   {t:'好啦……我幫你畫。',k:'cave',cost:20,rep:['耶！','（你一邊畫一邊看時間）']}
+  ]},
+ tou:{ask:'欸，我們爬到堤防外面的消波塊上面放！那邊風最大，一定贏！',
+  opts:[
+   {t:'好啊，走！',k:'yes',cost:5,danger:true,rep:[]},
+   {t:'不要，消波塊那邊很危險。我在草地放就好。',k:'kind',cost:0,push:true,rep:['……']},
+   {t:'你白痴喔，那邊會死人。',k:'harsh',cost:0,rep:['兇什麼啦。','（大頭翻了個白眼，可是沒有再往堤防走）']}
+  ],
+  pushLine:'你很膽小耶。又不會怎樣，我上次就爬過。',
+  pushOpts:[
+   {t:'我不去。你也不要去啦。',k:'hold',rep:['……好啦，不去就不去。','（大頭跟著你走回草地中間）']},
+   {t:'好啦……去就去。',k:'cave',cost:5,danger:true,rep:[]}
+  ]}
+};
+var PROM_BREAK={shi:'你說要回來找我的……',ama:'阿嬤後來請路過的人幫忙提回家。',mei:'你沒回來，我就一直沒去拿貨。',kai:'',pang:'',tou:''};
+
+async function runRequest(id){
+  var r=REQ[id],n=N(id);S.req[id]='asked';S.busy=true;
+  await say(n.name,r.ask);
+  var inner=await choose('你心裡','只有你聽得到：你想幫嗎？',[{t:'想幫',v:'want'},{t:'不太想',v:'no'},{t:'還不確定',v:'unsure'}],{think:true,sub:status(),tag:'inner_'+id});
+  var op=await choose(n.name,'你要怎麼回答？',r.opts,{sub:'心裡：'+inner.t+'　｜　'+status(),tag:'ans_'+id});
+  var rec={id:id,name:n.name,inner:inner.v,k:op.k,said:op.t,kept:null,cave:false};S.log.push(rec);
+  await say('你',op.t);
+  if(op.danger){await dangerScene(rec);}
+  else{ for(var i=0;i<op.rep.length;i++)await say(n.name,op.rep[i]); }
+  if(op.cost)spend(op.cost);
+  if(op.after)await say('',op.after);
+  if(op.gone){S.line=false;S.lineGone=true;hud();}
+  if(op.prom){S.prom[id]={name:n.name.replace(/（.*）/,''),text:op.prom,kept:false};rec.kept=false;}
+  if(op.k==='yes'||op.k==='part')rec.kept=true;
+  if(op.push&&r.pushLine){
+    await say(n.name,r.pushLine);
+    var p=await choose('你','他又拜託了一次。',r.pushOpts,{sub:status(),tag:'push_'+id});
+    await say('你',p.t);
+    if(p.k==='cave'){rec.cave=true;rec.k2='cave';rec.said2=p.t;if(S.prom[id]){delete S.prom[id];}rec.kept=true;
+      if(p.danger){await dangerScene(rec);}else{for(var j=0;j<p.rep.length;j++)await say(n.name,p.rep[j]);}
+      if(p.cost)spend(p.cost);}
+    else{rec.k2='hold';rec.said2=p.t;for(var q=0;q<p.rep.length;q++)await say(n.name,p.rep[q]);}
+  }
+  hud();S.busy=false;
+}
+async function dangerScene(rec){
+  await say('','你們剛走到堤防邊，林伯的哨子就響了。');
+  await say('裁判林伯','嗶——！你們兩個！消波塊上面不能去，浪一打上來就站不住。回草地！');
+  await say('大頭','……喔。');
+  await say('','（被叫過去聽林伯講了五分鐘）');
+  rec.stopped=true;
+}
+
+// ===== 查看／說話 =====
+async function interact(){
+  if(S.busy||S.ended)return;
+  var d={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]}[S.face];
+  var tx=S.px+d[0],ty=S.py+d[1];
+  var n=npcAt(tx,ty),o=objAt(tx,ty);
+  if(!n&&!o){ // 找旁邊任一個
+    [[0,-1],[0,1],[-1,0],[1,0]].some(function(e){n=npcAt(S.px+e[0],S.py+e[1]);o=objAt(S.px+e[0],S.py+e[1]);return n||o;});
+  }
+  if(!n&&!o){toast('這裡沒什麼可以看的。');return;}
+  S.busy=true;
+  try{ if(n)await talk(n); else await look(o);}finally{S.busy=false;}
+  hud();checkTime();
+}
+async function look(o){
+  if(o.id==='bench')return talk(N('grandpa'));
+  if(o.id==='sign'){await say('小木牌','河邊觀景點。水很深，請勿下水。');}
+}
+async function talk(n){
+  var id=n.id;
+  if(REQ[id]&&!S.req[id]&&canAsk(id)){S.busy=false;await runRequest(id);S.busy=true;return;}
+  if(S.prom[id]&&!S.prom[id].kept&&await keepPromise(id))return;
+  if(id==='grandpa'){
+    if(S.kite){await say('爺爺','風箏好了就快去吧，四點前要到草地找林伯。');return;}
+    if(S.paper&&S.line&&S.tail){
+      await say('爺爺','三樣都拿到了！來，我幫你壓著骨架。');
+      await say('','（你糊上棉紙、綁好線、把布條接在尾巴。爺爺在角落打了一個雙平結）');
+      spend(8);S.kite=true;S.paper=S.line=S.tail=false;hud();
+      await say('爺爺','好了。'+(S.t<930?'時間還夠，路上小心。':'要快一點了，四點前要到草地。'));
+      return;
+    }
+    await say('爺爺',S.talked.g?'還缺：'+missing().join('、')+'。文具店在街上，漁具店和曬衣場要過河，橋在南邊。':'棉紙、線、布條拿齊了回來工作檯。文具店在這條街上；漁具店和曬衣場在河對面，橋在南邊。');S.talked.g=1;return;
+  }
+  if(id==='paper'){ if(!S.paper&&!S.kite){await say(n.name,'你是陳爺爺家的吧？棉紙一張，爺爺早上付過錢了。');spend(1);S.paper=true;hud();} else await say(n.name,'放風箏的時候要逆著風跑喔。'); return;}
+  if(id==='fish'){
+    if(!S.line&&!S.kite){
+      if(!S.lineGone){await say(n.name,'風箏線一捲，三百公尺，拿去。');spend(1);S.line=true;hud();return;}
+      await say(n.name,'又來啦？剛剛那捲……最後一捲了。我去後面倉庫找找，你要等嗎？大概十五分鐘。');
+      var c=await choose('你','要等嗎？',[{t:'等。',v:1},{t:'先不要。',v:0}],{sub:status(),tag:'wait_line'});
+      if(c.v){spend(15);await say(n.name,'找到了，壓在浮球下面。拿去。');S.line=true;hud();}
+      return;
+    }
+    await say(n.name,'線綁在骨架上要打兩個結，比較不會鬆。');return;
+  }
+  if(id==='cloth'){ if(!S.tail&&!S.kite){await say(n.name,'這條紅布條是舊旗子剪的，給你當尾巴。');spend(1);S.tail=true;hud();} else await say(n.name,'尾巴長一點，風箏比較不會轉圈。'); return;}
+  if(id==='pang'){
+    if(S.spare&&!S.gavePang&&S.req.pang&&lastK('pang')!=='yes'&&lastK('pang')!=='part'){
+      var c2=await choose('你','口袋裡還有一捲撿到的備用線。',[{t:'把備用線給小胖',v:1},{t:'先留著',v:0}],{tag:'give_spare'});
+      if(c2.v){S.spare=false;S.gavePang=true;await say('小胖','真的可以嗎？謝謝！我也可以比賽了！');}
+      return;
+    }
+    await say(n.name,S.req.pang?'等一下比賽見。':'唉，我的線斷了，比賽要開始了……');return;
+  }
+  if(id==='judge'){
+    if(S.kite){await flyEnd();return;}
+    await say(n.name,'四點開始比賽。你的風箏呢？');return;
+  }
+  var idle={shi:'你風箏做好了嗎？',ama:'今天風好大喔。',mei:'歡迎光臨～',kai:'你看我的風箏！',tou:'風好大！'};
+  await say(n.name,idle[id]||'……');
+}
+function lastK(id){for(var i=S.log.length-1;i>=0;i--)if(S.log[i].id===id)return S.log[i].k;return null;}
+function canAsk(id){ if(id==='pang')return S.line; if(id==='tou')return true; return true; }
+async function keepPromise(id){
+  var p=S.prom[id];
+  if(id==='shi'){ if(!S.kite){await say('小石','風箏好了沒？好了要來找我喔！');return true;}
+    await say('你','風箏好了！走，一起去堤防。');await say('小石','耶！我幫你拿尾巴！');spend(1);p.kept=true;mark(id);var n=N('shi');n.x=33;n.y=8;return true;}
+  if(id==='ama'){ var c=await choose('隔壁阿嬤','孩子，你回來啦？',[{t:'阿嬤，我來幫你提菜。',v:1},{t:'等一下再說',v:0}],{sub:status(),tag:'keep_ama'});
+    if(c.v){spend(3);await say('','菜裡有一整顆高麗菜。');await say('隔壁阿嬤','謝謝喔，你有記得回來。');p.kept=true;mark(id);} return true;}
+  if(id==='mei'){ if(!S.tail&&!S.kite){await say('阿美姐姐','布條拿到了嗎？拿到再來喔。');return true;}
+    var c3=await choose('阿美姐姐','你回來了！',[{t:'我來顧十分鐘。',v:1},{t:'等一下再說',v:0}],{sub:status(),tag:'keep_mei'});
+    if(c3.v){spend(10);await say('','她第九分鐘就跑回來了。');await say('阿美姐姐','謝啦！你真的有回來耶。');p.kept=true;mark(id);} return true;}
+  return false;
+}
+function mark(id){for(var i=S.log.length-1;i>=0;i--)if(S.log[i].id===id){S.log[i].kept=true;break;}hud();}
+
+// ===== 隱藏內容事件 =====
+var EV={
+ board:async function(){await say('','石牆裡藏著一個小院子，牆上釘著一塊舊木板，貼滿了紙條。');
+   await say('紙條','「我跟阿姨說那天不能去，她說好。我還以為她會生氣。」');
+   await say('紙條','「我一個下午答應了三個人，結果三件都沒做好。」');
+   await say('紙條','「『我想一下再回你』這句很好用。」');
+   await say('','（紙條的字有新有舊，最下面一張還沒寫）');},
+ dead_gecko:async function(){await say('','牆角只有一隻在曬太陽的壁虎。牠看了你一眼，沒有動。');},
+ spare:async function(){await say('','漁網後面掛著一捲沒人要的風箏線，標籤寫著「備用，自取」。');
+   if(!S.line&&!S.kite){S.line=true;S.lineGone=false;await say('','你剛好沒有線了，就把它帶走。');}
+   else{S.spare=true;await say('','你把它放進口袋。也許有人用得到。');} hud();},
+ dead_float:async function(){await say('','走到底，只有一顆破掉的浮球和很多海風。');},
+ teacher:async function(){
+   await say('撿貝殼的奶奶','哎呀，這條小路你也找得到？我以前是學校老師，退休了每天來這裡撿貝殼。');
+   await say('撿貝殼的奶奶','你剛剛是不是被很多人叫住？我跟你說一個研究。');
+   await say('小知識卡','美國西維吉尼亞大學的 Julian Givi 和紐約理工學院的 Colleen Kirk，做了 5 個實驗、超過 2000 人參加。\n他們發現：被拒絕邀請的人，其實沒有拒絕的人想像的那麼失望、生氣。\n（Journal of Personality and Social Psychology，2024 年）');
+   await say('小知識卡','同一篇研究的小調查裡，77% 的人說，曾經為了怕對方不高興，答應去自己不想去的活動。');
+   await say('撿貝殼的奶奶','不過研究是研究，每個人不一樣。你自己可以多注意看看，被你拒絕的人後來怎麼了。');},
+ dead_crab:async function(){await say('','沙丘盡頭，一隻寄居蟹正在換殼。牠換到一半，你決定不要打擾牠。');}
+};
+
+// ===== 移動 =====
+var DIRS={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+async function step(dir){
+  if(S.busy||S.ended)return false;
+  S.face=dir;var d=DIRS[dir],nx=S.px+d[0],ny=S.py+d[1];
+  if(!canWalk(nx,ny)){revealAround();return false;}
+  S.px=nx;S.py=ny;S.steps++;spend(0.35);
+  revealAround();
+  var k=nx+','+ny,g=hidAt[k];
+  if(g&&g.id==='stones'&&!S.found.stones){S.found.stones=true;toast('踏石可以直接過河，不用繞到南邊的橋。');}
+  if(g&&g.ev&&g.ev[k]&&!S.found[g.ev[k]]){S.found[g.ev[k]]=true;S.busy=true;try{await EV[g.ev[k]]();}finally{S.busy=false;}}
+  await proximity();
+  checkTime();
+  return true;
+}
+async function proximity(){
+  if(S.ended)return;
+  // 大頭：第一次走進草地就來找你
+  var near=function(n){return Math.abs(n.x-S.px)+Math.abs(n.y-S.py)===1;};
+  var order=['shi','ama','pang','mei','kai','tou'];
+  for(var i=0;i<order.length;i++){var id=order[i],n=N(id);if(S.req[id]||!canAsk(id))continue;
+    var trig=(id==='tou')?(M[S.py][S.px]==='g'):near(n);
+    if(trig){ if(id==='tou'){await say('大頭','欸！你也要比賽喔？');} await runRequest(id); checkTime(); return; }
+  }
+}
+function checkTime(){ if(!S.ended&&S.t>=960&&!S.busy){timeEnd();} }
+
+// ===== 結局 =====
+async function flyEnd(){
+  await say('裁判林伯','來，風箏給我看一下……線綁得很牢。去吧！');
+  await say('','你逆著風跑了幾步，風箏一下子就被拉上去了。');
+  S.endType='A';finish();
+}
+function timeEnd(){S.endType='B';finish();}
+function finish(){
+  if(S.ended)return;S.ended=true;
+  var A=S.endType==='A';
+  // 比完賽才做的約定
+  if(S.prom.kai&&A){S.prom.kai.kept=true;mark('kai');}
+  var c=$('endCard'),h='';
+  if(A){h+='<div class="kite">🪁</div><h1>風箏飛起來了</h1><p>'+fmt(S.t)+'，你的風箏在堤防上空。'+(S.prom.shi&&S.prom.shi.kept?'小石在旁邊一直跳。':'')+(S.gavePang||lastK('pang')==='part'?'小胖的風箏也在不遠的地方。':'')+'</p>';}
+  else{h+='<h1>四點的哨聲</h1><p>四點了，林伯的哨子響起來，比賽開始。'+(S.kite?'你的風箏糊好了，可是還沒到草地。':'你的風箏還沒糊好，骨架靠在爺爺的工作檯邊。')+'</p><p>爺爺說：「明年還有一次。今天你去了哪些地方？」</p>';}
+  h+='<h2>今天找你的人</h2><table><tr><th>誰</th><th>心裡</th><th>你說</th><th>後來</th></tr>';
+  var yesNo=0,kept=0,promTotal=0,cnt={yes:0,part:0,later:0,kind:0,harsh:0},caves=0;
+  S.log.forEach(function(r){
+    var said=LABEL[r.k]+(r.k2==='cave'?' → '+LABEL.cave:'')+(r.k2==='hold'?' → 再說一次':'');
+    cnt[r.k]=(cnt[r.k]||0)+1;if(r.k2==='cave')caves++;
+    if((r.k==='yes'||r.k2==='cave')&&r.inner==='no')yesNo++;
+    var after='—';
+    if(r.stopped)after='被林伯叫回來';
+    else if(r.k==='later'&&r.k2!=='cave'){promTotal++;var p=S.prom[r.id];if(p&&p.kept){kept++;after='有做到';}else{after='還沒做到'+(PROM_BREAK[r.id]?'<br><small>'+PROM_BREAK[r.id]+'</small>':'');}}
+    else if(r.k==='yes'||r.k==='part'||r.k2==='cave')after='當場做了';
+    h+='<tr><td>'+r.name.replace(/（.*）/,'')+'</td><td>'+INNER[r.inner]+'</td><td>'+said+'</td><td>'+after+'</td></tr>';
+  });
+  h+='</table>';
+  if(!S.log.length)h+='<p>今天沒有人叫住你。</p>';
+  h+='<h2>數一數</h2><ul>';
+  h+='<li>答應 '+cnt.yes+' 次、答應一部分 '+cnt.part+' 次、約晚一點 '+cnt.later+' 次、好好說不 '+cnt.kind+' 次、直接拒絕 '+cnt.harsh+' 次</li>';
+  if(caves)h+='<li>本來說不，被拜託第二次後改成答應：'+caves+' 次</li>';
+  h+='<li>心裡「不太想」，嘴巴說「好」：'+yesNo+' 次</li>';
+  if(promTotal)h+='<li>約好晚一點做的事，做到 '+kept+'／'+promTotal+'</li>';
+  var fd=DISC.filter(function(k){return S.found[k];}).length,dd=DEAD.filter(function(k){return S.found[k];}).length;
+  h+='<li>意外發現 '+fd+'／4，走到的死路 '+dd+'／3</li></ul>';
+  // 爺爺的話
+  var g=[];
+  if(yesNo)g.push('你有 '+yesNo+' 次心裡不太想，還是說了好。那時候你在擔心什麼？');
+  if(cnt.part)g.push('「只能幫一部分」也是一種回答。對方通常聽得懂。');
+  if(promTotal&&kept<promTotal)g.push('說「等一下」的時候，記得那個「等一下」是幾點。');
+  if(cnt.harsh)g.push('直接拒絕的那幾次，你有看到對方後來的表情嗎？');
+  if(S.log.some(function(r){return r.k2==='hold';}))g.push('別人拜託第二次的時候，你又說了一次。第二次通常比第一次難。');
+  if(!g.length)g.push('今天被叫住好幾次，你每次都先想了一下才回答。');
+  h+='<h2>爺爺說</h2><p>'+g.slice(0,3).join('<br>')+'</p>';
+  h+='<h2>想一想（沒有標準答案）</h2><p>今天哪一刻，最難開口說不？</p><div class="rq" id="rq"></div><div id="rqa"></div>';
+  h+='<button class="big" id="again">從頭開始</button><p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>';
+  c.innerHTML=h;
+  var RQ=[['對方是小孩或長輩的時候','對方比你小或比你老的時候，「不」好像更難說。阿嬤那句「你去忙」，你有聽見嗎？'],
+          ['對方說「你最厲害」的時候','被說「你最會」的時候，好像不幫就對不起這句話。可是會做一件事，不代表每次都要做。'],
+          ['對方一直拜託的時候','第二次拜託比第一次更難拒絕。你可以把第一次說的話，再說一次就好。'],
+          ['我其實想幫，只是時間不夠','想幫又做不到，是最卡的一種。「我可以幫一部分」或「我幾點可以」，有時就夠了。']];
+  var box=$('rq');RQ.forEach(function(q){var b=document.createElement('button');b.textContent=q[0];b.onclick=function(){$('rqa').innerHTML='<div class="ans">'+q[1]+'</div>';};box.appendChild(b);});
+  $('again').onclick=function(){$('end').classList.add('hide');start();};
+  $('end').classList.remove('hide');$('end').scrollTop=0;
+}
+
+// ===== 繪圖 =====
+var cv=$('cv'),cx=cv.getContext('2d'),cam={x:0,y:0},DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;}
+window.addEventListener('resize',resize);resize();
+var COL={'.':'#e8d6ad','g':'#9fd27a','=':'#b07a45','H':'#4f8f4a','W':'#9c9a94','B':'#c96f53','S':'#f2b134','r':'#4aa3d8','~':'#2f7fc0','s':'#f1dfa6','D':'#e3c983','N':'#cdbd9c','P':'#e8d6ad','R':'#7d7d7d'};
+function tileDraw(t,X,Y,x,y){
+  cx.fillStyle=COL[t]||'#000';cx.fillRect(X,Y,TS,TS);
+  var s=(x*7+y*13)%5;
+  if(t==='H'){cx.fillStyle='#3f7a3b';cx.beginPath();cx.arc(X+10,Y+12,8,0,7);cx.arc(X+22,Y+20,9,0,7);cx.fill();}
+  else if(t==='W'){cx.strokeStyle='#7d7b76';cx.lineWidth=1;cx.strokeRect(X+1,Y+1,TS/2-2,TS/2-2);cx.strokeRect(X+TS/2,Y+1,TS/2-1,TS/2-2);cx.strokeRect(X+8,Y+TS/2,TS/2,TS/2-1);}
+  else if(t==='r'||t==='~'){cx.strokeStyle='rgba(255,255,255,.35)';cx.beginPath();cx.moveTo(X+4+s,Y+12);cx.quadraticCurveTo(X+10+s,Y+8,X+16+s,Y+12);cx.stroke();}
+  else if(t==='D'){cx.fillStyle='#d4b56b';cx.beginPath();cx.ellipse(X+16,Y+20,13,7,0,0,7);cx.fill();}
+  else if(t==='N'){cx.strokeStyle='#6b5a44';cx.lineWidth=1;for(var i=0;i<=TS;i+=8){cx.beginPath();cx.moveTo(X+i,Y);cx.lineTo(X,Y+i);cx.stroke();cx.beginPath();cx.moveTo(X+i,Y+TS);cx.lineTo(X+TS,Y+i);cx.stroke();}}
+  else if(t==='B'){cx.fillStyle='#a9563f';cx.fillRect(X,Y+TS-6,TS,6);}
+  else if(t==='S'){cx.fillStyle='#fff';for(var j=0;j<TS;j+=8)cx.fillRect(X+j,Y,4,TS);}
+  else if(t==='P'){cx.fillStyle='#7a5a3a';cx.fillRect(X+14,Y+2,4,TS-4);}
+  else if(t==='R'){cx.fillStyle='#5f5f5f';cx.beginPath();cx.moveTo(X+4,Y+26);cx.lineTo(X+16,Y+4);cx.lineTo(X+28,Y+26);cx.fill();}
+  else if(t==='g'&&s===0){cx.fillStyle='#86c063';cx.fillRect(X+8,Y+10,2,6);cx.fillRect(X+20,Y+18,2,6);}
+}
+function revDraw(g,X,Y){
+  if(g.dis==='r'){cx.fillStyle=COL.r;cx.fillRect(X,Y,TS,TS);cx.fillStyle='#b9b4a8';cx.beginPath();cx.ellipse(X+16,Y+16,11,9,0,0,7);cx.fill();cx.strokeStyle='#8f8a7e';cx.stroke();}
+  else{cx.fillStyle=g.dis==='D'?'#f3e3b5':(g.dis==='W'?'#d9d3c3':'#e0cfa6');cx.fillRect(X,Y,TS,TS);cx.fillStyle='rgba(0,0,0,.06)';cx.fillRect(X+4,Y+4,TS-8,TS-8);}
+}
+var LABELS=[['爺爺的工作室',5,18],['文具店',13,10],['漁具店',27,18],['阿美的攤子',35,11.6],['曬衣場',38,16.4],['風箏節草地',36,5.2],['南邊的橋',20,25.6],['消波塊（禁止進入）',3,3.5]];
+var anim={x:5,y:16};
+function draw(){
+  var vw=innerWidth,vh=innerHeight;
+  anim.x+=(S.px-anim.x)*0.35;anim.y+=(S.py-anim.y)*0.35;
+  cam.x=Math.max(0,Math.min(W*TS-vw,anim.x*TS+TS/2-vw/2));cam.y=Math.max(-40,Math.min(H*TS-vh+60,anim.y*TS+TS/2-vh/2));
+  if(W*TS<vw)cam.x=(W*TS-vw)/2;
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#1d2b3a';cx.fillRect(0,0,vw,vh);
+  cx.translate(-Math.round(cam.x),-Math.round(cam.y));
+  var x0=Math.max(0,Math.floor(cam.x/TS)),x1=Math.min(W-1,Math.ceil((cam.x+vw)/TS)),y0=Math.max(0,Math.floor(cam.y/TS)),y1=Math.min(H-1,Math.ceil((cam.y+vh)/TS));
+  for(var y=y0;y<=y1;y++)for(var x=x0;x<=x1;x++){var k=x+','+y,g=hidAt[k];if(g&&S.rev[k])revDraw(g,x*TS,y*TS);else tileDraw(M[y][x],x*TS,y*TS,x,y);}
+  cx.font='bold 13px sans-serif';cx.textAlign='center';
+  LABELS.forEach(function(l){var X=l[1]*TS,Y=l[2]*TS;var w=cx.measureText(l[0]).width+10;cx.fillStyle='rgba(255,250,238,.85)';cx.fillRect(X-w/2,Y-11,w,18);cx.fillStyle='#5a4020';cx.fillText(l[0],X,Y+3);});
+  cx.font='24px sans-serif';cx.textBaseline='middle';
+  OBJ0.forEach(function(o){cx.fillText(o.e,o.x*TS+16,o.y*TS+17);});
+  S.npcs.forEach(function(n){if(n.gone)return;cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(n.x*TS+16,n.y*TS+28,10,4,0,0,7);cx.fill();cx.font='24px sans-serif';cx.fillText(n.e,n.x*TS+16,n.y*TS+16);var nm=n.name;cx.font='bold 10px sans-serif';var nw=cx.measureText(nm).width+6;cx.fillStyle='rgba(255,255,255,.8)';cx.fillRect(n.x*TS+16-nw/2,n.y*TS+29,nw,12);cx.fillStyle='#333';cx.fillText(nm,n.x*TS+16,n.y*TS+35);cx.fillStyle='#000';
+    if(S.prom[n.id]&&!S.prom[n.id].kept){cx.font='14px sans-serif';cx.fillText('⏳',n.x*TS+26,n.y*TS-2);}});
+  // 玩家
+  var X=anim.x*TS,Y=anim.y*TS;cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(X+16,Y+28,10,4,0,0,7);cx.fill();
+  cx.fillStyle='#f0a93b';cx.beginPath();cx.arc(X+16,Y+18,10,0,7);cx.fill();cx.fillStyle='#ffe0b8';cx.beginPath();cx.arc(X+16,Y+10,7,0,7);cx.fill();
+  var f=DIRS[S.face];cx.fillStyle='#333';cx.beginPath();cx.arc(X+16+f[0]*3-2,Y+9+f[1]*2,1.4,0,7);cx.arc(X+16+f[0]*3+2,Y+9+f[1]*2,1.4,0,7);cx.fill();
+  if(S.kite){cx.font='16px sans-serif';cx.fillText('🪁',X+28,Y+2);}
+  cx.textBaseline='alphabetic';
+  requestAnimationFrame(draw);
+}
+
+// ===== 輸入 =====
+var KEY={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',w:'u',s:'d',a:'l',d:'r'};
+var held=null,holdT=null;
+window.addEventListener('keydown',function(e){
+  if(!$('start').classList.contains('hide')||S.ended)return;
+  if(KEY[e.key]){e.preventDefault();if(!dlg.classList.contains('hide'))return;step(KEY[e.key]);}
+  else if((e.key===' '||e.key==='Enter')&&dlg.classList.contains('hide')){e.preventDefault();interact();}
+});
+function bindPad(id,dir){var b=$(id);
+  var startH=function(e){e.preventDefault();if(S.busy)return;step(dir);clearInterval(holdT);holdT=setInterval(function(){if(!S.busy)step(dir);},170);};
+  var stopH=function(){clearInterval(holdT);};
+  b.addEventListener('touchstart',startH,{passive:false});b.addEventListener('mousedown',startH);
+  ['touchend','touchcancel','mouseup','mouseleave'].forEach(function(ev){b.addEventListener(ev,stopH);});
+}
+bindPad('pu','u');bindPad('pd','d');bindPad('pl','l');bindPad('pr','r');
+$('act').addEventListener('click',function(){interact();});
+
+// ===== 開始 =====
+async function start(){
+  reset();hud();anim.x=S.px;anim.y=S.py;$('start').classList.add('hide');$('promList').classList.add('hide');
+  S.busy=true;
+  await say('爺爺','骨架綁好了。棉紙、線、布條，拿齊了回這個工作檯，我們一起糊。');
+  await say('爺爺','文具店在這條街上。漁具店和曬衣場在河對面，要走南邊的橋。四點前到草地找林伯。');
+  S.talked.g=1;S.busy=false;
+}
+$('go').onclick=start;
+reset();hud();requestAnimationFrame(draw);
+
+// ===== 測試接口 =====
+function bfs(tx,ty){var prev={},q=[[S.px,S.py]],k0=S.px+','+S.py;prev[k0]=null;
+  while(q.length){var c=q.shift();if(c[0]===tx&&c[1]===ty)break;
+    for(var d in DIRS){var nx=c[0]+DIRS[d][0],ny=c[1]+DIRS[d][1],k=nx+','+ny;if(k in prev)continue;if(!canWalk(nx,ny)&&!(nx===tx&&ny===ty&&isHid(nx,ny)))continue;if(isHid(nx,ny)&&!S.rev[k]&&!(nx===tx&&ny===ty))continue;prev[k]=[c,d];q.push([nx,ny]);}}
+  var k1=tx+','+ty;if(!(k1 in prev))return null;var path=[],cur=k1;while(prev[cur]){path.unshift(prev[cur][1]);var p=prev[cur][0];cur=p[0]+','+p[1];}return path;}
+window.__GAME={
+  get S(){return S;},M:M,HID:HID,W:W,H:H,baseWalk:baseWalk,hidAt:hidAt,
+  setAuto:function(a){AUTO=a;},start:start,step:step,interact:interact,
+  face:function(f){S.face=f;},
+  walkTo:async function(tx,ty){for(var guard=0;guard<400;guard++){if(S.ended)return 'ended';if(S.px===tx&&S.py===ty)return 'ok';var p=bfs(tx,ty);if(!p)return 'nopath';var moved=await step(p[0]);if(!moved){revealAround();var p2=bfs(tx,ty);if(!p2||p2[0]===p[0])return 'blocked';}}return 'guard';},
+  talkTo:async function(id){var n=N(id);var adj=[[0,1,'u'],[0,-1,'d'],[1,0,'l'],[-1,0,'r']];for(var i=0;i<adj.length;i++){var a=adj[i];var x=n.x+a[0],y=n.y+a[1];if(canWalk(x,y)||(S.px===x&&S.py===y)){var r=await this.walkTo(x,y);if(S.ended)return 'ended';if(r==='ok'){S.face=a[2];await interact();return 'ok';}}}return 'nope';},
+  fmt:fmt
+};
+})();
+</script>
+</body>
+</html>
