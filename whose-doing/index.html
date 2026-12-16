@@ -43,6 +43,7 @@ tr.pick{cursor:pointer}tr.on td{background:#bfe6c8}tr.void td{color:#8396a5}
 .tag{display:inline-block;border-radius:8px;padding:1px 10px;font-size:15px;background:#e4f3fa}.tag.ok{background:#1f7a3d;color:#fff}.tag.weak{background:var(--mark)}.tag.none{background:var(--red);color:#fff}.tag.honest{background:#2a5f96;color:#fff}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;width:max-content;max-width:92vw;z-index:9}
 .hero{display:grid;grid-template-columns:repeat(3,1fr);max-width:420px;margin:10px auto 0}.hero svg{width:100%;height:auto}.hero div:nth-child(2){transform:translateY(-14px)}
+.guide{background:var(--ink);color:#fff;padding:12px 16px}.guide button{color:var(--ink)}.guide p{flex:1 1 240px;margin:0}
 @media(prefers-reduced-motion:reduce){.toy{transition:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';s.onload=function(){window.render&&render();};document.head.appendChild(s);"></script>
@@ -120,7 +121,7 @@ const TN={ok:'證據足夠',weak:'證據不夠',none:'證據有問題',honest:'�
 /* ===== 地基：存檔（每個分頁各自一份） ===== */
 const ld=k=>{try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}};
 const sv=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}};
-let MODE=ld('who-mode'),B=ld('who-board'),P=ld('who-card'),buf='',showQR=false,busy=false,T=null,sure=false;
+let MODE=ld('who-mode'),B=ld('who-board'),P=ld('who-card'),buf='',showQR=false,busy=false,T=null,sure=false,showHelp=false;
 (function(){const r=+(new URLSearchParams(location.search).get('room')||0);if(!validRoom(r))return;
  if(!P||P.room!==r)P=newCard(r);MODE='card';sv('who-mode',MODE);sv('who-card',P);})();
 function newCard(room){return{room,seat:-1,c:0,open:1,g:{}};}
@@ -136,7 +137,7 @@ const SIGN='<div class="sign">本遊戲由Peiching開發，角色與情境均為
 const btn=(a,t,c='',x='')=>`<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
 const pad=len=>`<div class="scr" aria-live="polite">${buf.padEnd(len,'＿')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(i=>btn('key:'+i,i)).join('')}${btn('key:x','清除')}${btn('key:0',0)}<span></span></div>`;
 /* ===== 入口 ===== */
-function render(){$.innerHTML=MODE==='board'?board():MODE==='card'?card():MODE==='teach'?teach():home();}
+function render(){$.innerHTML=MODE==='board'?guide()+board():MODE==='card'?card():MODE==='teach'?teach():home();}
 function home(){return`<div class="hero">${TOY.map(t=>`<div>${t}</div>`).join('')}</div>
 <h1>是誰的功勞</h1><p>紙蜻蜓飛得比上次久。是翅膀變長了，還是迴紋針變少了？每個人管一個地方，可是實驗次數要大家一起用。</p>
 <div class="card"><h3>2 到 4 人一組，大約 15 分鐘</h3><ul><li>一台平板當工作台，放在桌子中間。</li><li>每人再拿一台，當自己的材料卡。卡上的內容只能用說的。</li></ul>
@@ -144,6 +145,18 @@ ${btn('mode:board','這台當工作台','go')}${btn('mode:card','這台是我的
 function teach(){if(!T||T.step!=='ok')return`<div class="card"><h2>老師看答案</h2><p>${T&&T.step==='room'?'輸入房間碼':'輸入老師碼'}</p>${pad(4)}</div>${btn('home','回首頁')}`;
  const n=nOf(T.room);return`<h2>房間 ${T.room}，${n} 人組</h2>${CASES.map((C,c)=>`<div class="card"><h3>${C.n}（開卡碼 ${c?gate(T.room,c):'不用'}，目標 ${target(n,c)} ${C.u}）</h3><ul>${kn(n).map(k=>`<li>${owner(n,k)+1} 號 ${C.k[k].n}：${C.k[k].o.map((o,i)=>`${sym(T.room,c,k,i)} ${o}〔${codes(T.room,c)[k][i]}〕`).join('、')}。${C.nul.includes(k)?'沒有影響':c===2&&k<2?'有影響，而且要看'+C.k[1-k].n:'有影響'}</li>`).join('')}</ul><p>最好的組合：${kn(n).map(k=>C.k[k].o[best(n,c).s[k]]).join('＋')}</p><p>${C.why}</p></div>`).join('')}<p>簽名碼：${[...Array(n)].map((_,p)=>`${p+1} 號 ${signOf(T.room,p)}`).join('、')}</p>${btn('home','回首頁')}`;}
 /* ----- 工作台 ----- */
+function tip(){
+ if(!B)return'選這組的人數。工作台以外，每個人還要有一台自己的平板或手機。';
+ const n=nOf(B.room),C=CASES[B.c],left=C.tries[n]-(B.rows.length-1);
+ return{lobby:'每個人掃 QR code，選不一樣的號碼。都選好了，再按紅色按鈕。',
+  story:'請一個人把規則唸出來，大家都聽懂了再往下。',
+  intro:(B.c?'先在自己的卡上輸入下面的開卡碼，再':'在自己的卡上')+'猜一猜、看看設定碼。每個人都看完再開始實驗。',
+  lab:left?'先討論這次誰要改，改的人輸入自己卡上的設定碼，再按「做第 '+(B.rows.length+1)+' 次實驗」。':'次數用完了。看一看實驗紀錄，再按「開始下結論」。',
+  con:B.cur==null?'輪流點自己管的因素。每個人都寫好了，才能正式上場。':!B.sg?'這一步只有 '+(owner(n,B.cur)+1)+' 號能操作，簽名碼在他的卡上。':'先選一個結論，再點紀錄表裡的實驗當證據。再點一次就取消。',
+  fin:'用設定碼換成你們覺得最好的組合，再按「上場」。沒達標可以再調一次。',
+  res:'看看每一條結論的證據夠不夠，有疑問就回想那幾次實驗改了什麼。',
+  end:'遊戲結束了。看完結果，一起聊聊最下面的三個問題。'}[B.scr];}
+function guide(){return`<div class="card guide"><div class="row"><p><b>現在做什麼：</b>${tip()}</p>${btn('help',showHelp?'收起說明':'操作說明','',`aria-expanded="${showHelp}"`)}</div></div>${showHelp?`<div class="card" id="help"><h2>工作台操作說明</h2><div class="two"><div><h3>每張委託單的順序</h3><ol><li>看目標，在自己的卡上猜一猜。</li><li>討論這次要改哪裡，由管的人輸入兩位數設定碼。</li><li>按紅色按鈕做實驗，一起看紀錄。重複到次數用完，或大家覺得夠了。</li><li>每個人用三位數簽名碼，替自己的因素下結論、選證據。</li><li>調成最好的組合，正式上場。</li></ol></div><div><h3>畫面上的記號</h3><ul><li>● ▲ ■：設定的代號，意思寫在管的人卡上。</li><li>黃色格子：和前一次不一樣的地方。</li><li>紅色旗子：這張委託單的目標。</li><li>圓圈數字：第幾次實驗的結果。</li><li>作廢：材料用完或設定不能一起用，那次沒有成績。</li></ul></div></div><h3>遇到狀況</h3><ul><li>卡片關掉了或要換平板：按「📷 加入 QR」重新掃描，選回原本的號碼。</li><li>選錯號碼：在自己的卡片最下面按「選錯號碼了」，請老師輸入老師碼。</li><li>數字按錯：按「清除」。設定換錯了，就再輸入原本那個設定碼，實驗前都可以改。</li><li>工作台重新整理，進度還會在。把分頁關掉就沒有了。</li></ul>${btn('help','看完了，收起說明','alt')}</div>`:''}`;}
 const stage=(C,c,rows,tg,at,bad)=>{const mx=best(nOf(B.room),c).v*1.12,x=v=>6+Math.min(v/mx,1)*88;
  return`<div class="stage" role="img" aria-label="每次實驗的結果位置，紅線是目標"><div class="flag" style="left:${x(tg)}%"><b>目標 ${tg} ${C.u}</b></div>${rows.map((r,i)=>r.v==null?'':`<div class="dot" style="left:${x(r.v)}%">${i+1}</div>`).join('')}<div class="toy ${bad?'bad':''}" id="toy" data-x="${x(at||0)}" style="left:${x(at||0)}%">${TOY[c]}</div></div>`;};
 function tbl(c,n,rows,pick){const C=CASES[c],ks=kn(n);return`<table><thead><tr><th>第幾次</th>${ks.map(k=>`<th>${owner(n,k)+1} 號<br>${C.k[k].n}</th>`).join('')}<th>結果</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.v==null?'void':pick?'pick':''} ${pick&&pick.includes(i)?'on':''}" ${pick&&r.v!=null?`data-a="ev:${i}" tabindex="0" role="button"`:''}><td>${i+1}</td>${ks.map(k=>`<td class="${i&&rows[i-1].s[k]!==r.s[k]?'ch':''}">${sym(B.room,c,k,r.s[k])}</td>`).join('')}<td class="v">${r.v==null?'作廢':r.v+' '+C.u}</td></tr>`).join('')}</tbody></table>`;}
@@ -193,6 +206,7 @@ const ACT={
  n(n){let r;do r=(100+Math.floor(Math.random()*900))*10+ +n;while(!validRoom(r));B={room:r,scr:'lobby',log:[]};openCase(0);},
  again(){B=null;showQR=false;},
  qr(){showQR=!showQR;},
+ help(){showHelp=!showHelp;},
  scr(s){B.scr=s;showQR=false;},
  run(){const n=nOf(B.room);if(busy||B.rows.length>CASES[B.c].tries[n])return;sure=false;B.rows.push(shot(B.rows.length,B.rows.slice(1)));save();play();return 1;},
  conclude(){const left=CASES[B.c].tries[nOf(B.room)]-(B.rows.length-1);if(busy)return;if(left&&!sure){sure=true;return;}sure=false;B.scr='con';B.cur=null;},
@@ -221,7 +235,7 @@ function entered(v){
  const n=nOf(B.room),cd=codes(B.room,B.c);for(const k of kn(n)){const o=cd[k].indexOf(v);if(o>=0){if(B.set[k]===o)toast(`${CASES[B.c].k[k].n}本來就是 ${sym(B.room,B.c,k,o)}`);B.set[k]=o;return;}}
  toast('沒有這個設定碼，再看一次卡片');}
 function act(e){const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const[a,...r]=t.dataset.a.split(':');if(busy)return;
- if(a!=='key'){buf='';if(a!=='conclude')sure=false;}const top=!['key','ev','a','run','launch','qr','conclude','g'].includes(a);
+ if(a!=='key'){buf='';if(a!=='conclude')sure=false;}const top=!['key','ev','a','run','launch','qr','help','conclude','g'].includes(a);if(top)showHelp=false;
  if(!ACT[a](...r)){save();render();if(top)scrollTo(0,0);}}
 $.addEventListener('click',act);
 $.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-a]')){e.preventDefault();act(e);}});
