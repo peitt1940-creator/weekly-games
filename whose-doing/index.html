@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>是誰的功勞</title>
+<meta name="claude:search" content="2 到 4 人一組的教室合作遊戲。每人用自己的平板掌管一個因素，大家共用有限的實驗次數，一起找出紙蜻蜓、泡泡、水火箭表現變好是哪個因素造成的。關鍵字：控制變因、公平比較、資訊不對稱、QR code 加入。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+:root{color-scheme:light;--sky:#a9dcf2;--ink:#14304a;--red:#d9381e;--paper:#fff;--line:#14304a;--mark:#ffe066}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:17px/1.6 Huninn,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip}
+#app{max-width:1080px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:clamp(36px,9vw,52px);line-height:1.1;margin:0 0 8px}h2{font-size:26px;line-height:1.25;margin:0 0 8px}h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 10px}ul,ol{margin:0 0 10px;padding-left:1.4em}
+.card{background:var(--paper);border-radius:18px;padding:18px;margin:0 0 14px}
+.two{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+button{font:inherit;color:inherit;border:0;border-radius:14px;background:#e4f3fa;padding:10px 16px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid var(--mark);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);color:#fff;font-size:20px;width:100%;margin:4px 0 10px}
+.alt{background:var(--ink);color:#fff;font-size:20px;width:100%;margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.small{font-size:15px}.mut{color:#48637a}.sign{text-align:center;font-size:14px;margin-top:18px}
+.num{font-size:34px;letter-spacing:.06em;line-height:1.2}
+input{font:inherit;font-size:26px;width:100%;max-width:230px;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;text-align:center;letter-spacing:.15em}
+.qr{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.qr .box{background:#fff;width:230px;flex:none}.qr svg{display:block;width:100%;height:auto}.qr>div:last-child{flex:1 1 220px}.url{overflow-wrap:anywhere;font-size:15px}
+.stage{position:relative;height:190px;background:linear-gradient(#d8f1fb 0 76%,#7cb56a 76%);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.toy{position:absolute;bottom:40px;width:64px;height:64px;margin-left:-32px;transition:left 1.3s cubic-bezier(.3,.6,.4,1)}
+.toy.bad{transform:rotate(160deg)}
+.flag{position:absolute;bottom:24%;width:4px;height:112px;background:var(--red)}.flag b{position:absolute;top:0;right:4px;background:var(--red);color:#fff;font-size:14px;padding:1px 8px;white-space:nowrap;font-weight:400}
+.dot{position:absolute;bottom:12px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;border:2px solid var(--ink);font-size:13px;line-height:20px;text-align:center}
+.knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+.knob{background:#e4f3fa;border-radius:14px;padding:8px;text-align:center;line-height:1.35}.knob.ch{background:var(--mark)}.knob b{display:block;font-size:32px;line-height:1.2;font-weight:400}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:300px;margin:0 auto}.pad button{font-size:24px}
+.scr{font-size:34px;text-align:center;letter-spacing:.3em;min-height:54px}
+table{width:100%;border-collapse:collapse;text-align:center}th{font-weight:400;font-size:14px;line-height:1.3;padding:4px 2px;vertical-align:bottom}td{padding:7px 2px;border-top:2px solid #d5e8f2;font-size:20px}td.ch{background:var(--mark)}td.v{font-size:18px}
+tr.pick{cursor:pointer}tr.on td{background:#bfe6c8}tr.void td{color:#8396a5}
+.opt{display:flex;align-items:center;gap:12px;background:#e4f3fa;border-radius:14px;padding:10px 14px;margin-bottom:8px}.opt i{font-style:normal;font-size:30px}.opt span{flex:1}.opt .num{font-size:30px}
+.secret{background:var(--ink);color:#fff}
+.ans{display:block;width:100%;text-align:left;margin-bottom:8px}.ans.on{background:var(--ink);color:#fff}
+.tag{display:inline-block;border-radius:8px;padding:1px 10px;font-size:15px;background:#e4f3fa}.tag.ok{background:#1f7a3d;color:#fff}.tag.weak{background:var(--mark)}.tag.none{background:var(--red);color:#fff}.tag.honest{background:#2a5f96;color:#fff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;width:max-content;max-width:92vw;z-index:9}
+.hero{display:grid;grid-template-columns:repeat(3,1fr);max-width:420px;margin:10px auto 0}.hero svg{width:100%;height:auto}.hero div:nth-child(2){transform:translateY(-14px)}
+@media(prefers-reduced-motion:reduce){.toy{transition:none}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';s.onload=function(){window.render&&render();};document.head.appendChild(s);"></script>
+</head>
+<body>
+<main id="app"></main>
+<script>
+'use strict';
+/* ===== 工具箱：圖 ===== */
+const TOY=[
+'<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 30 6 14l4-8 22 18zM32 30l26-16-4-8-22 18z" fill="#fff" stroke="#14304a" stroke-width="3" stroke-linejoin="round"/><path d="M26 26h12l-2 28h-8z" fill="#f7a23b" stroke="#14304a" stroke-width="3" stroke-linejoin="round"/><path d="M29 46v12h6V46" fill="none" stroke="#14304a" stroke-width="3"/></svg>',
+'<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#e9f9ff" stroke="#14304a" stroke-width="3"/><path d="M14 30a19 19 0 0 1 14-16" fill="none" stroke="#ff8fb1" stroke-width="5" stroke-linecap="round"/><path d="M50 36a19 19 0 0 1-13 14" fill="none" stroke="#4fb8e0" stroke-width="5" stroke-linecap="round"/></svg>',
+'<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 32l10-5v10z" fill="#4fb8e0"/><path d="M16 22 6 10h14l8 10zM16 42 6 54h14l8-10z" fill="#d9381e" stroke="#14304a" stroke-width="3" stroke-linejoin="round"/><path d="M12 22h30q14 2 19 10-5 8-19 10H12z" fill="#fff" stroke="#14304a" stroke-width="3" stroke-linejoin="round"/><path d="M14 33h26v7H14z" fill="#4fb8e0"/></svg>'];
+/* ===== 工具箱：三張委託單 ===== */
+const CASES=[
+{n:'紙蜻蜓',ask:'科學社要在二樓走廊放紙蜻蜓，希望它在空中停久一點。',what:'停在空中',u:'秒',wob:0,th:.2,m:.2,tries:{2:5,3:4,4:5},
+ k:[{n:'翅膀長度',o:['短翅膀（5 公分）','長翅膀（9 公分）'],st:0,note:()=>'上一組說長翅膀很厲害，可是他們那次連紙也一起換了。'},
+    {n:'迴紋針',o:['夾 3 個','夾 1 個'],st:0,note:()=>'夾 1 個或 3 個，紙蜻蜓都轉得起來。'},
+    {n:'翅膀顏色',o:['白色','藍色'],st:0,note:()=>'有人說藍色的比較會飛。他只試過一次。'},
+    {n:'紙的厚度',o:['卡紙','影印紙'],st:0,fix:1,note:()=>'卡紙比影印紙重很多，你拿在手上就感覺得到。'}],
+ val:s=>1.2+s[0]+.5*s[1]+.4*s[3],bad:()=>'',nul:[2],
+ why:'長翅膀會擋住比較多空氣，落得比較慢。迴紋針多、紙又厚，整架變重，就掉得快。顏色不影響空氣。'},
+{n:'泡泡水',ask:'園遊會的泡泡攤想要一種撐得久的泡泡。',what:'泡泡撐了',u:'秒',wob:1.2,th:3,m:3,tries:{2:6,3:5,4:6},
+ k:[{n:'甘油',o:['不加','加 2 匙'],st:0,note:n=>`甘油剩不多，實驗時最多只能「加」${n===3?3:4} 次。超過就沒得加，那次會作廢。`},
+    {n:'洗碗精顏色',o:['綠色','黃色'],st:0,note:()=>'隔壁攤說黃色的比較好。他們換成黃色那天，剛好也加了甘油。'},
+    {n:'空氣',o:['開除濕機','旁邊掛濕毛巾'],st:0,note:()=>'你昨天把同一組設定做了兩次，一次 8 秒多，一次 9 秒多。什麼都沒改，秒數也會差一點。'},
+    {n:'泡泡停的地方',o:['乾手套','沾濕的盤子'],st:0,fix:0,note:()=>'開除濕機的時候不能用沾濕的盤子，盤子一下就乾了，那次會作廢。'}],
+ val:s=>8+12*s[0]+8*s[2]+6*s[3],
+ bad:(s,use,n)=>s[3]&&!s[2]?'除濕機把盤子吹乾了':use(0,1)>(n===3?3:4)?'甘油用完了':'',nul:[1],
+ why:'泡泡會破，常常是因為水分跑掉。甘油和潮濕的空氣都能讓水分慢一點跑掉，碰到濕的表面也比較不容易破。洗碗精的顏色沒有幫忙。'},
+{n:'迷你水火箭',ask:'校慶開幕要射水火箭，越遠越好。',what:'飛了',u:'公尺',wob:.8,th:2.5,m:3,dep:1,tries:{2:7,3:6,4:7},
+ k:[{n:'水量',o:['快裝滿','裝三分之一','裝一點點'],st:0,note:()=>'上一組從頭到尾都把水裝到快滿，沒有試過別的。'},
+    {n:'打氣',o:['打 5 下','打 10 下'],st:0,note:()=>'打 10 下要用厚瓶子，實驗時最多只能用 4 次，超過就作廢。還有，上一組留話說：「打幾下都一樣。」'},
+    {n:'尾翼',o:['沒有尾翼','3 片尾翼'],st:0,note:()=>'沒有尾翼的火箭會在空中亂轉，不過還是量得到距離。'},
+    {n:'瓶身貼紙',o:['星星貼紙','恐龍貼紙'],st:0,fix:0,note:()=>'大家都想貼恐龍，說看起來比較快。沒有人量過。'}],
+ val:s=>[[4,4.4],[14,24],[10,17]][s[0]][s[1]]+5*s[2],
+ bad:(s,use)=>use(1,1)>4?'厚瓶子用完了':'',nul:[3],
+ why:'火箭靠瓶子裡壓縮的空氣把水推出去。水裝太滿，留給空氣的位置就很小，打再多下也推不遠。所以打氣有沒有用，要看水量。'}];
+const SYM=['●','▲','■'];
+const ANS=[['yes','有影響'],['no','沒有影響'],['dep','要看別的因素怎麼設定'],['unsure','還不能確定']];
+/* ===== 守門：種子、代碼、規則 ===== */
+function rng(...a){let h=2166136261;for(const c of a.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}
+ return()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function shuf(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const nOf=room=>room%10, validRoom=r=>r>=1000&&r<=9999&&[2,3,4].includes(r%10);
+const kn=n=>n===3?[0,1,2]:[0,1,2,3];
+const owner=(n,k)=>n===2?(k<2?0:1):k;
+const sym=(room,c,k,o)=>shuf(SYM.slice(0,CASES[c].k[k].o.length),rng(room,c,k,'s'))[o];
+function codes(room,c){const p=shuf([...Array(90)].map((_,i)=>i+10),rng(room,c,'c'));let i=0;return CASES[c].k.map(k=>k.o.map(()=>p[i++]));}
+const signOf=(room,p)=>shuf([...Array(800)].map((_,i)=>i+110),rng(room,'sign'))[p];
+const gate=(room,c)=>Math.floor(rng(room,'gate',c)()*90)+10;
+const startSet=(n,c)=>CASES[c].k.map((k,i)=>n===3&&i===3?k.fix:k.st);
+const r1=x=>Math.round(x*10)/10;
+function best(n,c){const C=CASES[c];let b=-1,bs=null;const go=(s,i)=>{if(i===4){if(C.bad(s,()=>0,n))return;const v=C.val(s);if(v>b){b=v;bs=s;}return;}
+ const os=n===3&&i===3?[C.k[3].fix]:C.k[i].o.map((_,j)=>j);os.forEach(o=>go([...s,o],i+1));};go([],0);return{v:b,s:bs};}
+const target=(n,c)=>r1(best(n,c).v-CASES[c].m);
+function measure(room,c,s,i){const C=CASES[c];return r1(C.val(s)+(rng(room,c,i,'w')()*2-1)*C.wob);}
+const diffs=(a,b)=>a.map((x,i)=>x!==b[i]?i:-1).filter(i=>i>=0);
+function judge(c,k,con,rows){
+ const C=CASES[c],nm=C.k[k].n,f=x=>x+' '+C.u;
+ if(con.a==='unsure')return{t:'honest',m:'證據不夠時先寫「還不能確定」，這樣寫沒有錯。'};
+ const ev=con.ev.slice().sort((a,b)=>a-b),pairs=[];
+ ev.forEach((i,x)=>ev.slice(x+1).forEach(j=>{const d=diffs(rows[i].s,rows[j].s);if(d.length===1&&d[0]===k){const up=rows[j].s[k]>rows[i].s[k];
+  pairs.push({i,j,lo:Math.min(rows[i].s[k],rows[j].s[k]),hi:Math.max(rows[i].s[k],rows[j].s[k]),d:r1(up?rows[j].v-rows[i].v:rows[i].v-rows[j].v)});}}));
+ if(!pairs.length){const[i,j]=ev,d=diffs(rows[i].s,rows[j].s);
+  if(!d.includes(k))return{t:'none',m:`第 ${i+1} 次和第 ${j+1} 次的${nm}一樣，看不出${nm}有沒有影響。`};
+  return{t:'none',m:`第 ${i+1} 次和第 ${j+1} 次除了${nm}，${d.filter(x=>x!==k).map(x=>C.k[x].n).join('、')}也改了，分不出是誰的功勞。`};}
+ const p=pairs.slice().sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0],g=Math.abs(p.d),w=`第 ${p.i+1} 次和第 ${p.j+1} 次只改了${nm}，差 ${f(g)}`;
+ if(con.a==='yes')return g>C.th?{t:'ok',m:w+'。'+(c===2&&k===1?'不過水快裝滿時幾乎沒差，寫「要看別的因素」會更準。':'')}:{t:'weak',m:w+(C.wob?'。什麼都沒改也可能差這麼多，還看不出影響。':'，看不出影響。')};
+ if(con.a==='no'){if(g>C.th)return{t:'none',m:w+'，這樣看起來是有影響的。'};
+  return C.nul.includes(k)?{t:'ok',m:w+(g?'，重做一次也會有這種小差別。':'。')}:{t:'weak',m:w+'。那兩次水都快裝滿，換一個水量再比，結果就不一樣了。'};}
+ for(const a of pairs)for(const b of pairs)if(a!==b&&a.lo===b.lo&&a.hi===b.hi&&Math.abs(a.d-b.d)>4)return{t:'ok',m:`同樣改${nm}，一組差 ${f(Math.abs(a.d))}，另一組差 ${f(Math.abs(b.d))}。有兩組比較才看得出來。`};
+ return{t:'weak',m:pairs.length<2?'要說「看別的因素」，需要兩組公平的比較，這裡只有一組。':'兩組比較的差距差不多，看不出和別的因素有關。'};}
+const TN={ok:'證據足夠',weak:'證據不夠',none:'證據有問題',honest:'老實說不知道'};
+/* ===== 地基：存檔（每個分頁各自一份） ===== */
+const ld=k=>{try{return JSON.parse(sessionStorage.getItem(k));}catch(e){return null;}};
+const sv=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+let MODE=ld('who-mode'),B=ld('who-board'),P=ld('who-card'),buf='',showQR=false,busy=false,T=null,sure=false;
+(function(){const r=+(new URLSearchParams(location.search).get('room')||0);if(!validRoom(r))return;
+ if(!P||P.room!==r)P=newCard(r);MODE='card';sv('who-mode',MODE);sv('who-card',P);})();
+function newCard(room){return{room,seat:-1,c:0,open:1,g:{}};}
+const $=document.getElementById('app'),save=()=>{sv('who-mode',MODE);sv('who-board',B);sv('who-card',P);};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){document.querySelectorAll('.toast').forEach(e=>e.remove());const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3200);}
+/* ===== 工具箱：QR code ===== */
+const PAGES='https://peitt1940-creator.github.io/weekly-games/whose-doing/';
+const joinURL=room=>(/^https?:$/.test(location.protocol)&&!/claude/.test(location.host)?location.origin+location.pathname:PAGES)+'?room='+room;
+function qrBlock(room){const u=joinURL(room);let q;try{const z=qrcode(0,'M');z.addData(u);z.make();q=z.createSvgTag({cellSize:6,margin:2,scalable:true});}catch(e){q='<p class="small">QR code 產生失敗，請改用網址。</p>';}
+ return`<div class="qr"><div class="box">${q}</div><div><p>用自己的平板或手機掃描，選自己的號碼。</p><p>不能掃描就打開這個網址，再輸入房間碼：</p><p class="url">${esc(u.split('?')[0])}</p><p>房間碼</p><p class="num">${room}</p></div></div>`;}
+const SIGN='<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>';
+const btn=(a,t,c='',x='')=>`<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
+const pad=len=>`<div class="scr" aria-live="polite">${buf.padEnd(len,'＿')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(i=>btn('key:'+i,i)).join('')}${btn('key:x','清除')}${btn('key:0',0)}<span></span></div>`;
+/* ===== 入口 ===== */
+function render(){$.innerHTML=MODE==='board'?board():MODE==='card'?card():MODE==='teach'?teach():home();}
+function home(){return`<div class="hero">${TOY.map(t=>`<div>${t}</div>`).join('')}</div>
+<h1>是誰的功勞</h1><p>紙蜻蜓飛得比上次久。是翅膀變長了，還是迴紋針變少了？每個人管一個地方，可是實驗次數要大家一起用。</p>
+<div class="card"><h3>2 到 4 人一組，大約 15 分鐘</h3><ul><li>一台平板當工作台，放在桌子中間。</li><li>每人再拿一台，當自己的材料卡。卡上的內容只能用說的。</li></ul>
+${btn('mode:board','這台當工作台','go')}${btn('mode:card','這台是我的材料卡','alt')}</div>${SIGN}<p style="text-align:center">${btn('mode:teach','老師看答案','small')}</p>`;}
+function teach(){if(!T||T.step!=='ok')return`<div class="card"><h2>老師看答案</h2><p>${T&&T.step==='room'?'輸入房間碼':'輸入老師碼'}</p>${pad(4)}</div>${btn('home','回首頁')}`;
+ const n=nOf(T.room);return`<h2>房間 ${T.room}，${n} 人組</h2>${CASES.map((C,c)=>`<div class="card"><h3>${C.n}（開卡碼 ${c?gate(T.room,c):'不用'}，目標 ${target(n,c)} ${C.u}）</h3><ul>${kn(n).map(k=>`<li>${owner(n,k)+1} 號 ${C.k[k].n}：${C.k[k].o.map((o,i)=>`${sym(T.room,c,k,i)} ${o}〔${codes(T.room,c)[k][i]}〕`).join('、')}。${C.nul.includes(k)?'沒有影響':c===2&&k<2?'有影響，而且要看'+C.k[1-k].n:'有影響'}</li>`).join('')}</ul><p>最好的組合：${kn(n).map(k=>C.k[k].o[best(n,c).s[k]]).join('＋')}</p><p>${C.why}</p></div>`).join('')}<p>簽名碼：${[...Array(n)].map((_,p)=>`${p+1} 號 ${signOf(T.room,p)}`).join('、')}</p>${btn('home','回首頁')}`;}
+/* ----- 工作台 ----- */
+const stage=(C,c,rows,tg,at,bad)=>{const mx=best(nOf(B.room),c).v*1.12,x=v=>6+Math.min(v/mx,1)*88;
+ return`<div class="stage" role="img" aria-label="每次實驗的結果位置，紅線是目標"><div class="flag" style="left:${x(tg)}%"><b>目標 ${tg} ${C.u}</b></div>${rows.map((r,i)=>r.v==null?'':`<div class="dot" style="left:${x(r.v)}%">${i+1}</div>`).join('')}<div class="toy ${bad?'bad':''}" id="toy" data-x="${x(at||0)}" style="left:${x(at||0)}%">${TOY[c]}</div></div>`;};
+function tbl(c,n,rows,pick){const C=CASES[c],ks=kn(n);return`<table><thead><tr><th>第幾次</th>${ks.map(k=>`<th>${owner(n,k)+1} 號<br>${C.k[k].n}</th>`).join('')}<th>結果</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.v==null?'void':pick?'pick':''} ${pick&&pick.includes(i)?'on':''}" ${pick&&r.v!=null?`data-a="ev:${i}" tabindex="0" role="button"`:''}><td>${i+1}</td>${ks.map(k=>`<td class="${i&&rows[i-1].s[k]!==r.s[k]?'ch':''}">${sym(B.room,c,k,r.s[k])}</td>`).join('')}<td class="v">${r.v==null?'作廢':r.v+' '+C.u}</td></tr>`).join('')}</tbody></table>`;}
+function knobs(c,n){const last=B.rows[B.rows.length-1].s;return`<div class="knobs">${kn(n).map(k=>`<div class="knob ${last[k]!==B.set[k]?'ch':''}">${owner(n,k)+1} 號<br>${CASES[c].k[k].n}<b>${sym(B.room,c,k,B.set[k])}</b></div>`).join('')}</div>`;}
+function qrBar(){return`<div class="row" style="justify-content:space-between;margin-bottom:10px"><span>房間 ${B.room}</span>${btn('qr',showQR?'收起 QR':'📷 加入 QR')}</div>${showQR?`<div class="card">${qrBlock(B.room)}</div>`:''}`;}
+function board(){
+ if(!B)return`<h2>你們這組有幾個人？</h2><div class="card">${[2,3,4].map(n=>btn('n:'+n,n+' 個人','alt')).join('')}</div>${btn('home','回首頁')}`;
+ const n=nOf(B.room),c=B.c,C=CASES[c];
+ if(B.scr==='lobby')return`<h2>每個人都來拿材料卡</h2><div class="card">${qrBlock(B.room)}</div>${btn('scr:story','大家都選好號碼了','go')}${btn('again','重新選人數')}`;
+ if(B.scr==='story')return qrBar()+`<div class="card"><h2>試飛小組的規則</h2><ul><li>每個人管自己的因素。工作台只看得到 ● ▲ ■，代表什麼要問管的人。</li><li>想換設定，就把自己卡上的兩位數設定碼輸入工作台。</li><li>實驗次數是全隊共用的，用完就沒有了。</li><li>卡上有一段話只有你看得到。覺得有用就說出來。</li><li>最後每個人要替自己的因素下結論，還要指出是哪幾次實驗告訴你的。</li></ul></div>${btn('scr:intro','看第一張委託單','go')}`;
+ if(B.scr==='intro')return qrBar()+`<div class="card"><div style="width:110px;margin:0 auto">${TOY[c]}</div><h2>委託單 ${c+1}：${C.n}</h2><p>${C.ask}</p><p>目標：${C.what} <b>${target(n,c)} ${C.u}</b> 以上。你們可以做 <b>${C.tries[n]} 次</b>實驗。</p>${c?`<p>請大家在自己的卡上輸入開卡碼：</p><p class="num">${gate(B.room,c)}</p>`:'<p>先在自己的卡上猜一猜，設定碼才會出現。</p>'}</div>${btn('scr:lab','開始實驗','go')}${c===2?btn('end','時間不夠了，直接看結果'):''}`;
+ if(B.scr==='lab'){const left=C.tries[n]-(B.rows.length-1),lr=B.rows[B.rows.length-1];
+  return qrBar()+`<h2>${C.n}：還可以做 ${left} 次實驗</h2><div class="two"><div><div class="card">${stage(C,c,B.rows,target(n,c),lr.v,lr.v==null)}${lr.why?`<p><b>第 ${B.rows.length} 次作廢：${lr.why}。</b></p>`:''}${knobs(c,n)}${left?btn('run',`做第 ${B.rows.length+1} 次實驗`,'go',busy?'disabled':''):''}${btn('conclude',left?(sure?`真的不做了？剩 ${left} 次會放棄，再按一次`:'夠了，開始下結論'):'次數用完了，開始下結論',left?'':'go',busy?'disabled':'')}</div><div class="card"><h3>實驗紀錄</h3>${tbl(c,n,B.rows)}<p class="small mut">第 1 次是上一組留下來的。黃色是和前一次不一樣的地方。</p></div></div><div class="card"><h3>換設定：輸入自己的設定碼</h3>${pad(2)}</div></div>`;}
+ if(B.scr==='con'){const k=B.cur;
+  if(k==null){const all=kn(n).every(i=>B.con[i]);return qrBar()+`<h2>每個人替自己的因素下結論</h2><div class="card">${kn(n).map(i=>btn('cur:'+i,`${owner(n,i)+1} 號，${C.k[i].n}${B.con[i]?'：'+ANS.find(a=>a[0]===B.con[i].a)[1]:'：還沒寫'}`,'ans'+(B.con[i]?' on':''))).join('')}</div>${btn('scr:fin','寫好了，正式上場','go',all?'':'disabled')}<div class="card">${tbl(c,n,B.rows)}</div>`;}
+  if(!B.sg)return`<div class="card"><h2>把工作台交給 ${owner(n,k)+1} 號</h2><p>輸入卡上的三位數簽名碼，替「${C.k[k].n}」下結論。</p>${pad(3)}</div>${btn('cur:x','回上一頁')}`;
+  const d=B.dr,need=d.a==='dep'?3:2,ok=d.a==='unsure'||(d.a&&(d.a==='dep'?d.ev.length>=3:d.ev.length===2));
+  return`<h2>${owner(n,k)+1} 號：「${C.k[k].n}」和結果有關嗎？</h2><div class="two"><div class="card">${ANS.filter(a=>a[0]!=='dep'||C.dep).map(a=>btn('a:'+a[0],a[1],'ans'+(d.a===a[0]?' on':''))).join('')}</div><div class="card"><h3>${!d.a?'先選一個結論':d.a==='unsure'?'不用選證據':d.a==='dep'?'點選 3 到 4 次實驗當證據':'點選 2 次實驗當證據'}</h3>${tbl(c,n,B.rows,d.a&&d.a!=='unsure'?d.ev:null)}</div></div>${btn('sign',ok?'就這樣寫':`還要選證據（${d.ev.length}／${need}）`,'go',ok?'':'disabled')}${btn('cur:x','先不寫')}`;}
+ if(B.scr==='fin'){const F=B.fin;return qrBar()+`<h2>正式上場</h2><div class="two"><div class="card">${stage(C,c,[],target(n,c),F?F.v:0,F&&F.v==null)}${knobs(c,n)}${F?`<p><b>${F.v==null?F.why+'，這次沒有成績。':`${C.what} ${F.v} ${C.u}，`+(F.ok?'達到目標！':'還差一點。')}</b></p>`:'<p>把設定調成你們覺得最好的組合。這次不算材料。</p>'}${F&&(F.ok||B.ft>1)?btn('settle','看大家的結論','go',busy?'disabled':''):btn('launch',F?'調整好了，再試最後一次':'上場！','go',busy?'disabled':'')}</div><div class="card"><h3>換設定</h3>${pad(2)}<h3 style="margin-top:14px">實驗紀錄</h3>${tbl(c,n,B.rows)}</div></div>`;}
+ if(B.scr==='res'){const L=B.log[c];return qrBar()+`<h2>${C.n}：${L.ok?'交貨了':'這張沒有達到目標'}</h2><div class="card">${L.con.map(x=>`<p><span class="tag ${x.t}">${TN[x.t]}</span> ${owner(n,x.k)+1} 號說${C.k[x.k].n}「${ANS.find(a=>a[0]===x.a)[1]}」。<br>${x.m}</p>`).join('')}</div><div class="card"><h3>為什麼會這樣</h3><p>${C.why}</p><p class="small mut">秒數和距離是遊戲算出來的，真的動手做會不一樣。</p></div>${c<2?btn('next','下一張委託單','go'):btn('end','看全部的結果','go')}`;}
+ return ending(n);}
+function ending(n){const L=B.log,ok=L.filter(x=>x.ok).length,al=L.flatMap(x=>x.con),cnt=t=>al.filter(x=>x.t===t).length,multi=L.reduce((a,x)=>a+x.multi,0);
+ const head=ok===L.length?`${ok} 張委託單都交貨了`:ok?`交出 ${ok} 張，有 ${L.length-ok} 張沒過`:'這次都沒有達到目標';
+ const txt=ok===L.length?(cnt('ok')===al.length?'科學社把你們的紀錄表影印了一份貼在門口。每一條結論都找得到是哪幾次實驗說的。':'東西都飛得很好。只是委託人問起「是誰的功勞」，有幾個地方你們還答不出來。'):cnt('ok')>=al.length/2?'成績沒有全部過關，可是你們的紀錄寫得很清楚，下一組可以接著做。':'委託人說下星期再來。紀錄表還在，想想看下次第一個實驗要改什麼。';
+ return`<div class="hero">${TOY.map(t=>`<div>${t}</div>`).join('')}</div><h1>${head}</h1><p>${txt}</p><div class="card"><ul><li>證據足夠的結論：${cnt('ok')} 條（全部 ${al.length} 條）</li><li>老實寫「還不能確定」：${cnt('honest')} 條</li><li>證據不夠或有問題：${cnt('weak')+cnt('none')} 條</li><li>一次改兩個以上的實驗：${multi} 次</li><li>作廢的實驗：${L.reduce((a,x)=>a+x.vo,0)} 次</li></ul></div>
+<div class="card"><h2>一起聊聊</h2><ol><li>有沒有哪一次，你很想先試自己的，結果等了別人？那時候心裡在想什麼？</li><li>卡上只有你看得到的那段話，你什麼時候說出來的？</li><li>小組作業得到稱讚的時候，分得出是誰的功勞嗎？需要分出來嗎？</li></ol></div>${btn('again','換一個房間再玩一次','alt')}`;}
+/* ----- 材料卡 ----- */
+function card(){
+ if(!P)return`<div class="card"><h2>輸入工作台上的房間碼</h2>${pad(4)}</div>${btn('home','回首頁')}`;
+ const n=nOf(P.room);
+ if(P.seat<0)return`<h2>房間 ${P.room}，你是幾號？</h2><div class="card"><p>先和組員講好，一個號碼只能一個人選。選了就不能換。</p>${[...Array(n)].map((_,i)=>btn('seat:'+i,(i+1)+' 號','alt')).join('')}</div>${btn('noroom','房間碼不對')}`;
+ const c=P.c,C=CASES[c],ks=kn(n).filter(k=>owner(n,k)===P.seat),cd=codes(P.room,c),done=ks.every(k=>P.g[c+'-'+k]!=null);
+ const tabs=`<div class="row" style="margin-bottom:12px"><b>${P.seat+1} 號</b>${CASES.map((x,i)=>i<P.open?btn('tab:'+i,x.n,i===c?'tabon':'',i===c?'style="background:#14304a;color:#fff"':''):'').join('')}</div>`;
+ return tabs+ks.map(k=>{const K=C.k[k],g=P.g[c+'-'+k];
+  if(g==null)return`<div class="card"><h2>你管的是「${K.n}」</h2><p>${K.o.join('、')}。你猜換了以後，結果會不一樣嗎？</p>${btn(`g:${k}:1`,'會不一樣','ans')}${btn(`g:${k}:0`,'應該沒差','ans')}</div>`;
+  return`<div class="card"><h2>${K.n}</h2>${K.o.map((o,i)=>`<div class="opt"><i>${sym(P.room,c,k,i)}</i><span>${o}</span><span class="num" style="flex:none">${cd[k][i]}</span></div>`).join('')}<p class="small mut">右邊是設定碼。一開始你猜：${g?'會不一樣':'應該沒差'}。</p></div><div class="card secret"><p class="small">只有你的卡上有寫</p><p style="margin:0">${K.note(n)}</p></div>`;}).join('')
+ +(done?`<div class="card"><p>下結論時用的簽名碼</p><p class="num">${signOf(P.room,P.seat)}</p></div>`:'')
+ +(P.open<3&&done&&c===P.open-1?`<div class="card"><h3>下一張委託單</h3><p>做完這張，工作台會出現開卡碼。</p>${pad(2)}</div>`:'')
+ +(P.rs?`<div class="card"><p>要換號碼，請老師輸入老師碼</p>${pad(4)}</div>`:`<p style="text-align:center">${btn('rs','選錯號碼了','small')}</p>`);}
+/* ===== 守門：動作 ===== */
+function openCase(c){B.c=c;B.set=startSet(nOf(B.room),c);B.rows=[{s:B.set.slice(),v:measure(B.room,c,B.set,0)}];B.con={};B.cur=null;B.fin=null;B.ft=0;}
+function play(v){busy=true;render();const t=document.getElementById('toy'),x=t.dataset.x;t.style.transition='none';t.style.left='6%';t.offsetWidth;t.style.transition='';t.style.left=x+'%';setTimeout(()=>{busy=false;render();},1400);}
+function shot(i,rows){const c=B.c,n=nOf(B.room),s=B.set.slice(),use=(k,o)=>rows?rows.filter(r=>r.s[k]===o).length+(s[k]===o?1:0):0,why=CASES[c].bad(s,use,n);return{s,v:why?null:measure(B.room,c,s,i),why};}
+const ACT={
+ home(){MODE=null;T=null;},
+ mode(m){MODE=m;if(m==='card'&&P&&P.seat<0)P=null;T=null;},
+ n(n){let r;do r=(100+Math.floor(Math.random()*900))*10+ +n;while(!validRoom(r));B={room:r,scr:'lobby',log:[]};openCase(0);},
+ again(){B=null;showQR=false;},
+ qr(){showQR=!showQR;},
+ scr(s){B.scr=s;showQR=false;},
+ run(){const n=nOf(B.room);if(busy||B.rows.length>CASES[B.c].tries[n])return;sure=false;B.rows.push(shot(B.rows.length,B.rows.slice(1)));save();play();return 1;},
+ conclude(){const left=CASES[B.c].tries[nOf(B.room)]-(B.rows.length-1);if(busy)return;if(left&&!sure){sure=true;return;}sure=false;B.scr='con';B.cur=null;},
+ cur(k){B.cur=k==='x'?null:+k;B.sg=false;B.dr={a:'',ev:[]};},
+ a(v){B.dr={a:v,ev:v==='unsure'?[]:B.dr.ev.slice(0,v==='dep'?4:2)};},
+ ev(i){i=+i;const e=B.dr.ev,m=B.dr.a==='dep'?4:2;if(e.includes(i))e.splice(e.indexOf(i),1);else{if(e.length>=m)e.shift();e.push(i);}},
+ sign(){B.con[B.cur]=B.dr;B.cur=null;B.sg=false;},
+ launch(){if(busy)return;const f=shot(90+B.ft);B.ft++;f.ok=f.v!=null&&f.v>=target(nOf(B.room),B.c);B.fin=f;save();play();return 1;},
+ settle(){const c=B.c,n=nOf(B.room),R=B.rows;B.log[c]={ok:B.fin.ok,con:kn(n).map(k=>({k,a:B.con[k].a,...judge(c,k,B.con[k],R)})),multi:R.filter((r,i)=>i&&diffs(r.s,R[i-1].s).length>1).length,vo:R.filter(r=>r.v==null).length};B.scr='res';},
+ next(){openCase(B.c+1);B.scr='intro';},
+ end(){B.scr='end';},
+ noroom(){P=null;},
+ seat(i){P.seat=+i;},
+ tab(i){P.c=+i;},
+ g(k,v){P.g[P.c+'-'+k]=+v;},
+ rs(){P.rs=1;},
+ key(d){if(d==='x'){buf='';return;}buf+=d;const L=MODE==='teach'?4:MODE==='card'?(!P||P.rs?4:2):B.scr==='con'?3:2;if(buf.length<L)return;const v=+buf;buf='';entered(v);}
+};
+function entered(v){
+ if(MODE==='teach'){if(!T){v===1010?T={step:'room'}:toast('老師碼不對');}else validRoom(v)?T={step:'ok',room:v}:toast('找不到這個房間碼');return;}
+ if(MODE==='card'){
+  if(!P){validRoom(v)?P=newCard(v):toast('找不到這個房間碼，再看一次工作台');return;}
+  if(P.rs){if(v===1010)P=newCard(P.room);else{P.rs=0;toast('老師碼不對');}return;}
+  if(v===gate(P.room,P.open)){P.c=P.open;P.open++;scrollTo(0,0);}else toast('開卡碼不對，再看一次工作台');return;}
+ if(B.scr==='con'){v===signOf(B.room,owner(nOf(B.room),B.cur))?B.sg=true:toast('簽名碼不對，要用自己卡上的');return;}
+ const n=nOf(B.room),cd=codes(B.room,B.c);for(const k of kn(n)){const o=cd[k].indexOf(v);if(o>=0){if(B.set[k]===o)toast(`${CASES[B.c].k[k].n}本來就是 ${sym(B.room,B.c,k,o)}`);B.set[k]=o;return;}}
+ toast('沒有這個設定碼，再看一次卡片');}
+function act(e){const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const[a,...r]=t.dataset.a.split(':');if(busy)return;
+ if(a!=='key'){buf='';if(a!=='conclude')sure=false;}const top=!['key','ev','a','run','launch','qr','conclude','g'].includes(a);
+ if(!ACT[a](...r)){save();render();if(top)scrollTo(0,0);}}
+$.addEventListener('click',act);
+$.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-a]')){e.preventDefault();act(e);}});
+document.addEventListener('keydown',e=>{if(/^[0-9]$/.test(e.key)&&document.querySelector('.pad')&&!busy){ACT.key(e.key);save();render();}});
+window.render=render;
+window.__GAME={CASES,codes,signOf,gate,best,target,judge,kn,owner,measure,startSet,diffs,get B(){return B;},get P(){return P;}};
+render();
+</script>
+</body>
+</html>
