@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>鏡子洞穴</title>
-<meta name="claude:search" content="一款單人光線反射益智遊戲：轉動或擺放鏡子，讓手電筒的光在洞穴格子裡轉彎，照亮每一顆礦石、避開睡覺的蝙蝠。七個關卡，深色洞穴配發光光束，按開燈才會看到光走的路線。類似雷射鏡子解謎、光路反射謎題。">
+<meta name="claude:search" content="一款單人光線反射益智遊戲：轉動或擺放鏡子，讓手電筒的光在洞穴格子裡轉彎，照亮每一顆礦石、避開睡覺的蝙蝠，還有固定鏡子、水窪、紅色玻璃紙、兩支手電筒等條件。十二個關卡，深色洞穴配發光光束，按開燈才會看到光走的路線。類似雷射鏡子解謎、光路反射謎題。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -50,6 +50,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .btns .main{grid-column:1/-1;font-size:19px;min-height:54px}
 .legend{font-size:14px;color:var(--mute);background:#2a1f2e;border-radius:12px;padding:8px 12px}
 .legend div{margin:2px 0}
+#cv{width:auto;height:auto}
 /* modal */
 .modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .modal.on{display:flex}
@@ -74,14 +75,14 @@ td,th{padding:6px 8px;border-bottom:1px solid #4a3a52;text-align:left;font-size:
       <div class="how">
         <ol style="margin:0;padding-left:1.3em">
           <li>點一下鏡子，它會換一個斜的方向。</li>
-          <li>有些洞穴可以自己在空地放鏡子，數量有限。</li>
+          <li>有些洞穴可以自己在空地放鏡子，數量有限。後面的洞會出現固定鏡子、水窪、紅色玻璃紙和兩支手電筒。</li>
           <li>想好了再按「開燈」，看光走到哪裡。每顆礦石都亮、蝙蝠沒被照到，就過關。</li>
         </ol>
       </div>
       <button class="main" id="goMap" style="font-size:20px;min-width:200px">進洞穴</button>
       <details><summary>給老師</summary>
-        <p>對象國小三到六年級，個人或兩人一台，約 10 分鐘（7 關）。可接自然「光的直進與反射」、數學的方位與路徑推理、探究的「預測→測試→修正」。</p>
-        <p>光不會一直亮著，要按「開燈」才看得到路線，開燈次數會記下來。設計用意是讓學生先在腦中預測，再用一次測試去驗證。第 6 關刻意需要「從礦石倒著想」（光路可逆）。</p>
+        <p>對象國小三到六年級，個人或兩人一台，12 關。前 4 關約 10 分鐘，後 8 關是 8×8 到 10×10 的大洞穴，每關約 3～8 分鐘，可以分兩節課玩。可接自然「光的直進與反射、色光」、數學的方位與路徑推理、探究的「預測→測試→修正」。</p>
+        <p>光不會一直亮著，要按「開燈」才看得到路線，開燈次數會記下來。設計用意是讓學生先在腦中預測，再用一次測試去驗證。後 8 關除了第 7 關有 3 種擺法，其他都只有一種，用到 4～6 次「轉或放」，適合練「拆成小問題」和「從礦石倒著想」（光路可逆）。</p>
         <p>只存在這個分頁裡，關掉就重來，不記錄任何個人資料。</p>
       </details>
       <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
@@ -92,7 +93,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #4a3a52;text-align:left;font-size:
 
 <section class="screen" id="map">
   <h2>選一個洞穴</h2>
-  <p style="color:var(--mute)">照完一個，下一個才會打開。星星：過關 ★／開燈 2 次內 ★／沒用提示 ★</p>
+  <p style="color:var(--mute)">照完一個，下一個才會打開。星星：過關 ★／開燈次數在標準內 ★（前 4 洞 2 次、後 8 洞 3 次）／沒用提示 ★</p>
   <div class="rooms" id="rooms"></div>
   <div class="row" style="max-width:420px"><button id="toStart">回開始畫面</button><button id="toEnd">看探險紀錄</button></div>
 </section>
@@ -139,107 +140,89 @@ td,th{padding:6px 8px;border-bottom:1px solid #4a3a52;text-align:left;font-size:
 
 <script>
 {
-/* ========== 內容表 ========== */
-const LEVELS=[
-{name:'第一面鏡子',dir:'R',map:["..C..",".....","S.q..",".....","....."],
- intro:'光從手電筒往右走。中間那面鏡子現在的斜法，會讓光往下跑。點一下鏡子換方向，再開燈。',
- find:'<b>光碰到鏡子會轉彎。</b>鏡子是「／」還是「＼」，決定光往哪一邊轉。',
- think:'光往右走，碰到「＼」會往上還是往下？先想，再點回去開燈試試。'},
-{name:'繞過大石頭',dir:'R',map:["......",".q...C","......","...#..","Sq..#.","......"],
- intro:'石頭擋住了直直的路。這次有兩面鏡子，兩面都要轉對。試著一次就成功：先用手指在螢幕上比出光會走的路。',
- find:'<b>光走直線。</b>中間沒有東西擋，光就一直直走，所以只要看同一排、同一列，就能預測它會碰到什麼。',
- think:'兩面鏡子讓光往上「搬」了三格，再繼續往右。生活裡哪個東西也是用兩面鏡子做的？（提示：潛水艇）'},
-{name:'自己放鏡子',dir:'D',inv:2,map:["S.....","......","..##..","......","....#.","....C."],
- intro:'這個洞沒有現成的鏡子。點空地可以放一面鏡子，再點一次換方向，第三次收回來。你有 2 面可以用。',
- find:'<b>用越少越好。</b>這關其實一面鏡子就夠了，而且只有一個位置行得通。',
- think:'如果只准用一面鏡子，你找到唯一的那一格了嗎？為什麼其他格子都不行？'},
-{name:'別吵醒蝙蝠',dir:'R',map:["...B..","......","S.Cr..","......","...q.C","......"],
- intro:'洞頂睡著一隻蝙蝠。光照到牠，牠就會醒來亂飛，這關就失敗。兩顆礦石都要亮。',
- find:'<b>條件不只一個。</b>要讓礦石亮，也要避開不能碰的地方。礦石是透明的，光會穿過去繼續走。',
- think:'如果左下角也睡一隻蝙蝠，這關還有解嗎？說說你怎麼判斷。'},
-{name:'一半穿過去',dir:'R',map:["..q.C.","......","S.x..C","......","..B...","......"],
- intro:'虛線的是「半透鏡」：一部分光穿過去，一部分光被反射。一道光變成兩道。',
- find:'<b>半透鏡</b>會讓光一半穿過、一半反射。晚上從亮的房間看窗戶，同時看得到外面，也看得到自己的倒影，就是這個原理。',
- think:'如果把半透鏡換成普通鏡子，哪一顆礦石會暗掉？'},
-{name:'倒著找路',dir:'D',inv:3,map:["S......","..#....","..#.#..","..#.C..","..####.",".......","#......"],
- intro:'礦石被石頭包住，只有一個方向進得去。從手電筒往前試會很久，換個方向：從礦石倒著畫回手電筒。你有 3 面鏡子。',
- find:'<b>光路可逆。</b>光從 A 經過鏡子到 B，從 B 往回打也會經過同一面鏡子回到 A。所以從終點倒著畫，跟從起點往前畫一樣有效。',
- think:'從礦石倒推時，第一步只有一個方向可以出去，是哪一邊？這個發現幫你省了幾次開燈？'},
-{name:'最深的洞',dir:'R',inv:2,map:["..q...C","....#..","#......","S.y...B",".....C.","C......","...#..."],
- intro:'三顆礦石、一隻蝙蝠、一片半透鏡，還有 2 面可以放的鏡子。前面學過的都會用到。',
- find:'<b>拆成小問題。</b>半透鏡分出的兩道光，可以分開想：一道負責右上角，一道負責下面兩顆。',
- think:'你是先決定哪一道光？如果重玩一次，你會從哪裡開始想？'}
-];
+/* ========== 內容表（地圖符號：> < ^ v 手電筒、C 礦石、H 紅礦石、B 蝙蝠、# 石頭、~ 水窪、f 紅色玻璃紙、/ \ 固定鏡子、r q 可轉鏡子、x y 可轉半透鏡；sols 是程式算好的解，給提示用） ========== */
+const LEVELS=[{"name":"自己放鏡子","map":["v.....","......","..##..","......","....#.","....C."],"inv":2,"par":2,"intro":"這個洞沒有現成的鏡子。點空地可以放一面鏡子，再點一次換方向，第三次收回來。你有 2 面可以用。","find":"<b>用越少越好。</b>這關其實一面鏡子就夠了，而且只有一個位置行得通。","think":"如果只准用一面鏡子，你找到唯一的那一格了嗎？為什麼其他格子都不行？","sols":[[[],[[30,"\\"]]]]},
+{"name":"別吵醒蝙蝠","map":["...B..","......",">.Cr..","......","...q.C","......"],"inv":0,"par":2,"intro":"有圓圈的鏡子可以點一下換方向。洞頂睡著一隻蝙蝠，光照到牠，牠就會醒來亂飛，這關就失敗。兩顆礦石都要亮。","find":"<b>條件不只一個。</b>要讓礦石亮，也要避開不能碰的地方。礦石是透明的，光會穿過去繼續走。","think":"如果左下角也睡一隻蝙蝠，這關還有解嗎？說說你怎麼判斷。","sols":[[[[15,"\\"],[27,"\\"]],[]]]},
+{"name":"一半穿過去","map":["..q.C.","......",">.x..C","......","..B...","......"],"inv":0,"par":2,"intro":"虛線的是「半透鏡」：一部分光穿過去，一部分光被反射。一道光變成兩道。","find":"<b>半透鏡</b>會讓光一半穿過、一半反射。晚上從亮的房間看窗戶，同時看得到外面，也看得到自己的倒影，就是這個原理。","think":"如果把半透鏡換成普通鏡子，哪一顆礦石會暗掉？","sols":[[[[2,"/"],[14,"/"]],[]]]},
+{"name":"三顆礦石","map":["..q...C","....#..","#......",">.y...B",".....C.","C......","...#..."],"inv":2,"par":2,"intro":"三顆礦石、一隻蝙蝠、一片半透鏡，還有 2 面可以放的鏡子。前面學過的都會用到。","find":"<b>拆成小問題。</b>半透鏡分出的兩道光，可以分開想：一道負責右上角，一道負責下面兩顆。","think":"你是先決定哪一道光？如果重玩一次，你會從哪裡開始想？","sols":[[[[2,"/"],[23,"/"]],[[26,"\\"],[40,"/"]]]]},
+{"name":"釘死的鏡子","map":[".......#","....C...","..C.....",".#..r...",".#.../.<","#..#..B.","..\\B./.#","........"],"inv":3,"par":3,"intro":"從這裡開始洞變大了。沒有圓圈的鏡子是釘在岩壁上的，不能轉，只能想辦法利用它。這裡有兩隻蝙蝠。","find":"<b>不能改的東西也是線索。</b>固定鏡子決定了光碰到它一定會往哪走，先看光能不能「借用」它，可以少放一面鏡子。","think":"這關的固定鏡子，哪幾面真的有用到？哪一面是用來騙人的？","sols":[[[[28,"\\"]],[[10,"/"],[26,"\\"],[52,"\\"]]]]},
+{"name":"水窪","map":["........","~Br~..~<","...C.B..","......~.","...C...#","~C..~.~~","..~#..##","#....~.."],"inv":3,"par":3,"intro":"藍色的格子是水窪：光可以穿過，但鏡子放不穩，不能放。兩隻蝙蝠、三顆礦石，你有 3 面鏡子。","find":"<b>限制越多，選擇越少，反而越好找。</b>先把「不能放」的格子排除，剩下能轉彎的地方就沒幾格了。","think":"光要轉彎的那幾格，為什麼剛好都不是水窪？如果其中一格變成水窪，這關還有解嗎？","sols":[[[[10,"\\"]],[[2,"/"],[3,"\\"],[43,"/"]]]]},
+{"name":"紅色玻璃紙","map":["..#.....","...q...H",".....B##",".#......","...C#...",">..rf...","..B.....","....#..."],"inv":3,"par":3,"intro":"紅色的方格是紅色玻璃紙：光穿過去之後就變成紅光。紅色的礦石只會被紅光點亮；普通礦石什麼光都會亮。","find":"<b>色光。</b>白光裡混著很多顏色的光，紅色玻璃紙只讓紅光通過，其他顏色被擋下來，所以穿過去只剩紅光。舞台燈前面的色片就是這樣用的。","think":"如果光先照到紅礦石、後來才穿過玻璃紙，紅礦石會亮嗎？為什麼？","sols":[[[[11,"/"],[43,"\\"]],[[45,"\\"],[51,"\\"],[53,"/"]]],[[[11,"/"],[43,"\\"]],[[46,"\\"],[51,"\\"],[54,"/"]]],[[[11,"/"],[43,"\\"]],[[47,"\\"],[51,"\\"],[55,"/"]]]]},
+{"name":"兩支手電筒","map":[".C......B",">....r.r<","....#.C..","........C",".#...#.B.",".........","..#.....#","...#..#..","......#.."],"inv":3,"par":3,"intro":"這個洞有兩支手電筒，兩道光都會亮，也都可能吵醒蝙蝠。三顆礦石，你有 3 面鏡子。","find":"<b>兩道光會互相牽動。</b>一面鏡子可能同時被兩道光用到，轉了它，兩道光的路線一起改變。","think":"有沒有哪一格是兩道光都經過的？那一格動了會發生什麼事？","sols":[[[[14,"\\"],[16,"\\"]],[[7,"\\"],[23,"\\"],[26,"\\"]]]]},
+{"name":"先變紅還是先分開","map":["#........","....#...#",".........",".#.#...#.","....H.H..","...#...B.",".....y.B.",".f#......","....Cq^.."],"inv":3,"par":3,"intro":"半透鏡加上紅色玻璃紙，還有兩顆紅礦石。光要先變紅再分開，還是先分開再變紅？順序會決定結果。","find":"<b>順序很重要。</b>先穿過玻璃紙再分光，兩道都是紅的；先分光，只有穿過玻璃紙的那一道是紅的。","think":"這關的光是在哪一格變紅的？如果把玻璃紙往前移一格，結果會一樣嗎？","sols":[[[[59,"/"],[77,"/"]],[[37,"/"],[60,"\\"],[73,"\\"]]]]},
+{"name":"兩片半透鏡","map":["....#....",".C...B.C.","...y..x.<",".#.......","...CB....","B...#....",".C#.....#",".r....#..",".#.#....."],"inv":3,"par":3,"intro":"兩片半透鏡會把光分成好幾道。四顆礦石、三隻蝙蝠，每多一道光，就多一個可能吵醒蝙蝠的方向。","find":"<b>多出來的光也要管。</b>分出去的光不一定每道都有用，沒用的那道要讓它安全地離開洞穴或撞上石頭。","think":"哪一道光是「沒有照到礦石、但要小心處理」的？你怎麼處理它？","sols":[[[[21,"/"],[24,"\\"],[64,"\\"]],[[15,"/"],[19,"\\"],[66,"/"]]]]},
+{"name":"大洞穴","map":["....B#.#v.","C.........","#.........","..........","../.....#.",".#.~\\.r#.#",">~~..~..Cr","#...~~C...","......f..B",".....BH..."],"inv":4,"par":3,"intro":"10×10 的大洞穴：兩支手電筒、固定鏡子、水窪、紅色玻璃紙全部出現。你有 4 面鏡子，三隻蝙蝠。","find":"<b>先分工，再排路線。</b>先決定哪一道光負責紅礦石、哪一道負責其他礦石，再一格一格排。","think":"你先處理哪一顆礦石？為什麼選它當第一顆？","sols":[[[[56,"\\"],[69,"\\"]],[[18,"/"],[44,"\\"],[72,"\\"],[79,"/"]]]]},
+{"name":"最深處","map":["..C#......",".....~.#~~","..~...#...",".B.....~.#","..CB......","....#.....","#.........",".../.H\\...","....yf...B","#.^r.....C"],"inv":4,"par":3,"intro":"最後一個洞。一支手電筒要照亮四顆礦石，其中一顆是紅的。你有 4 面鏡子。試試從礦石倒著畫回手電筒。","find":"<b>光路可逆。</b>光從 A 經過鏡子到 B，從 B 往回打也會經過同一面鏡子回到 A。所以從礦石倒著畫，跟從手電筒往前畫一樣有效。","think":"這關你有用倒著想嗎？從哪一顆礦石開始倒推最快？","sols":[[[[84,"/"],[93,"\\"]],[[62,"\\"],[64,"\\"],[82,"/"],[86,"/"]]]]}];
 
 /* ========== 規則 ========== */
 const DIRS={R:[1,0],L:[-1,0],U:[0,-1],D:[0,1]};
+const ARROW={'>':'R','<':'L','^':'U','v':'D'};
 function parseLevel(L){
-  const g=L.map.map(r=>r.split(''));const H=g.length,W=g[0].length;const cells=[];let src=null;
+  const g=L.map.map(r=>r.split(''));const H=g.length,W=g[0].length;const cells=[];const srcs=[];
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const ch=g[y][x];let c={t:'floor'};
-    if(ch==='#')c={t:'rock'};else if(ch==='C')c={t:'gem'};else if(ch==='B')c={t:'bat'};
-    else if(ch==='S'){c={t:'src'};src={x,y};}
+    if(ch==='#')c={t:'rock'};else if(ch==='C')c={t:'gem'};else if(ch==='H')c={t:'gem',red:true};
+    else if(ch==='B')c={t:'bat'};else if(ch==='~')c={t:'water'};else if(ch==='f')c={t:'filter'};
+    else if(ARROW[ch]){c={t:'src',dir:ARROW[ch]};srcs.push({x,y,dir:ARROW[ch]});}
+    else if(ch==='/'||ch==='\\')c={t:'mir',o:ch,fixed:true};
     else if(ch==='r')c={t:'mir',o:'/',rot:true};else if(ch==='q')c={t:'mir',o:'\\',rot:true};
     else if(ch==='x')c={t:'split',o:'/',rot:true};else if(ch==='y')c={t:'split',o:'\\',rot:true};
     cells.push(c);
   }
-  return {W,H,cells,src,dir:L.dir,inv:L.inv||0};
+  return {W,H,cells,srcs,inv:L.inv||0};
 }
 const refl=(o,dx,dy)=>o==='/'?[-dy,-dx]:[dy,dx];
 function trace(st){
-  const {W,H,cells}=st;const segs=[];const lit=new Set();let bat=false;const ends=[];const seen=new Set();
-  const q=[[st.src.x,st.src.y,...DIRS[st.dir]]];
+  const {W,H,cells}=st;const segs=[];const lit=new Set();let bat=false;const ends=[];const seen=new Set();const path=new Set();
+  const q=st.srcs.map(s=>[s.x,s.y,...DIRS[s.dir],'w']);
   while(q.length){
-    let [x,y,dx,dy]=q.shift();
+    let [x,y,dx,dy,col]=q.shift();
     while(true){
       const nx=x+dx,ny=y+dy;
-      if(nx<0||ny<0||nx>=W||ny>=H){segs.push([x,y,nx,ny,'out']);ends.push({k:'out',x:nx,y:ny});break;}
-      const key=nx+','+ny+','+dx+','+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H){segs.push([x,y,nx,ny,'out',col]);ends.push({k:'out'});break;}
+      const key=nx+','+ny+','+dx+','+dy+col;
       if(seen.has(key)){ends.push({k:'loop'});break;}
       seen.add(key);
-      const c=cells[ny*W+nx];
-      if(c.t==='rock'||c.t==='src'){segs.push([x,y,nx,ny,'half']);ends.push({k:'rock',x:nx,y:ny});break;}
-      segs.push([x,y,nx,ny]);x=nx;y=ny;
+      const i=ny*W+nx,c=cells[i];
+      if(c.t==='rock'||c.t==='src'){segs.push([x,y,nx,ny,'half',col]);ends.push({k:'rock'});break;}
+      segs.push([x,y,nx,ny,'',col]);x=nx;y=ny;path.add(i);
       if(c.t==='bat'){bat=true;ends.push({k:'bat',x,y});break;}
-      if(c.t==='gem'){lit.add(ny*W+nx);continue;}
+      if(c.t==='gem'){if(!c.red||col==='r')lit.add(i);else ends.push({k:'redmiss'});continue;}
+      if(c.t==='filter'){col='r';continue;}
       if(c.t==='mir'||c.t==='place'){[dx,dy]=refl(c.o,dx,dy);continue;}
-      if(c.t==='split'){const [ax,ay]=refl(c.o,dx,dy);q.push([x,y,ax,ay]);continue;}
+      if(c.t==='split'){const [ax,ay]=refl(c.o,dx,dy);q.push([x,y,ax,ay,col]);continue;}
     }
   }
   const gems=cells.map((c,i)=>c.t==='gem'?i:-1).filter(i=>i>=0);
-  return {segs,lit,bat,ends,gems,win:!bat&&gems.every(i=>lit.has(i))};
-}
-function solveAll(st){
-  const rots=[],empt=[];
-  st.cells.forEach((c,i)=>{if(c.rot)rots.push(i);if(c.t==='floor'||c.t==='place')empt.push(i);});
-  const cells=st.cells.map(c=>c.t==='place'?{t:'floor'}:{...c});const sols=[];
-  const tryRot=placed=>{for(let m=0;m<(1<<rots.length);m++){rots.forEach((i,k)=>{cells[i].o=(m>>k&1)?'\\':'/';});
-    if(trace({...st,cells}).win)sols.push({rot:rots.map(i=>[i,cells[i].o]),placed:placed.slice()});}};
-  const rec=(start,left,placed)=>{tryRot(placed);if(!left)return;
-    for(let a=start;a<empt.length;a++)for(const o of['/','\\']){const i=empt[a];cells[i]={t:'place',o};placed.push([i,o]);rec(a+1,left-1,placed);placed.pop();cells[i]={t:'floor'};}};
-  rec(0,st.inv,[]);return sols;
+  return {segs,lit,bat,ends,gems,path,win:!bat&&gems.every(i=>lit.has(i))};
 }
 
 /* ========== 狀態 ========== */
-const prog=LEVELS.map(()=>({done:false,stars:0,tests:0,hints:0,best:null}));
-let cur=0,st=null,hist=[],tests=0,hints=0,shown=null,stale=false,hintCell=-1,anim=null,solCache={};
+const prog=LEVELS.map(()=>({done:false,stars:0,tests:0,hints:0}));
+let cur=0,st=null,hist=[],tests=0,hints=0,shown=null,stale=false,hintCell=-1,anim=null;
 
 const $=id=>document.getElementById(id);
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='map')drawMap();if(id==='end')drawEnd();}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='map')drawMap();if(id==='end')drawEnd();if(id==='play')resize();}
 const placedCount=()=>st.cells.filter(c=>c.t==='place').length;
+const has=(L,re)=>re.test(L.map.join(''));
 
 function load(i){
   cur=i;st=parseLevel(LEVELS[i]);hist=[];tests=0;hints=0;shown=null;stale=false;hintCell=-1;
-  $('lvTitle').textContent=`第 ${i+1} 洞｜${LEVELS[i].name}`;
-  const L=LEVELS[i];const leg=['<div>🔦 手電筒：光從這裡出發</div>','<div>◆ 礦石：要全部照亮，光會穿過它</div>'];
-  if(L.map.join('').match(/[rq]/))leg.push('<div>／＼ 有圓圈的鏡子：點一下換方向</div>');
+  const L=LEVELS[i];
+  $('lvTitle').textContent=`第 ${i+1} 洞｜${L.name}`;
+  const leg=[st.srcs.length>1?'<div>🔦 手電筒：有兩支，兩道光都會亮</div>':'<div>🔦 手電筒：光從這裡出發</div>','<div>◆ 礦石：要全部照亮，光會穿過它</div>'];
+  if(has(L,/H/))leg.push('<div>◆ 紅礦石：只有紅光照到才會亮</div>');
+  if(has(L,/f/))leg.push('<div>▧ 紅色玻璃紙：光穿過後變成紅光</div>');
+  if(has(L,/[rq]/))leg.push('<div>／＼ 有圓圈的鏡子：點一下換方向</div>');
+  if(has(L,/[\/\\]/))leg.push('<div>／＼ 有螺絲的鏡子：固定的，不能轉</div>');
   if(L.inv)leg.push('<div>空地：點一下放鏡子、再點換方向、第三次收回</div>');
-  if(L.map.join('').includes('B'))leg.push('<div>🦇 蝙蝠：不能被光照到</div>');
-  if(L.map.join('').match(/[xy]/))leg.push('<div>虛線鏡：半透鏡，光一半穿過一半反射</div>');
+  if(has(L,/~/))leg.push('<div>≈ 水窪：光會穿過，但不能放鏡子</div>');
+  if(has(L,/B/))leg.push('<div>🦇 蝙蝠：不能被光照到</div>');
+  if(has(L,/[xy]/))leg.push('<div>虛線鏡：半透鏡，光一半穿過一半反射</div>');
   leg.push('<div>▪ 石頭：光會停住</div>');
   $('legend').innerHTML=leg.join('');
   say(L.intro);show('play');
-  openModal(`<h2>第 ${i+1} 洞｜${L.name}</h2><p>${L.intro}</p><div class="row"><button class="main" id="mGo">開始</button></div>`,()=>{$('mGo').onclick=closeModal;});
+  openModal(`<h2>第 ${i+1} 洞｜${L.name}</h2><p>${L.intro}</p><p style="color:var(--mute);font-size:14px">${L.map[0].length}×${L.map.length} 格${L.inv?`・可放 ${L.inv} 面鏡子`:''}・開燈 ${L.par} 次內可拿星星</p><div class="row"><button class="main" id="mGo">開始</button></div>`,()=>{$('mGo').onclick=closeModal;});
   resize();upd();
 }
 function say(t,cls=''){$('msg').innerHTML=t;$('msg').className=cls;}
@@ -258,6 +241,8 @@ function tap(x,y){
   const i=y*st.W+x,c=st.cells[i];
   if(c.rot){snapshot();c.o=c.o==='/'?'\\':'/';}
   else if(c.t==='place'){snapshot();if(c.o==='/')c.o='\\';else st.cells[i]={t:'floor'};}
+  else if(c.fixed){say('這面鏡子釘死在岩壁上，不能轉。想想光碰到它會往哪走。');return;}
+  else if(c.t==='water'&&st.inv){say('水窪放不穩鏡子，換一格吧。','bad');return;}
   else if(c.t==='floor'&&st.inv){
     if(placedCount()>=st.inv){say('鏡子用完了。先點一面已經放的鏡子，把它收回來（點到它消失）。','bad');return;}
     snapshot();st.cells[i]={t:'place',o:'/'};
@@ -272,7 +257,7 @@ function light(){
   const done=()=>{anim=null;draw();report();};
   if(matchMedia('(prefers-reduced-motion: reduce)').matches||window.__FAST){shown.reveal=shown.segs.length;done();return;}
   shown.reveal=0;const t0=performance.now();
-  const step=t=>{shown.reveal=Math.min(shown.segs.length,(t-t0)/45);draw();if(shown.reveal<shown.segs.length)anim=requestAnimationFrame(step);else done();};
+  const step=t=>{shown.reveal=Math.min(shown.segs.length,(t-t0)/40);draw();if(shown.reveal<shown.segs.length)anim=requestAnimationFrame(step);else done();};
   anim=requestAnimationFrame(step);
 }
 function report(){
@@ -280,41 +265,37 @@ function report(){
   if(r.win){say('全部礦石都亮了，蝙蝠也沒醒！','good');setTimeout(win,500);return;}
   const left=r.gems.length-r.lit.size;const why=[];
   if(r.bat)why.push('🦇 蝙蝠被照醒了，飛了一圈又睡回去。');
-  r.ends.forEach(e=>{if(e.k==='out')why.push('有一道光跑出洞外了。');if(e.k==='rock')why.push('有一道光撞到石頭停住。');if(e.k==='loop')why.push('光在鏡子之間繞圈圈。');});
+  r.ends.forEach(e=>{if(e.k==='out')why.push('有光跑出洞外了。');if(e.k==='rock')why.push('有光撞到石頭停住。');if(e.k==='loop')why.push('光在鏡子之間繞圈圈。');if(e.k==='redmiss')why.push('紅礦石被白光照到，可是它只對紅光有反應。');});
   const uniq=[...new Set(why)];
   say(`${uniq.join('<br>')}${left?`<br>還有 ${left} 顆礦石是暗的。`:''}<br><span style="color:var(--mute)">看看光是在哪一格開始走錯的。</span>`,'bad');
   upd();
 }
 function hint(){
   if(anim)return;
-  const key=cur;if(!solCache[key])solCache[key]=solveAll(st);
-  const sols=solCache[key];if(!sols.length)return;
-  // 找跟現在差最少的解
-  let best=null,bd=1e9;
-  for(const s of sols){
-    let d=0;s.rot.forEach(([i,o])=>{if(st.cells[i].o!==o)d++;});
-    const want=new Map(s.placed);st.cells.forEach((c,i)=>{if(c.t==='place'){if(want.get(i)!==c.o)d++;}});
-    want.forEach((o,i)=>{if(!(st.cells[i].t==='place'&&st.cells[i].o===o))d++;});
-    if(d<bd){bd=d;best=s;}
-  }
+  const sols=LEVELS[cur].sols;if(!sols||!sols.length)return;
+  const diff=s=>{const [rot,pl]=s;const want=new Map(pl);let d=0;
+    rot.forEach(([i,o])=>{if(st.cells[i].o!==o)d++;});
+    st.cells.forEach((c,i)=>{if(c.t==='place'&&want.get(i)!==c.o)d++;});
+    want.forEach((o,i)=>{if(!(st.cells[i].t==='place'&&st.cells[i].o===o))d++;});return d;};
+  let best=sols[0],bd=1e9;for(const s of sols){const d=diff(s);if(d<bd){bd=d;best=s;}}
   hints++;
-  const want=new Map(best.placed);let txt='';
+  const [rot,pl]=best;const want=new Map(pl);let txt='';
   const wrongPlaced=st.cells.findIndex((c,i)=>c.t==='place'&&!want.has(i));
-  const wrongRot=best.rot.find(([i,o])=>st.cells[i].o!==o);
-  const miss=[...want].find(([i,o])=>!(st.cells[i].t==='place'&&st.cells[i].o===o));
+  const wrongRot=rot.find(([i,o])=>st.cells[i].o!==o);
+  const miss=pl.find(([i,o])=>!(st.cells[i].t==='place'&&st.cells[i].o===o));
   if(bd===0){txt='現在的擺法已經對了，按開燈看看！';hintCell=-1;}
   else if(wrongPlaced>=0){hintCell=wrongPlaced;txt='閃光的這面鏡子放在這裡用不到，先把它收回來。';}
   else if(wrongRot){hintCell=wrongRot[0];txt='閃光的這面鏡子方向不對，點一下試試。';}
   else if(miss){hintCell=miss[0];txt=st.cells[miss[0]].t==='place'?'閃光的這面鏡子位置對了，方向要換。':'在閃光的這一格放一面鏡子。方向你自己判斷。';}
-  say(`💡 ${txt}`);upd();
+  say(`💡 ${txt}<br><span style="color:var(--mute)">還差 ${bd} 個地方要改。</span>`);upd();
 }
 function win(){
-  const p=prog[cur];const stars=1+(tests<=2?1:0)+(hints===0?1:0);
+  const p=prog[cur];const L=LEVELS[cur];const stars=1+(tests<=L.par?1:0)+(hints===0?1:0);
   p.done=true;p.tests=tests;p.hints=hints;p.stars=Math.max(p.stars,stars);
-  const L=LEVELS[cur];const last=cur===LEVELS.length-1;
+  const last=cur===LEVELS.length-1;
   openModal(`<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
    <h2>第 ${cur+1} 洞照亮了</h2>
-   <p>開燈 ${tests} 次${hints?`，用了 ${hints} 次提示`:'，沒有用提示'}。${tests>2?'下次試試開燈前先用手指比一遍光的路。':''}</p>
+   <p>開燈 ${tests} 次${hints?`，用了 ${hints} 次提示`:'，沒有用提示'}。${tests>L.par?'下次試試開燈前先用手指比一遍光的路。':''}</p>
    <div class="find">${L.find}</div>
    <div class="find"><b>想一想</b><br>${L.think}</div>
    <div class="row"><button id="mAgain">再玩一次</button><button class="main" id="mNext">${last?'看探險紀錄':'下一洞'}</button></div>`,()=>{
@@ -331,13 +312,13 @@ function resize(){
   if(!st)return;
   const wrap=cv.parentElement.clientWidth||320;
   const wide=innerWidth>820;
-  const maxH=wide?innerHeight-150:innerHeight*0.62;
-  S=Math.floor(Math.min((wrap-8)/(st.W+0.8),(maxH)/(st.H+0.8),84));S=Math.max(S,34);
-  PAD=Math.round(S*0.4);
+  const maxH=wide?innerHeight-150:innerHeight*0.66;
+  S=Math.floor(Math.min((wrap-4)/(st.W+0.6),maxH/(st.H+0.6),84));S=Math.max(S,26);
+  PAD=Math.round(S*0.3);
   const w=S*st.W+PAD*2,h=S*st.H+PAD*2,dpr=devicePixelRatio||1;
   cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';cx.setTransform(dpr,0,0,dpr,0,0);draw();
 }
-const C=(x)=>PAD+x*S+S/2;
+function diamond(ctx,cX,cY,S){ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.26,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.26,cY);ctx.closePath();}
 function drawBoard(ctx,st,S,PAD,r,opt={}){
   const {W,H,cells}=st;
   ctx.fillStyle='#170f18';ctx.fillRect(0,0,W*S+PAD*2,H*S+PAD*2);
@@ -345,49 +326,58 @@ function drawBoard(ctx,st,S,PAD,r,opt={}){
     const c=cells[y*W+x],X=PAD+x*S,Y=PAD+y*S,cX=X+S/2,cY=Y+S/2;
     ctx.fillStyle=(x+y)%2?'#2a1f2e':'#2f2333';ctx.fillRect(X+1,Y+1,S-2,S-2);
     if(c.t==='rock'){ctx.fillStyle='#5b4a52';rr(ctx,X+3,Y+3,S-6,S-6,S*0.22);ctx.fill();ctx.fillStyle='#74606a';ctx.beginPath();ctx.arc(X+S*0.35,Y+S*0.35,S*0.1,0,7);ctx.arc(X+S*0.65,Y+S*0.6,S*0.07,0,7);ctx.fill();}
-    if(c.t==='gem'){const on=r&&r.lit.has(y*W+x)&&opt.lit;
-      if(on){ctx.save();ctx.shadowColor='#ff7ac6';ctx.shadowBlur=S*0.5;}
-      ctx.fillStyle=on?'#ff9ad4':'#6b4a73';ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.26,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.26,cY);ctx.closePath();ctx.fill();
-      ctx.fillStyle=on?'#fff':'#8d6a96';ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.08,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.1,cY);ctx.closePath();ctx.globalAlpha=.45;ctx.fill();ctx.globalAlpha=1;
+    if(c.t==='water'){ctx.fillStyle='#24476a';rr(ctx,X+3,Y+3,S-6,S-6,S*0.3);ctx.fill();ctx.strokeStyle='#5fa8d8';ctx.lineWidth=Math.max(1.5,S*0.04);
+      for(const k of[0.4,0.62]){ctx.beginPath();ctx.moveTo(X+S*0.22,Y+S*k);ctx.quadraticCurveTo(X+S*0.36,Y+S*(k-0.08),X+S*0.5,Y+S*k);ctx.quadraticCurveTo(X+S*0.64,Y+S*(k+0.08),X+S*0.78,Y+S*k);ctx.stroke();}}
+    if(c.t==='filter'){ctx.fillStyle='#e0304a99';ctx.fillRect(X+S*0.18,Y+S*0.12,S*0.64,S*0.76);ctx.strokeStyle='#ff6b81';ctx.lineWidth=2;ctx.strokeRect(X+S*0.18,Y+S*0.12,S*0.64,S*0.76);}
+    if(c.t==='gem'){const on=r&&r.lit.has(y*W+x)&&opt.lit;const red=c.red;
+      if(on){ctx.save();ctx.shadowColor=red?'#ff4a4a':'#ff7ac6';ctx.shadowBlur=S*0.5;}
+      ctx.fillStyle=red?(on?'#ff6a5a':'#7a2a30'):(on?'#ff9ad4':'#6b4a73');diamond(ctx,cX,cY,S);ctx.fill();
+      if(red){ctx.strokeStyle=on?'#fff':'#ff6b81';ctx.lineWidth=2;diamond(ctx,cX,cY,S);ctx.stroke();}
+      ctx.fillStyle=on?'#fff':(red?'#b0444f':'#8d6a96');ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.08,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.1,cY);ctx.closePath();ctx.globalAlpha=.45;ctx.fill();ctx.globalAlpha=1;
       if(on)ctx.restore();}
     if(c.t==='bat'){const woke=r&&r.bat&&opt.lit&&r.ends.some(e=>e.k==='bat'&&e.x===x&&e.y===y);
-      if(woke){ctx.fillStyle='#ff8a5c55';ctx.fillRect(X+2,Y+2,S-4,S-4);}
+      if(woke){ctx.fillStyle='#ff8a5c66';ctx.fillRect(X+2,Y+2,S-4,S-4);}
       ctx.font=`${S*0.55}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🦇',cX,cY+2);
       if(!woke){ctx.fillStyle='#c3b2c0';ctx.font=`bold ${S*0.22}px sans-serif`;ctx.fillText('z',X+S*0.82,Y+S*0.2);}}
-    if(c.t==='src'){const [dx,dy]=DIRS[st.dir];ctx.save();ctx.translate(cX,cY);ctx.rotate(Math.atan2(dy,dx));
+    if(c.t==='src'){const [dx,dy]=DIRS[c.dir];ctx.save();ctx.translate(cX,cY);ctx.rotate(Math.atan2(dy,dx));
       ctx.fillStyle='#ffd76e';rr(ctx,-S*0.3,-S*0.16,S*0.42,S*0.32,S*0.08);ctx.fill();
       ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.moveTo(S*0.1,-S*0.24);ctx.lineTo(S*0.34,-S*0.28);ctx.lineTo(S*0.34,S*0.28);ctx.lineTo(S*0.1,S*0.24);ctx.closePath();ctx.fill();ctx.restore();}
     if(c.t==='mir'||c.t==='place'||c.t==='split'){
       if(c.rot){ctx.strokeStyle='#8a7a96';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(cX,cY,S*0.42,0,7);ctx.stroke();ctx.setLineDash([]);}
       if(c.t==='place'){ctx.fillStyle='#3d5a7a55';rr(ctx,X+4,Y+4,S-8,S-8,S*0.15);ctx.fill();}
       const k=S*0.34;ctx.lineCap='round';
-      ctx.beginPath();if(c.o==='/'){ctx.moveTo(cX-k,cY+k);ctx.lineTo(cX+k,cY-k);}else{ctx.moveTo(cX-k,cY-k);ctx.lineTo(cX+k,cY+k);}
+      const line=()=>{ctx.beginPath();if(c.o==='/'){ctx.moveTo(cX-k,cY+k);ctx.lineTo(cX+k,cY-k);}else{ctx.moveTo(cX-k,cY-k);ctx.lineTo(cX+k,cY+k);}};
+      line();
       if(c.t==='split'){ctx.strokeStyle='#9feaff';ctx.lineWidth=S*0.1;ctx.setLineDash([S*0.12,S*0.08]);ctx.stroke();ctx.setLineDash([]);}
-      else{ctx.strokeStyle='#e8eef5';ctx.lineWidth=S*0.13;ctx.stroke();ctx.strokeStyle='#9aa7b8';ctx.lineWidth=S*0.04;ctx.stroke();}
+      else if(c.fixed){ctx.strokeStyle='#a99aa6';ctx.lineWidth=S*0.13;ctx.stroke();ctx.fillStyle='#4a3d48';
+        for(const t of[-0.6,0.6]){const px=cX+(c.o==='/'?t*k:t*k),py=cY+(c.o==='/'?-t*k:t*k);ctx.beginPath();ctx.arc(px,py,S*0.05,0,7);ctx.fill();}}
+      else{ctx.strokeStyle='#e8eef5';ctx.lineWidth=S*0.13;ctx.stroke();ctx.strokeStyle='#9aa7b8';ctx.lineWidth=S*0.04;line();ctx.stroke();}
     }
   }
-  // beam
   if(r){
     const n=Math.floor(r.reveal??r.segs.length),frac=(r.reveal??0)-n;
-    ctx.save();ctx.globalAlpha=opt.lit?1:0.28;ctx.strokeStyle='#6ef2ff';ctx.lineWidth=Math.max(3,S*0.09);ctx.lineCap='round';ctx.shadowColor='#6ef2ff';ctx.shadowBlur=opt.lit?S*0.35:0;
-    ctx.beginPath();
-    r.segs.forEach((s,i)=>{if(i>n)return;let [x0,y0,x1,y1,k]=s;let f=k==='half'?0.5:(k==='out'?0.7:1);if(i===n)f*=frac;if(i===n&&frac<=0)return;
-      const a=PAD+x0*S+S/2,b=PAD+y0*S+S/2;ctx.moveTo(a,b);ctx.lineTo(a+(x1-x0)*S*f,b+(y1-y0)*S*f);});
-    ctx.stroke();ctx.restore();
+    for(const col of['w','r']){
+      ctx.save();ctx.globalAlpha=opt.lit?1:0.28;const cc=col==='r'?'#ff4d5e':'#6ef2ff';ctx.strokeStyle=cc;ctx.lineWidth=Math.max(3,S*0.09);ctx.lineCap='round';ctx.shadowColor=cc;ctx.shadowBlur=opt.lit?S*0.35:0;
+      ctx.beginPath();
+      r.segs.forEach((s,i)=>{if(i>n||s[5]!==col)return;let [x0,y0,x1,y1,k]=s;let f=k==='half'?0.5:(k==='out'?0.6:1);if(i===n){if(frac<=0)return;f*=frac;}
+        const a=PAD+x0*S+S/2,b=PAD+y0*S+S/2;ctx.moveTo(a,b);ctx.lineTo(a+(x1-x0)*S*f,b+(y1-y0)*S*f);});
+      ctx.stroke();ctx.restore();
+    }
   }
   if(opt.hint>=0){const x=opt.hint%W,y=Math.floor(opt.hint/W);ctx.strokeStyle='#ffd76e';ctx.lineWidth=4;ctx.setLineDash([]);
     ctx.globalAlpha=0.6+0.4*Math.sin(performance.now()/180);rr(ctx,PAD+x*S+2,PAD+y*S+2,S-4,S-4,S*0.2);ctx.stroke();ctx.globalAlpha=1;}
 }
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function draw(){if(!st)return;drawBoard(cx,st,S,PAD,shown,{lit:!stale,hint:hintCell});}
-let pulse=null;(function loop(){if(hintCell>=0&&!anim)draw();pulse=requestAnimationFrame(loop);})();
+(function loop(){if(hintCell>=0&&!anim)draw();requestAnimationFrame(loop);})();
 
-cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();const x=Math.floor((e.clientX-b.left-PAD)/S),y=Math.floor((e.clientY-b.top-PAD)/S);if(x>=0&&y>=0&&x<st.W&&y<st.H)tap(x,y);});
+cv.addEventListener('pointerdown',e=>{if(!st)return;const b=cv.getBoundingClientRect();const k=(S*st.W+PAD*2)/b.width;
+  const x=Math.floor(((e.clientX-b.left)*k-PAD)/S),y=Math.floor(((e.clientY-b.top)*k-PAD)/S);if(x>=0&&y>=0&&x<st.W&&y<st.H)tap(x,y);});
 addEventListener('resize',resize);
 
 function drawMap(){
   $('rooms').innerHTML=LEVELS.map((L,i)=>{const p=prog[i];const open=i===0||prog[i-1].done;
-    return `<button class="room" data-i="${i}" ${open?'':'disabled'}><span>第 ${i+1} 洞</span><b>${L.name}</b><span class="st">${p.done?'★'.repeat(p.stars)+'☆'.repeat(3-p.stars):(open?'還沒照亮':'🔒')}</span></button>`;}).join('');
+    return `<button class="room" data-i="${i}" ${open?'':'disabled'}><span>第 ${i+1} 洞・${L.map[0].length}×${L.map.length}</span><b>${L.name}</b><span class="st">${p.done?'★'.repeat(p.stars)+'☆'.repeat(3-p.stars):(open?'還沒照亮':'🔒')}</span></button>`;}).join('');
   $('rooms').querySelectorAll('.room').forEach(b=>b.onclick=()=>load(+b.dataset.i));
 }
 function drawEnd(){
@@ -397,9 +387,9 @@ function drawEnd(){
 
 /* 開始畫面插圖 */
 (function hero(){
-  const h=parseLevel({dir:'R',map:["......","..r..C","......","......","SCr...","......"]});
-  const hc=$('heroCv'),c2=hc.getContext('2d');const r=trace(h);
-  drawBoard(c2,h,90,30,r,{lit:true,hint:-1});
+  const h=parseLevel({map:["......","..r..C","......","..f...",">Cr..H","......"]});
+  h.cells[4*6+2].o='/';h.cells[1*6+2].o='/';
+  const r=trace(h);drawBoard($('heroCv').getContext('2d'),h,90,30,r,{lit:true,hint:-1});
 })();
 
 $('goMap').onclick=()=>show('map');$('toStart').onclick=()=>show('start');$('toEnd').onclick=()=>show('end');
@@ -409,7 +399,7 @@ $('bUndo').onclick=()=>{if(!hist.length||anim)return;st.cells=hist.pop();if(show
 $('bReset').onclick=()=>{if(anim)return;snapshot();const f=parseLevel(LEVELS[cur]);st.cells=f.cells;stale=!!shown;hintCell=-1;say('擺回一開始的樣子了。開燈次數不會歸零。');upd();};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('on')){const b=$('box').querySelector('.main');b&&b.click();}});
 
-window.__GAME={load,tap,light,hint,state:()=>({cur,tests,hints,stale,win:shown&&shown.win,cells:st&&st.cells,prog}),solve:()=>solveAll(st),show,trace:()=>trace(st)};
+window.__GAME={load,tap,light,hint,state:()=>({cur,tests,hints,stale,win:shown&&shown.win,cells:st&&st.cells,prog}),sols:()=>LEVELS[cur].sols,show,trace:()=>trace(st)};
 }
 </script>
 </body>
