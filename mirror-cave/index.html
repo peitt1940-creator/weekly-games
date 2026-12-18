@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鏡子洞穴</title>
+<meta name="claude:search" content="一款單人光線反射益智遊戲：轉動或擺放鏡子，讓手電筒的光在洞穴格子裡轉彎，照亮每一顆礦石、避開睡覺的蝙蝠。七個關卡，深色洞穴配發光光束，按開燈才會看到光走的路線。類似雷射鏡子解謎、光路反射謎題。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#211922;--bg2:#2d2230;--ink:#f4ecf2;--mute:#c3b2c0;--beam:#6ef2ff;--gem:#ff7ac6;--warn:#ff8a5c;--ok:#9df28a;--card:#30243a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 16px;background:#3d2f48}
+button:focus-visible{outline:3px solid var(--beam);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.main{background:var(--beam);color:#10202a;font-weight:900}
+.screen{display:none;max-width:1100px;margin:0 auto;padding:16px}
+.screen.on{display:block}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0 0 8px;font-weight:900}
+h2{font-size:24px;margin:0 0 8px}
+p{margin:6px 0}
+.sign{color:var(--mute);font-size:14px;margin-top:18px}
+/* start */
+#start .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;min-height:80vh}
+#heroCv{width:100%;aspect-ratio:1;border-radius:20px;background:#170f18}
+.how{background:var(--card);border-radius:16px;padding:12px 16px;margin:14px 0}
+.how li{margin:4px 0}
+details{margin-top:10px;color:var(--mute)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+@media(max-width:760px){#start .hero{grid-template-columns:1fr;min-height:0}#heroCv{max-width:360px;margin:0 auto;display:block}}
+/* map */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0}
+.room{background:var(--card);text-align:left;padding:14px;border-radius:16px;min-height:96px;display:flex;flex-direction:column;gap:4px}
+.room b{font-size:18px}
+.room .st{color:#ffd76e;letter-spacing:2px}
+/* play */
+#play .top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#play .top h2{margin:0}
+.pill{background:var(--card);border-radius:99px;padding:4px 12px;font-size:15px;white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media(max-width:820px){.stage{grid-template-columns:1fr}}
+.boardWrap{display:flex;justify-content:center}
+#cv{touch-action:manipulation;border-radius:16px;background:#170f18;max-width:100%}
+.side{display:flex;flex-direction:column;gap:10px}
+#msg{background:var(--card);border-radius:14px;padding:12px 14px;min-height:72px}
+#msg.bad{box-shadow:inset 4px 0 0 var(--warn)}
+#msg.good{box-shadow:inset 4px 0 0 var(--ok)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns .main{grid-column:1/-1;font-size:19px;min-height:54px}
+.legend{font-size:14px;color:var(--mute);background:#2a1f2e;border-radius:12px;padding:8px 12px}
+.legend div{margin:2px 0}
+/* modal */
+.modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.box{background:#2f2338;border-radius:20px;padding:20px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.box .stars{font-size:34px;letter-spacing:6px;color:#ffd76e}
+.find{background:#3b2c46;border-radius:14px;padding:10px 14px;margin:10px 0}
+.find b{color:var(--beam)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row button{flex:1}
+table{width:100%;border-collapse:collapse;margin:10px 0}
+td,th{padding:6px 8px;border-bottom:1px solid #4a3a52;text-align:left;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="screen on" id="start">
+  <div class="hero">
+    <div>
+      <h1>鏡子洞穴</h1>
+      <p style="font-size:19px">洞裡很黑，只有一支手電筒。光只會直直走——除非碰到鏡子。</p>
+      <div class="how">
+        <ol style="margin:0;padding-left:1.3em">
+          <li>點一下鏡子，它會換一個斜的方向。</li>
+          <li>有些洞穴可以自己在空地放鏡子，數量有限。</li>
+          <li>想好了再按「開燈」，看光走到哪裡。每顆礦石都亮、蝙蝠沒被照到，就過關。</li>
+        </ol>
+      </div>
+      <button class="main" id="goMap" style="font-size:20px;min-width:200px">進洞穴</button>
+      <details><summary>給老師</summary>
+        <p>對象國小三到六年級，個人或兩人一台，約 10 分鐘（7 關）。可接自然「光的直進與反射」、數學的方位與路徑推理、探究的「預測→測試→修正」。</p>
+        <p>光不會一直亮著，要按「開燈」才看得到路線，開燈次數會記下來。設計用意是讓學生先在腦中預測，再用一次測試去驗證。第 6 關刻意需要「從礦石倒著想」（光路可逆）。</p>
+        <p>只存在這個分頁裡，關掉就重來，不記錄任何個人資料。</p>
+      </details>
+      <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+    </div>
+    <canvas id="heroCv" width="600" height="600" aria-label="洞穴裡光線經過鏡子轉彎照亮礦石的示意圖"></canvas>
+  </div>
+</section>
+
+<section class="screen" id="map">
+  <h2>選一個洞穴</h2>
+  <p style="color:var(--mute)">照完一個，下一個才會打開。星星：過關 ★／開燈 2 次內 ★／沒用提示 ★</p>
+  <div class="rooms" id="rooms"></div>
+  <div class="row" style="max-width:420px"><button id="toStart">回開始畫面</button><button id="toEnd">看探險紀錄</button></div>
+</section>
+
+<section class="screen" id="play">
+  <div class="top">
+    <h2 id="lvTitle"></h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span class="pill" id="pTests"></span><span class="pill" id="pInv"></span><span class="pill" id="pGems"></span>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="boardWrap"><canvas id="cv" aria-label="洞穴棋盤"></canvas></div>
+    <div class="side">
+      <div id="msg"></div>
+      <div class="btns">
+        <button class="main" id="bLight">🔦 開燈</button>
+        <button id="bUndo">↩ 退一步</button>
+        <button id="bHint">💡 提示</button>
+        <button id="bReset">重擺</button>
+        <button id="bMap">回洞穴地圖</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="end">
+  <h2>探險紀錄</h2>
+  <table id="endTable"></table>
+  <div class="find">
+    <b>一起想想</b>
+    <ol style="margin:6px 0;padding-left:1.3em">
+      <li>哪一關你開燈最多次？那時候你是怎麼想的，後來改了什麼？</li>
+      <li>「從手電筒往前試」和「從礦石倒著想」，哪一關用哪一種比較快？為什麼？</li>
+      <li>畫一個 5×5 的洞穴，放一面可以轉的鏡子、一顆礦石、一隻蝙蝠，給同學猜：鏡子該轉成哪個方向？</li>
+    </ol>
+  </div>
+  <div class="row" style="max-width:420px"><button id="endMap">回洞穴地圖</button><button id="endStart">回開始畫面</button></div>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+
+<script>
+{
+/* ========== 內容表 ========== */
+const LEVELS=[
+{name:'第一面鏡子',dir:'R',map:["..C..",".....","S.q..",".....","....."],
+ intro:'光從手電筒往右走。中間那面鏡子現在的斜法，會讓光往下跑。點一下鏡子換方向，再開燈。',
+ find:'<b>光碰到鏡子會轉彎。</b>鏡子是「／」還是「＼」，決定光往哪一邊轉。',
+ think:'光往右走，碰到「＼」會往上還是往下？先想，再點回去開燈試試。'},
+{name:'繞過大石頭',dir:'R',map:["......",".q...C","......","...#..","Sq..#.","......"],
+ intro:'石頭擋住了直直的路。這次有兩面鏡子，兩面都要轉對。試著一次就成功：先用手指在螢幕上比出光會走的路。',
+ find:'<b>光走直線。</b>中間沒有東西擋，光就一直直走，所以只要看同一排、同一列，就能預測它會碰到什麼。',
+ think:'兩面鏡子讓光往上「搬」了三格，再繼續往右。生活裡哪個東西也是用兩面鏡子做的？（提示：潛水艇）'},
+{name:'自己放鏡子',dir:'D',inv:2,map:["S.....","......","..##..","......","....#.","....C."],
+ intro:'這個洞沒有現成的鏡子。點空地可以放一面鏡子，再點一次換方向，第三次收回來。你有 2 面可以用。',
+ find:'<b>用越少越好。</b>這關其實一面鏡子就夠了，而且只有一個位置行得通。',
+ think:'如果只准用一面鏡子，你找到唯一的那一格了嗎？為什麼其他格子都不行？'},
+{name:'別吵醒蝙蝠',dir:'R',map:["...B..","......","S.Cr..","......","...q.C","......"],
+ intro:'洞頂睡著一隻蝙蝠。光照到牠，牠就會醒來亂飛，這關就失敗。兩顆礦石都要亮。',
+ find:'<b>條件不只一個。</b>要讓礦石亮，也要避開不能碰的地方。礦石是透明的，光會穿過去繼續走。',
+ think:'如果左下角也睡一隻蝙蝠，這關還有解嗎？說說你怎麼判斷。'},
+{name:'一半穿過去',dir:'R',map:["..q.C.","......","S.x..C","......","..B...","......"],
+ intro:'虛線的是「半透鏡」：一部分光穿過去，一部分光被反射。一道光變成兩道。',
+ find:'<b>半透鏡</b>會讓光一半穿過、一半反射。晚上從亮的房間看窗戶，同時看得到外面，也看得到自己的倒影，就是這個原理。',
+ think:'如果把半透鏡換成普通鏡子，哪一顆礦石會暗掉？'},
+{name:'倒著找路',dir:'D',inv:3,map:["S......","..#....","..#.#..","..#.C..","..####.",".......","#......"],
+ intro:'礦石被石頭包住，只有一個方向進得去。從手電筒往前試會很久，換個方向：從礦石倒著畫回手電筒。你有 3 面鏡子。',
+ find:'<b>光路可逆。</b>光從 A 經過鏡子到 B，從 B 往回打也會經過同一面鏡子回到 A。所以從終點倒著畫，跟從起點往前畫一樣有效。',
+ think:'從礦石倒推時，第一步只有一個方向可以出去，是哪一邊？這個發現幫你省了幾次開燈？'},
+{name:'最深的洞',dir:'R',inv:2,map:["..q...C","....#..","#......","S.y...B",".....C.","C......","...#..."],
+ intro:'三顆礦石、一隻蝙蝠、一片半透鏡，還有 2 面可以放的鏡子。前面學過的都會用到。',
+ find:'<b>拆成小問題。</b>半透鏡分出的兩道光，可以分開想：一道負責右上角，一道負責下面兩顆。',
+ think:'你是先決定哪一道光？如果重玩一次，你會從哪裡開始想？'}
+];
+
+/* ========== 規則 ========== */
+const DIRS={R:[1,0],L:[-1,0],U:[0,-1],D:[0,1]};
+function parseLevel(L){
+  const g=L.map.map(r=>r.split(''));const H=g.length,W=g[0].length;const cells=[];let src=null;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const ch=g[y][x];let c={t:'floor'};
+    if(ch==='#')c={t:'rock'};else if(ch==='C')c={t:'gem'};else if(ch==='B')c={t:'bat'};
+    else if(ch==='S'){c={t:'src'};src={x,y};}
+    else if(ch==='r')c={t:'mir',o:'/',rot:true};else if(ch==='q')c={t:'mir',o:'\\',rot:true};
+    else if(ch==='x')c={t:'split',o:'/',rot:true};else if(ch==='y')c={t:'split',o:'\\',rot:true};
+    cells.push(c);
+  }
+  return {W,H,cells,src,dir:L.dir,inv:L.inv||0};
+}
+const refl=(o,dx,dy)=>o==='/'?[-dy,-dx]:[dy,dx];
+function trace(st){
+  const {W,H,cells}=st;const segs=[];const lit=new Set();let bat=false;const ends=[];const seen=new Set();
+  const q=[[st.src.x,st.src.y,...DIRS[st.dir]]];
+  while(q.length){
+    let [x,y,dx,dy]=q.shift();
+    while(true){
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H){segs.push([x,y,nx,ny,'out']);ends.push({k:'out',x:nx,y:ny});break;}
+      const key=nx+','+ny+','+dx+','+dy;
+      if(seen.has(key)){ends.push({k:'loop'});break;}
+      seen.add(key);
+      const c=cells[ny*W+nx];
+      if(c.t==='rock'||c.t==='src'){segs.push([x,y,nx,ny,'half']);ends.push({k:'rock',x:nx,y:ny});break;}
+      segs.push([x,y,nx,ny]);x=nx;y=ny;
+      if(c.t==='bat'){bat=true;ends.push({k:'bat',x,y});break;}
+      if(c.t==='gem'){lit.add(ny*W+nx);continue;}
+      if(c.t==='mir'||c.t==='place'){[dx,dy]=refl(c.o,dx,dy);continue;}
+      if(c.t==='split'){const [ax,ay]=refl(c.o,dx,dy);q.push([x,y,ax,ay]);continue;}
+    }
+  }
+  const gems=cells.map((c,i)=>c.t==='gem'?i:-1).filter(i=>i>=0);
+  return {segs,lit,bat,ends,gems,win:!bat&&gems.every(i=>lit.has(i))};
+}
+function solveAll(st){
+  const rots=[],empt=[];
+  st.cells.forEach((c,i)=>{if(c.rot)rots.push(i);if(c.t==='floor'||c.t==='place')empt.push(i);});
+  const cells=st.cells.map(c=>c.t==='place'?{t:'floor'}:{...c});const sols=[];
+  const tryRot=placed=>{for(let m=0;m<(1<<rots.length);m++){rots.forEach((i,k)=>{cells[i].o=(m>>k&1)?'\\':'/';});
+    if(trace({...st,cells}).win)sols.push({rot:rots.map(i=>[i,cells[i].o]),placed:placed.slice()});}};
+  const rec=(start,left,placed)=>{tryRot(placed);if(!left)return;
+    for(let a=start;a<empt.length;a++)for(const o of['/','\\']){const i=empt[a];cells[i]={t:'place',o};placed.push([i,o]);rec(a+1,left-1,placed);placed.pop();cells[i]={t:'floor'};}};
+  rec(0,st.inv,[]);return sols;
+}
+
+/* ========== 狀態 ========== */
+const prog=LEVELS.map(()=>({done:false,stars:0,tests:0,hints:0,best:null}));
+let cur=0,st=null,hist=[],tests=0,hints=0,shown=null,stale=false,hintCell=-1,anim=null,solCache={};
+
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='map')drawMap();if(id==='end')drawEnd();}
+const placedCount=()=>st.cells.filter(c=>c.t==='place').length;
+
+function load(i){
+  cur=i;st=parseLevel(LEVELS[i]);hist=[];tests=0;hints=0;shown=null;stale=false;hintCell=-1;
+  $('lvTitle').textContent=`第 ${i+1} 洞｜${LEVELS[i].name}`;
+  const L=LEVELS[i];const leg=['<div>🔦 手電筒：光從這裡出發</div>','<div>◆ 礦石：要全部照亮，光會穿過它</div>'];
+  if(L.map.join('').match(/[rq]/))leg.push('<div>／＼ 有圓圈的鏡子：點一下換方向</div>');
+  if(L.inv)leg.push('<div>空地：點一下放鏡子、再點換方向、第三次收回</div>');
+  if(L.map.join('').includes('B'))leg.push('<div>🦇 蝙蝠：不能被光照到</div>');
+  if(L.map.join('').match(/[xy]/))leg.push('<div>虛線鏡：半透鏡，光一半穿過一半反射</div>');
+  leg.push('<div>▪ 石頭：光會停住</div>');
+  $('legend').innerHTML=leg.join('');
+  say(L.intro);show('play');
+  openModal(`<h2>第 ${i+1} 洞｜${L.name}</h2><p>${L.intro}</p><div class="row"><button class="main" id="mGo">開始</button></div>`,()=>{$('mGo').onclick=closeModal;});
+  resize();upd();
+}
+function say(t,cls=''){$('msg').innerHTML=t;$('msg').className=cls;}
+function upd(){
+  $('pTests').textContent=`開燈 ${tests} 次`;
+  $('pInv').style.display=st.inv?'':'none';
+  $('pInv').textContent=`可放鏡子 ${st.inv-placedCount()} / ${st.inv}`;
+  const lit=shown&&!stale?shown.lit.size:0;
+  $('pGems').textContent=`礦石 ${lit} / ${st.cells.filter(c=>c.t==='gem').length} 亮`;
+  $('bUndo').disabled=!hist.length;
+  draw();
+}
+function snapshot(){hist.push(st.cells.map(c=>({...c})));if(hist.length>80)hist.shift();}
+function tap(x,y){
+  if(anim)return;
+  const i=y*st.W+x,c=st.cells[i];
+  if(c.rot){snapshot();c.o=c.o==='/'?'\\':'/';}
+  else if(c.t==='place'){snapshot();if(c.o==='/')c.o='\\';else st.cells[i]={t:'floor'};}
+  else if(c.t==='floor'&&st.inv){
+    if(placedCount()>=st.inv){say('鏡子用完了。先點一面已經放的鏡子，把它收回來（點到它消失）。','bad');return;}
+    snapshot();st.cells[i]={t:'place',o:'/'};
+  } else return;
+  if(i===hintCell)hintCell=-1;
+  if(shown&&!stale){stale=true;say('鏡子動過了。光還是上一次的樣子，想好了再開燈。');}
+  upd();
+}
+function light(){
+  if(anim)return;
+  tests++;shown=trace(st);stale=false;hintCell=-1;upd();
+  const done=()=>{anim=null;draw();report();};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||window.__FAST){shown.reveal=shown.segs.length;done();return;}
+  shown.reveal=0;const t0=performance.now();
+  const step=t=>{shown.reveal=Math.min(shown.segs.length,(t-t0)/45);draw();if(shown.reveal<shown.segs.length)anim=requestAnimationFrame(step);else done();};
+  anim=requestAnimationFrame(step);
+}
+function report(){
+  const r=shown;
+  if(r.win){say('全部礦石都亮了，蝙蝠也沒醒！','good');setTimeout(win,500);return;}
+  const left=r.gems.length-r.lit.size;const why=[];
+  if(r.bat)why.push('🦇 蝙蝠被照醒了，飛了一圈又睡回去。');
+  r.ends.forEach(e=>{if(e.k==='out')why.push('有一道光跑出洞外了。');if(e.k==='rock')why.push('有一道光撞到石頭停住。');if(e.k==='loop')why.push('光在鏡子之間繞圈圈。');});
+  const uniq=[...new Set(why)];
+  say(`${uniq.join('<br>')}${left?`<br>還有 ${left} 顆礦石是暗的。`:''}<br><span style="color:var(--mute)">看看光是在哪一格開始走錯的。</span>`,'bad');
+  upd();
+}
+function hint(){
+  if(anim)return;
+  const key=cur;if(!solCache[key])solCache[key]=solveAll(st);
+  const sols=solCache[key];if(!sols.length)return;
+  // 找跟現在差最少的解
+  let best=null,bd=1e9;
+  for(const s of sols){
+    let d=0;s.rot.forEach(([i,o])=>{if(st.cells[i].o!==o)d++;});
+    const want=new Map(s.placed);st.cells.forEach((c,i)=>{if(c.t==='place'){if(want.get(i)!==c.o)d++;}});
+    want.forEach((o,i)=>{if(!(st.cells[i].t==='place'&&st.cells[i].o===o))d++;});
+    if(d<bd){bd=d;best=s;}
+  }
+  hints++;
+  const want=new Map(best.placed);let txt='';
+  const wrongPlaced=st.cells.findIndex((c,i)=>c.t==='place'&&!want.has(i));
+  const wrongRot=best.rot.find(([i,o])=>st.cells[i].o!==o);
+  const miss=[...want].find(([i,o])=>!(st.cells[i].t==='place'&&st.cells[i].o===o));
+  if(bd===0){txt='現在的擺法已經對了，按開燈看看！';hintCell=-1;}
+  else if(wrongPlaced>=0){hintCell=wrongPlaced;txt='閃光的這面鏡子放在這裡用不到，先把它收回來。';}
+  else if(wrongRot){hintCell=wrongRot[0];txt='閃光的這面鏡子方向不對，點一下試試。';}
+  else if(miss){hintCell=miss[0];txt=st.cells[miss[0]].t==='place'?'閃光的這面鏡子位置對了，方向要換。':'在閃光的這一格放一面鏡子。方向你自己判斷。';}
+  say(`💡 ${txt}`);upd();
+}
+function win(){
+  const p=prog[cur];const stars=1+(tests<=2?1:0)+(hints===0?1:0);
+  p.done=true;p.tests=tests;p.hints=hints;p.stars=Math.max(p.stars,stars);
+  const L=LEVELS[cur];const last=cur===LEVELS.length-1;
+  openModal(`<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+   <h2>第 ${cur+1} 洞照亮了</h2>
+   <p>開燈 ${tests} 次${hints?`，用了 ${hints} 次提示`:'，沒有用提示'}。${tests>2?'下次試試開燈前先用手指比一遍光的路。':''}</p>
+   <div class="find">${L.find}</div>
+   <div class="find"><b>想一想</b><br>${L.think}</div>
+   <div class="row"><button id="mAgain">再玩一次</button><button class="main" id="mNext">${last?'看探險紀錄':'下一洞'}</button></div>`,()=>{
+    $('mAgain').onclick=()=>{closeModal();load(cur);};
+    $('mNext').onclick=()=>{closeModal();last?show('end'):load(cur+1);};
+  });
+}
+function openModal(html,bind){$('box').innerHTML=html;$('modal').classList.add('on');bind&&bind();const b=$('box').querySelector('.main');b&&b.focus();}
+function closeModal(){$('modal').classList.remove('on');}
+
+/* ========== 畫面 ========== */
+const cv=$('cv'),cx=cv.getContext('2d');let S=60,PAD=0;
+function resize(){
+  if(!st)return;
+  const wrap=cv.parentElement.clientWidth||320;
+  const wide=innerWidth>820;
+  const maxH=wide?innerHeight-150:innerHeight*0.62;
+  S=Math.floor(Math.min((wrap-8)/(st.W+0.8),(maxH)/(st.H+0.8),84));S=Math.max(S,34);
+  PAD=Math.round(S*0.4);
+  const w=S*st.W+PAD*2,h=S*st.H+PAD*2,dpr=devicePixelRatio||1;
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';cx.setTransform(dpr,0,0,dpr,0,0);draw();
+}
+const C=(x)=>PAD+x*S+S/2;
+function drawBoard(ctx,st,S,PAD,r,opt={}){
+  const {W,H,cells}=st;
+  ctx.fillStyle='#170f18';ctx.fillRect(0,0,W*S+PAD*2,H*S+PAD*2);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const c=cells[y*W+x],X=PAD+x*S,Y=PAD+y*S,cX=X+S/2,cY=Y+S/2;
+    ctx.fillStyle=(x+y)%2?'#2a1f2e':'#2f2333';ctx.fillRect(X+1,Y+1,S-2,S-2);
+    if(c.t==='rock'){ctx.fillStyle='#5b4a52';rr(ctx,X+3,Y+3,S-6,S-6,S*0.22);ctx.fill();ctx.fillStyle='#74606a';ctx.beginPath();ctx.arc(X+S*0.35,Y+S*0.35,S*0.1,0,7);ctx.arc(X+S*0.65,Y+S*0.6,S*0.07,0,7);ctx.fill();}
+    if(c.t==='gem'){const on=r&&r.lit.has(y*W+x)&&opt.lit;
+      if(on){ctx.save();ctx.shadowColor='#ff7ac6';ctx.shadowBlur=S*0.5;}
+      ctx.fillStyle=on?'#ff9ad4':'#6b4a73';ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.26,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.26,cY);ctx.closePath();ctx.fill();
+      ctx.fillStyle=on?'#fff':'#8d6a96';ctx.beginPath();ctx.moveTo(cX,cY-S*0.32);ctx.lineTo(cX+S*0.08,cY);ctx.lineTo(cX,cY+S*0.32);ctx.lineTo(cX-S*0.1,cY);ctx.closePath();ctx.globalAlpha=.45;ctx.fill();ctx.globalAlpha=1;
+      if(on)ctx.restore();}
+    if(c.t==='bat'){const woke=r&&r.bat&&opt.lit&&r.ends.some(e=>e.k==='bat'&&e.x===x&&e.y===y);
+      if(woke){ctx.fillStyle='#ff8a5c55';ctx.fillRect(X+2,Y+2,S-4,S-4);}
+      ctx.font=`${S*0.55}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🦇',cX,cY+2);
+      if(!woke){ctx.fillStyle='#c3b2c0';ctx.font=`bold ${S*0.22}px sans-serif`;ctx.fillText('z',X+S*0.82,Y+S*0.2);}}
+    if(c.t==='src'){const [dx,dy]=DIRS[st.dir];ctx.save();ctx.translate(cX,cY);ctx.rotate(Math.atan2(dy,dx));
+      ctx.fillStyle='#ffd76e';rr(ctx,-S*0.3,-S*0.16,S*0.42,S*0.32,S*0.08);ctx.fill();
+      ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.moveTo(S*0.1,-S*0.24);ctx.lineTo(S*0.34,-S*0.28);ctx.lineTo(S*0.34,S*0.28);ctx.lineTo(S*0.1,S*0.24);ctx.closePath();ctx.fill();ctx.restore();}
+    if(c.t==='mir'||c.t==='place'||c.t==='split'){
+      if(c.rot){ctx.strokeStyle='#8a7a96';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(cX,cY,S*0.42,0,7);ctx.stroke();ctx.setLineDash([]);}
+      if(c.t==='place'){ctx.fillStyle='#3d5a7a55';rr(ctx,X+4,Y+4,S-8,S-8,S*0.15);ctx.fill();}
+      const k=S*0.34;ctx.lineCap='round';
+      ctx.beginPath();if(c.o==='/'){ctx.moveTo(cX-k,cY+k);ctx.lineTo(cX+k,cY-k);}else{ctx.moveTo(cX-k,cY-k);ctx.lineTo(cX+k,cY+k);}
+      if(c.t==='split'){ctx.strokeStyle='#9feaff';ctx.lineWidth=S*0.1;ctx.setLineDash([S*0.12,S*0.08]);ctx.stroke();ctx.setLineDash([]);}
+      else{ctx.strokeStyle='#e8eef5';ctx.lineWidth=S*0.13;ctx.stroke();ctx.strokeStyle='#9aa7b8';ctx.lineWidth=S*0.04;ctx.stroke();}
+    }
+  }
+  // beam
+  if(r){
+    const n=Math.floor(r.reveal??r.segs.length),frac=(r.reveal??0)-n;
+    ctx.save();ctx.globalAlpha=opt.lit?1:0.28;ctx.strokeStyle='#6ef2ff';ctx.lineWidth=Math.max(3,S*0.09);ctx.lineCap='round';ctx.shadowColor='#6ef2ff';ctx.shadowBlur=opt.lit?S*0.35:0;
+    ctx.beginPath();
+    r.segs.forEach((s,i)=>{if(i>n)return;let [x0,y0,x1,y1,k]=s;let f=k==='half'?0.5:(k==='out'?0.7:1);if(i===n)f*=frac;if(i===n&&frac<=0)return;
+      const a=PAD+x0*S+S/2,b=PAD+y0*S+S/2;ctx.moveTo(a,b);ctx.lineTo(a+(x1-x0)*S*f,b+(y1-y0)*S*f);});
+    ctx.stroke();ctx.restore();
+  }
+  if(opt.hint>=0){const x=opt.hint%W,y=Math.floor(opt.hint/W);ctx.strokeStyle='#ffd76e';ctx.lineWidth=4;ctx.setLineDash([]);
+    ctx.globalAlpha=0.6+0.4*Math.sin(performance.now()/180);rr(ctx,PAD+x*S+2,PAD+y*S+2,S-4,S-4,S*0.2);ctx.stroke();ctx.globalAlpha=1;}
+}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function draw(){if(!st)return;drawBoard(cx,st,S,PAD,shown,{lit:!stale,hint:hintCell});}
+let pulse=null;(function loop(){if(hintCell>=0&&!anim)draw();pulse=requestAnimationFrame(loop);})();
+
+cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();const x=Math.floor((e.clientX-b.left-PAD)/S),y=Math.floor((e.clientY-b.top-PAD)/S);if(x>=0&&y>=0&&x<st.W&&y<st.H)tap(x,y);});
+addEventListener('resize',resize);
+
+function drawMap(){
+  $('rooms').innerHTML=LEVELS.map((L,i)=>{const p=prog[i];const open=i===0||prog[i-1].done;
+    return `<button class="room" data-i="${i}" ${open?'':'disabled'}><span>第 ${i+1} 洞</span><b>${L.name}</b><span class="st">${p.done?'★'.repeat(p.stars)+'☆'.repeat(3-p.stars):(open?'還沒照亮':'🔒')}</span></button>`;}).join('');
+  $('rooms').querySelectorAll('.room').forEach(b=>b.onclick=()=>load(+b.dataset.i));
+}
+function drawEnd(){
+  const tot=prog.reduce((a,p)=>a+p.stars,0);
+  $('endTable').innerHTML='<tr><th>洞穴</th><th>開燈</th><th>提示</th><th>星星</th></tr>'+LEVELS.map((L,i)=>{const p=prog[i];return `<tr><td>${i+1}. ${L.name}</td><td>${p.done?p.tests:'—'}</td><td>${p.done?p.hints:'—'}</td><td>${p.done?'★'.repeat(p.stars):'還沒照'}</td></tr>`;}).join('')+`<tr><td><b>合計</b></td><td></td><td></td><td><b>${tot} / ${LEVELS.length*3}</b></td></tr>`;
+}
+
+/* 開始畫面插圖 */
+(function hero(){
+  const h=parseLevel({dir:'R',map:["......","..r..C","......","......","SCr...","......"]});
+  const hc=$('heroCv'),c2=hc.getContext('2d');const r=trace(h);
+  drawBoard(c2,h,90,30,r,{lit:true,hint:-1});
+})();
+
+$('goMap').onclick=()=>show('map');$('toStart').onclick=()=>show('start');$('toEnd').onclick=()=>show('end');
+$('endMap').onclick=()=>show('map');$('endStart').onclick=()=>show('start');
+$('bLight').onclick=light;$('bHint').onclick=hint;$('bMap').onclick=()=>show('map');
+$('bUndo').onclick=()=>{if(!hist.length||anim)return;st.cells=hist.pop();if(shown&&!stale){stale=true;}hintCell=-1;upd();};
+$('bReset').onclick=()=>{if(anim)return;snapshot();const f=parseLevel(LEVELS[cur]);st.cells=f.cells;stale=!!shown;hintCell=-1;say('擺回一開始的樣子了。開燈次數不會歸零。');upd();};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('on')){const b=$('box').querySelector('.main');b&&b.click();}});
+
+window.__GAME={load,tap,light,hint,state:()=>({cur,tests,hints,stale,win:shown&&shown.win,cells:st&&st.cells,prog}),solve:()=>solveAll(st),show,trace:()=>trace(st)};
+}
+</script>
+</body>
+</html>
