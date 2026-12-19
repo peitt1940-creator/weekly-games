@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f1626">
 <title>科展前夜</title>
-<!-- 科展前夜 v2｜仿作自《小編萬聖夜》的「直式校舍剖面生存」玩法；角色、美術、程式皆為重寫 -->
+<!-- 科展前夜 v3｜仿作自《小編萬聖夜》的「直式校舍剖面生存」玩法；角色、美術、程式皆為重寫 -->
 <style>
 :root{--chalk:#f3eedb;--board:#1f3a32;--wood:#7a5232;--paper:#f6eedb;--ink:#2d2a26;--slime:#86e36b;--orange:#f2a541;--danger:#ff6b6b}
 *{box-sizing:border-box}
@@ -87,6 +87,14 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #result p{font-size:15px;line-height:1.6;margin:6px 0 10px}
 #result .row{display:flex;gap:10px}
 #result .row .btn{flex:1}
+#foam{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 22px);width:86px;height:86px;border-radius:50%;border:4px solid var(--wood);
+  color:#fff;font-size:34px;line-height:1;padding:0;box-shadow:0 4px 0 #3d2816;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#foam small{font-size:12px;font-weight:700;margin-top:2px}
+#foam.ready{box-shadow:0 0 0 4px rgba(255,120,120,.55),0 4px 0 #3d2816}
+#quiz .panel{background:var(--paper);color:var(--ink);border-color:#b9a77f}
+#quiz h2{font-size:22px}
+#quiz ul{list-style:none;padding:0;margin:0 0 10px;font-size:16px;line-height:1.7}
+#quiz .ans{pointer-events:auto;display:block;width:100%;margin:0 0 8px;padding:12px;border-radius:10px;border:3px solid var(--wood);background:var(--board);color:var(--chalk);font-size:20px;font-weight:700}
 #joyHint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 24px);text-align:center;font-size:14px;opacity:.75;text-shadow:0 1px 3px #000}
 </style>
 </head>
@@ -107,6 +115,15 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
   <div id="joyHint" class="hide">手指按住畫面拖曳＝走路</div>
   <div id="wait" class="hide"><p id="waitText"></p><i><em id="waitBar"></em></i></div>
   <div id="tip" class="hide"><p id="tipText"></p></div>
+  <button id="foam" class="hide pe" aria-label="滅火器">🧯<small>滅火器</small></button>
+
+  <div id="quiz" class="screen hide pe">
+    <div class="panel">
+      <h2>燒杯老師：黏液最怕哪一個？</h2>
+      <ul id="quizNotes"></ul>
+      <div id="quizAns"></div>
+    </div>
+  </div>
 
   <div id="cards" class="hide pe">
     <h3 id="cardsTitle">升級！選一個</h3>
@@ -176,17 +193,20 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 // ================= 【資料】 =================
 const W = 600, H = 400, T = 40, FH = H + T;     // 一間教室 600×400，樓板 40
 const fy = f => -f * FH;                          // 第 f 層（0＝一樓）的地板 y
-const P0 = { hp: 120, spd: 215, climb: 190, r: 24, magnet: 180 };
-const needXp = lv => Math.round(3 + lv * 2.2 + lv * lv * 0.08);
-const MAXW = 5;                                   // 武器最多帶 5 種
+const P0 = { hp: 140, spd: 215, climb: 190, r: 24, magnet: 180 };
+const needXp = lv => Math.round((3 + lv * 2.2 + lv * lv * 0.08) * 2);   // v3：升級要的經驗加倍，每關大約 5～7 張卡
+const MAXW = 5;
+const PWR = 1.35;                                 // v3：卡片變少，每次傷害整體提高 35%                                   // 武器最多帶 5 種
 const RARE = { 1: { name: '普通', w: 1 }, 2: { name: '稀有', w: .6 }, 3: { name: '史詩', w: .35 } };
 
 const MONS = {
-  slime: { name: '綠黏液', hp: 20, spd: 100, r: 22, dmg: 4, xp: 1 },
-  fly:   { name: '實驗果蠅', hp: 9, spd: 150, r: 15, dmg: 3, xp: 1, fly: true },
+  slime: { name: '綠黏液', hp: 20, spd: 100, r: 22, dmg: 4, xp: 0, split: 'mini' },   // 打死分裂成 2 隻小黏液
+  mini:  { name: '小黏液', hp: 8, spd: 125, r: 13, dmg: 2, xp: .5 },
+  fly:   { name: '實驗果蠅', hp: 9, spd: 150, r: 15, dmg: 3, xp: 1, fly: true, swarm: true },   // 繞著玩家飛，偶爾俯衝
   dust:  { name: '灰塵球', hp: 46, spd: 66, r: 25, dmg: 6, xp: 2, fly: true },
-  tape:  { name: '膠帶捲捲怪', hp: 120, spd: 60, r: 27, dmg: 8, xp: 4 },
-  queen: { name: '史萊姆女王', hp: 2000, spd: 48, r: 70, dmg: 10, xp: 50, boss: true, summon: 'slime' },
+  tape:  { name: '膠帶捲捲怪', hp: 120, spd: 60, r: 27, dmg: 8, xp: 4, charge: true },   // 停一下再衝刺
+  queen: { name: '史萊姆女王', hp: 1600, spd: 48, r: 70, dmg: 8, xp: 2, boss: true, summon: 'slime' },
+  queen2: { name: '女王分身', hp: 600, spd: 62, r: 50, dmg: 8, xp: 2, boss: true, summon: 'slime' },
 };
 
 const SK = {
@@ -248,36 +268,44 @@ const ITEM = {
   board: { name: '展示板', ico: '📋' }, box: { name: '標本盒', ico: '🦋' }, mic: { name: '發表麥克風', ico: '🎤' },
 };
 
+// 第 2 關的觀察站
+const STATION = {
+  hot: { name: '熱水', ico: '♨️', col: '255,120,80', note: '黏液變軟變稀，跑得更快' },
+  ice: { name: '冰塊', ico: '🧊', col: '140,200,255', note: '黏液變硬，動作變慢' },
+  vin: { name: '醋', ico: '🍶', col: '220,230,90', note: '黏液化成一灘水，不見了' },
+};
+
 const ROOMNAME = { lab: '實驗室', class: '教室', hall: '走廊', library: '圖書室', music: '音樂教室', roof: '頂樓' };
 
 // 關卡：rooms 由上到下寫每層；ladders [樓層, 欄]＝從這層爬到上一層（樓層 0＝一樓，欄 0.5＝第一間正中）
 const LEVELS = [
-  { name: '實驗大樓', sub: '先熟悉怎麼走、怎麼爬梯子', story: 0, wait: 20,
+  { name: '實驗大樓', sub: '先熟悉怎麼走、怎麼爬梯子', story: 0, wait: 12, startTip: '找到 3 樣東西，再回出口',
     rooms: ['lab class hall lab', 'class hall lab library', 'hall lab class hall'],
     ladders: [[0, 0.5], [0, 3.5], [1, 2.5]],
     items: [['scope', 2, 0.5], ['beaker', 1, 3.2], ['thermo', 2, 3.5]], chests: [[1, 1.5]],
     start: [0, 1.5], exit: [0, 1.5],
     waves: { rate: 1.0, grow: 1.0, cap: 110, mix: [['slime', 10, 0], ['fly', 3, 40]], horde: 50, hordeN: 10 } },
-  { name: '圖書音樂棟', sub: '灰塵球會穿過樓板飄過來', story: 1, wait: 25,
-    rooms: ['library music hall class', 'music hall library lab', 'hall class music library', 'class library hall hall'],
-    ladders: [[0, 3.5], [1, 0.5], [1, 2.5], [2, 3.5]],
-    items: [['poster', 3, 0.5], ['book', 1, 3.2], ['cord', 2, 1.5]], chests: [[2, 2.6], [3, 3.5]],
+  { name: '圖書音樂棟', sub: '找出黏液最怕什麼', story: 1, wait: 20, mode: 'inquiry',
+    startTip: '打開 3 間實驗室的材料，把黏液引過去觀察', waitText: '老師調配剋星中', doneLine: '找到黏液的弱點了。',
+    rooms: ['music lab hall library', 'lab hall library class', 'class hall music lab'],
+    ladders: [[0, 2.5], [1, 2.5], [1, 3.5]],
+    items: [], stations: [['hot', 2, 1.5], ['ice', 1, 0.5], ['vin', 0, 3.3]], chests: [[1, 1.6]],
     start: [0, 0.5], exit: [0, 0.5],
-    waves: { rate: 1.5, grow: 1.5, cap: 150, mix: [['slime', 10, 0], ['fly', 4, 15], ['dust', 3, 40], ['tape', 1, 90]], horde: 42, hordeN: 16 } },
-  { name: '頂樓展示廳', sub: '史萊姆女王守在出口', story: 2, wait: 12, boss: 'queen',
+    waves: { rate: 1.1, grow: .9, cap: 120, mix: [['slime', 12, 0], ['fly', 3, 25], ['dust', 2, 50]], horde: 45, hordeN: 12 } },
+  { name: '頂樓展示廳', sub: '史萊姆女王守在出口', story: 2, wait: 12, boss: 'queen', startTip: '找到 3 樣東西，再回出口',
     rooms: ['roof roof roof roof roof', 'class hall music library hall', 'lab class hall lab class', 'hall library class music lab', 'lab hall class hall library'],
     ladders: [[0, 2.5], [1, 0.5], [1, 4.5], [2, 2.5], [3, 0.5], [3, 4.5]],
-    items: [['board', 4, 3.5], ['box', 3, 1.5], ['mic', 2, 3.5]], chests: [[1, 1.5], [3, 3.6]],
+    items: [['board', 4, 3.5], ['box', 3, 1.5], ['mic', 2, 3.5]], chests: [[3, 3.6]],
     start: [0, 2.5], exit: [0, 2.5],
-    waves: { rate: 1.5, grow: 1.3, cap: 150, mix: [['slime', 10, 0], ['fly', 5, 0], ['dust', 4, 20], ['tape', 3, 40]], horde: 38, hordeN: 22 } },
+    waves: { rate: 1.3, grow: 1.0, cap: 130, mix: [['slime', 10, 0], ['fly', 5, 0], ['dust', 4, 20], ['tape', 3, 40]], horde: 40, hordeN: 18 } },
 ];
 
 const NAMES = { yan: '小研', bei: '燒杯老師' };
 const STORY = [
   { intro: [['bei', '小研！明天就是科展，我們的顯微鏡、燒杯組、溫度計還放在樓上實驗室。'], ['yan', '老師，現在晚上七點了。'], ['bei', '我知道……可是剛剛那鍋黏液，好像自己爬出來了。'], ['yan', '是老師忘記蓋蓋子吧。'], ['bei', '……拿完三樣回到這裡，我幫你開門。']],
-    outro: [['bei', '三樣都在！你沒有被黏住吧？'], ['yan', '鞋底有一點。'], ['bei', '那個……研究海報借去圖書音樂棟了。'], ['yan', '誰借的？'], ['bei', '我。']] },
-  { intro: [['bei', '研究海報、數據筆記本、延長線，都在圖書音樂棟。'], ['bei', '聽說那邊的灰塵球會穿過樓板飄來飄去。'], ['yan', '那是多久沒打掃了？'], ['bei', '……快去快回。']],
-    outro: [['bei', '辛苦了！灰塵球沒有讓你打噴嚏吧？'], ['yan', '打了 12 個。'], ['bei', '最後三樣在頂樓展示廳。監視器拍到一隻戴皇冠的黏液。'], ['yan', '牠哪來的皇冠？'], ['bei', '去年科展的獎盃。']] },
+    outro: [['bei', '三樣都在！你沒有被黏住吧？'], ['yan', '鞋底有一點。'], ['bei', '不妙，黏液越來越多，打死一隻還會分成兩隻。'], ['bei', '光靠打是打不完的，得先弄清楚黏液到底怕什麼。']] },
+  { intro: [['bei', '圖書音樂棟有 3 間實驗室，我各放了一樣東西：熱水、冰塊、醋。'], ['bei', '你去把它們打開，把黏液引過去，看牠們會怎樣。'], ['yan', '看完呢？'], ['bei', '回來告訴我黏液最怕哪一個，我們就用它做黏液剋星。'], ['yan', '老師為什麼不自己去？'], ['bei', '……我在準備器材。']],
+    outro: [['bei', '醋，答對了！'], ['bei', '黏液是膠水加硼砂做的，硼砂把膠水分子一條一條勾在一起，才會黏黏 QQ 的。'], ['bei', '醋是酸的，會把這些勾勾拆開，黏液就化成一灘水。'], ['yan', '那熱水呢？'], ['bei', '熱會讓黏液變軟變稀，冷了又變回來；冰塊只是讓牠變硬、變慢。'], ['bei', '最後一關在頂樓展示廳。監視器拍到一隻戴皇冠的黏液。'], ['yan', '牠哪來的皇冠？'], ['bei', '去年科展的獎盃。']] },
   { intro: [['bei', '展示板、標本盒、發表麥克風，拿齊了回一樓找我。'], ['bei', '女王應該會守在出口，小心一點。'], ['yan', '老師你不一起來嗎？'], ['bei', '我負責開門。很重要的工作。']],
     outro: [['bei', '全部到齊！明天的科展沒問題了。'], ['yan', '那我可以回家了嗎？'], ['bei', '可以。不過……'], ['bei', '地板上的黏液，明天早上誰要擦？'], ['yan', '……老師，我們來做一個「黏液怎麼清最快」的實驗吧。']] },
 ];
@@ -304,7 +332,9 @@ function newState(li) {
     ladders: L.ladders.map(([f, c]) => ({ f, x: c * W })),
     items: L.items.map(([k, f, c]) => ({ k, f, x: c * W, y: fy(f), got: false, prog: 0 })),
     chests: L.chests.map(([f, c]) => ({ f, x: c * W, y: fy(f), open: false })),
-    exit: ex, phase: 'collect', waitT: 0, boss: null, summonT: 7,
+    stations: (L.stations || []).map(([k, f, c]) => ({ k, f, x: c * W, y: fy(f), act: 0, prog: 0, seen: 0, done: false, cool: 0 })),
+    exit: ex, phase: L.mode === 'inquiry' ? 'observe' : 'collect', waitT: 0, boss: null, bosses: [], bossMax: 0, summonT: 7,
+    foamCd: 0, goos: [], puddles: [], quizCool: 0, wrong: 0, pendRare: 0,
     spawnAcc: 0, hordeT: L.waves.horde, cd: {}, ang: 0, shake: 0,
     cam: { x: st.x, y: st.y - 120 }, input: { x: 0, y: 0 },
   };
@@ -348,6 +378,7 @@ function stepPlayer(dt) {
         let n = 0;
         for (const m of S.mons) if (!m.d.fly && !m.lad && m.f === p.f && m.stun <= 0 && Math.sign(m.x - p.x) === Math.sign(vx) && Math.abs(m.x - p.x) < m.d.r + 30) n++;
         if (n) vx *= n >= 3 ? .3 : .55;
+        if (S.puddles.some(q => q.f === p.f && Math.abs(q.x - p.x) < q.r)) vx *= .5;   // 踩到女王噴的黏液變慢
       }
       p.x = clamp(p.x + vx * dt, 28, S.BW - 28);
       p.y = fy(p.f);
@@ -376,6 +407,26 @@ function stepPlayer(dt) {
   if (g && p.sh < g.n) { p.shT += dt; if (p.shT >= g.cd) { p.shT = 0; p.sh++; } }
   if (p.inv > 0) p.inv -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
+  if (S.foamCd > 0) S.foamCd = Math.max(0, S.foamCd - dt);
+}
+
+// ---- 滅火器（主動技能）：把附近的怪噴退、短暫無敵 ----
+const FOAM_CD = 12;
+function foam() {
+  if (mode !== 'play' || S.foamCd > 0) return;
+  S.foamCd = FOAM_CD;
+  const p = S.p, cx = p.x, cy = pcy();
+  for (const m of S.mons) {
+    if (m.dead) continue;
+    const dx = m.x - cx, dy = mcy(m) - cy;
+    if (Math.abs(dx) > 300 || Math.hypot(dx, dy) > 290) continue;
+    hurt(m, 25);
+    if (!m.d.boss) { m.kb = (Math.sign(dx) || p.face) * 760; m.stun = Math.max(m.stun, .9); m.ch = 0; }
+  }
+  p.inv = Math.max(p.inv, 1.2);
+  S.fx.push({ k: 'foam', x: cx, y: cy, t: 0, dur: .7 });
+  for (let i = 0; i < 26; i++) S.parts.push({ x: cx, y: cy, vx: rnd(-520, 520), vy: rnd(-260, 120), t: 0, dur: rnd(.4, .8), col: '#ffffff', r: rnd(6, 12) });
+  AU.sfx('foam');
 }
 
 function hurtP(dmg) {
@@ -390,7 +441,7 @@ function hurtP(dmg) {
 // ---- 出怪 ----
 function spawnMon(k, x, y, f) {
   const d = MONS[k];
-  const hpm = d.boss ? 1 : 1 + Math.max(0, S.t - 45) / 160;   // 前 45 秒不加血，之後慢慢變耐打
+  const hpm = d.boss ? 1 : 1 + Math.max(0, S.t - 60) / 220;   // 前 60 秒不加血，之後慢慢變耐打
   const m = { k, d, x, y, f, lad: null, ldir: 0, hp: d.hp * hpm, mhp: d.hp * hpm, stun: 0, slow: 0, flash: 0, kb: 0, face: 1, hit: {}, wob: Math.random() * 6, dead: false };
   S.mons.push(m);
   return m;
@@ -447,12 +498,15 @@ function stepSpawn(dt) {
   }
   S.hordeT -= dt;
   if (S.hordeT <= 0) { S.hordeT = w.horde; horde(w.hordeN); }
-  if (S.boss && !S.boss.dead) {
+  const bs = S.bosses.filter(b => !b.dead);
+  if (bs.length) {
     S.summonT -= dt;
     if (S.summonT <= 0) {
-      S.summonT = 9;
-      for (let i = 0; i < 3; i++) spawnMon(S.boss.d.summon, clamp(S.boss.x + rnd(-120, 120), 30, S.BW - 30), fy(S.boss.f), S.boss.f);
-      ring(S.boss.x, mcy(S.boss), 120, '#d9a4ff', .5);
+      S.summonT = 12;
+      for (const b of bs) {
+        for (let i = 0; i < 2; i++) spawnMon(b.d.summon, clamp(b.x + rnd(-120, 120), 30, S.BW - 30), fy(b.f), b.f).noXp = true;   // 召喚的不掉星星
+        ring(b.x, mcy(b), 120, '#d9a4ff', .5);
+      }
     }
   }
 }
@@ -463,25 +517,53 @@ function stepMons(dt) {
   for (const m of S.mons) {
     if (m.dead) continue;
     m.flash = Math.max(0, m.flash - dt);
-    const sp = m.d.spd * (1 - Math.min(.75, m.slow));
+    let spMul = 1;
+    m.tint = null;
+    if (m.k === 'slime' || m.k === 'mini') {   // 第 2 關：黏液碰到觀察站的材料
+      const st = stationAt(m);
+      if (st) {
+        m.tint = st.k;
+        (m.seen ||= {});
+        if (!m.seen[st.k]) { m.seen[st.k] = 1; st.seen++; }
+        if (st.k === 'hot') spMul = 1.7;
+        else if (st.k === 'ice') spMul = .35;
+        else { m.melted = true; hurt(m, 35 * dt); if (m.dead) continue; }
+      }
+    }
+    if (m.chCd > 0) m.chCd -= dt;
+    const sp = m.d.spd * (1 - Math.min(.75, m.slow)) * spMul;
     m.slow = 0;
     if (m.kb) { m.x += m.kb * dt; m.kb *= Math.pow(.02, dt); if (Math.abs(m.kb) < 8) m.kb = 0; if (!m.d.fly) m.x = clamp(m.x, 20, S.BW - 20); }
     if (m.stun > 0) { m.stun -= dt; }
     else if (m.d.fly) {
-      const dx = px - m.x, dy = py - m.y, d = Math.hypot(dx, dy) || 1;
-      if (d > m.d.r * .5) { m.x += dx / d * sp * dt; m.y += dy / d * sp * dt + Math.sin(S.t * 3 + m.wob) * 18 * dt; }
-      m.face = dx >= 0 ? 1 : -1;
+      let tx = px, ty = py, s2 = sp;
+      if (m.d.swarm) {   // 果蠅：成群繞圈，每 3～5 秒俯衝一次
+        m.diveT = (m.diveT ?? rnd(2, 4)) - dt;
+        if (m.diving > 0) { m.diving -= dt; s2 = sp * 1.5; }
+        else {
+          const a = S.t * 1.8 + m.wob;
+          tx = px + Math.cos(a) * 125; ty = py + Math.sin(a) * 75;
+          if (m.diveT <= 0) { m.diving = .9; m.diveT = rnd(3, 5); }
+        }
+      }
+      const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 6) { const st = Math.min(d, s2 * dt); m.x += dx / d * st; m.y += dy / d * st + Math.sin(S.t * 3 + m.wob) * 18 * dt; }
+      m.face = px - m.x >= 0 ? 1 : -1;
     } else if (m.lad) {
       const l = m.lad, goal = m.ldir < 0 ? fy(l.f + 1) : fy(l.f);
       m.y += Math.sign(goal - m.y) * sp * .8 * dt;
       if ((m.ldir < 0 && m.y <= goal) || (m.ldir > 0 && m.y >= goal)) { m.y = goal; m.f = m.ldir < 0 ? l.f + 1 : l.f; m.lad = null; }
     } else {
-      if (m.d.boss && m.f !== pf) {        // 女王守在出口那層，不追上樓
+      if (m.d.boss && bossAct(m, dt, pf)) {
+        // 女王正在出招，不走路
+      } else if (m.d.boss && m.f !== pf) {        // 女王守在出口那層，不追上樓
         const dx = (m.homeX ?? S.exit.x) - m.x; if (Math.abs(dx) > 40) m.x += Math.sign(dx) * sp * .5 * dt;
       } else if (m.f === pf) {
         const dx = px - m.x;
-        if (Math.abs(dx) > m.d.r + P0.r * .6) m.x += Math.sign(dx) * sp * dt;
-        m.face = dx >= 0 ? 1 : -1;
+        if (m.d.charge && tapeCharge(m, dx, dt)) {
+          // 膠帶捲捲怪：蓄力或衝刺中
+        } else if (Math.abs(dx) > m.d.r + P0.r * .6) m.x += Math.sign(dx) * sp * dt;
+        m.face = m.ch === 2 ? m.chDir : (dx >= 0 ? 1 : -1);
       } else {
         const up = pf > m.f;
         let best = null, bd = 1e9;
@@ -497,10 +579,24 @@ function stepMons(dt) {
       }
       m.x = clamp(m.x, 20, S.BW - 20);
     }
-    // 碰到玩家
+    // 碰到玩家（女王跳在空中時不算）
+    if (m.act === 'slamAir') continue;
     const dx = m.x - px, dy = mcy(m) - py;
-    if (Math.abs(dx) < m.d.r + 40 && Math.hypot(dx, dy) < m.d.r + P0.r + 10) hurtP(m.d.dmg);
+    if (Math.abs(dx) < m.d.r + 40 && Math.hypot(dx, dy) < m.d.r + P0.r + 10) hurtP(m.ch === 2 ? m.d.dmg * 1.5 : m.d.dmg);
   }
+  // 女王噴出的黏液：飛行中 → 落地變減速區
+  for (const g of S.goos) {
+    g.t += dt;
+    if (g.t >= g.dur && !g.done) {
+      g.done = true;
+      S.puddles.push({ x: g.tx, y: g.ty, f: g.f, r: 75, t: 0, dur: 6 });
+      if (!p.lad && p.f === g.f && Math.abs(p.x - g.tx) < 60) hurtP(6);
+      AU.sfx('pop');
+    }
+  }
+  S.goos = S.goos.filter(g => !g.done);
+  for (const q of S.puddles) q.t += dt;
+  S.puddles = S.puddles.filter(q => q.t < q.dur);
   // 地上的怪互相推開（同一層排隊，不會疊成一點）
   const byF = {};
   for (const m of S.mons) if (!m.dead && !m.d.fly && !m.lad) (byF[m.f] ||= []).push(m);
@@ -521,8 +617,76 @@ function stepMons(dt) {
   }
 }
 
+function stationAt(m) {
+  if (m.d.fly || m.lad) return null;
+  for (const st of S.stations) if (st.act > 0 && st.f === m.f && Math.abs(m.x - st.x) < 180) return st;
+  return null;
+}
+function tapeCharge(m, dx, dt) {   // 回傳 true＝這一格不要照一般方式走
+  if (!m.ch) {
+    if (Math.abs(dx) < 380 && Math.abs(dx) > 60 && !(m.chCd > 0)) { m.ch = 1; m.chT = .6; }
+    else return false;
+  }
+  if (m.ch === 1) { m.chT -= dt; if (m.chT <= 0) { m.ch = 2; m.chT = .55; m.chDir = Math.sign(dx) || 1; } return true; }
+  m.x += m.chDir * 430 * dt; m.chT -= dt;
+  if (m.chT <= 0) { m.ch = 0; m.chCd = 3; }
+  return true;
+}
+function bossAct(m, dt, pf) {   // 女王三招：砸地（紅圈預告）、噴黏液、血剩一半分裂
+  const p = S.p;
+  if (m.k === 'queen' && !m.split && m.hp < m.mhp / 2) splitQueen(m);
+  if (m.act === 'slamWarn') {
+    m.actT -= dt;
+    if (m.actT <= 0) { m.act = 'slamAir'; m.actT = .4; m.sx = m.x; AU.sfx('slam'); }
+    return true;
+  }
+  if (m.act === 'slamAir') {
+    m.actT -= dt;
+    const k = clamp(1 - m.actT / .4, 0, 1);
+    m.x = m.sx + (m.tx - m.sx) * k; m.jump = Math.sin(k * Math.PI) * 170;
+    if (m.actT <= 0) {
+      m.jump = 0; m.x = m.tx; m.act = null;
+      if (!p.lad && p.f === m.f && Math.abs(p.x - m.tx) < 140) hurtP(12);
+      ring(m.tx, m.y - 20, 150, '#b06cf0', .45); S.shake = .3; AU.sfx('boom');
+      for (const o of S.mons) if (!o.d.boss && !o.dead && o.f === m.f && Math.abs(o.x - m.tx) < 140) hurt(o, 30);
+    }
+    return true;
+  }
+  if (m.act === 'spitWarn') {
+    m.actT -= dt;
+    if (m.actT <= 0) {
+      m.act = null;
+      for (let i = -1; i <= 1; i++) S.goos.push({ sx: m.x, sy: mcy(m) - 20, tx: clamp(p.x + i * 170 + rnd(-30, 30), 60, S.BW - 60), ty: fy(m.f), f: m.f, t: 0, dur: .9 });
+      AU.sfx('spit');
+    }
+    return true;
+  }
+  if (m.f !== pf || p.lad) return false;
+  m.nextAct = (m.nextAct ?? 2.5) - dt;
+  if (m.nextAct > 0) return false;
+  m.nextAct = m.k === 'queen' ? 5.5 : 7;
+  m.cycle = (m.cycle || 0) + 1;
+  if (m.cycle % 2) { m.act = 'slamWarn'; m.actT = 1; m.tx = clamp(p.x, 80, S.BW - 80); }
+  else { m.act = 'spitWarn'; m.actT = .6; }
+  AU.sfx('warn');
+  return true;
+}
+function splitQueen(m) {
+  m.split = true;
+  const h = m.hp;
+  m.hp = h * .65;
+  const c = spawnMon('queen2', clamp(m.x + (m.x < S.BW / 2 ? 160 : -160), 60, S.BW - 60), fy(m.f), m.f);
+  c.hp = c.mhp = h * .65; c.homeX = m.homeX; c.nextAct = 3;
+  S.bosses.push(c);
+  S.bossMax += h * .3;
+  ring(m.x, mcy(m), 160, '#e18cff', .6); S.shake = .3;
+  tip('女王分裂成兩隻了！', 2.5, true);
+  AU.sfx('bossin');
+}
+
 function hurt(m, dmg) {
   if (m.dead) return;
+  dmg *= PWR;
   m.hp -= dmg; if (dmg >= 5) m.flash = .08;   // 持續傷害（光束、霧）不閃白，不然女王會一直是白的
   if (!m.num || S.t - m.num.t0 > .3) { m.num = { x: m.x, y: mcy(m) - m.d.r - 6, v: 0, t: 0, t0: S.t }; if (S.nums.length < 90) S.nums.push(m.num); }
   m.num.v += dmg; m.num.t = 0;
@@ -531,17 +695,24 @@ function hurt(m, dmg) {
 function kill(m) {
   m.dead = true; S.kills++;
   const cy = mcy(m);
-  const n = m.d.boss ? 30 : 1, v = m.d.boss ? 2 : m.d.xp;
+  const n = m.d.boss ? 4 : (m.d.xp > 0 && !m.noXp ? 1 : 0), v = m.d.xp;
+  if (m.d.split && !m.melted) for (const s2 of [-1, 1]) {   // 綠黏液分裂成兩隻小的
+    const c = spawnMon(m.d.split, clamp(m.x + s2 * 14, 20, S.BW - 20), m.lad ? fy(m.f) : m.y, m.f);
+    c.kb = s2 * 220; c.noXp = m.noXp;
+  }
   for (let i = 0; i < n; i++) {
     const gx = m.x + (n > 1 ? rnd(-90, 90) : 0), gy = cy + (n > 1 ? rnd(-40, 20) : 0);
     S.gems.push({ x: gx, y: gy, v, vy: 0, fly: false, ty: fy(floorAt(gy)) - 10 });
   }
   for (let i = 0; i < (m.d.boss ? 40 : 5); i++) S.parts.push({ x: m.x, y: cy, vx: rnd(-160, 160), vy: rnd(-240, -40), t: 0, dur: rnd(.3, .6), col: monCol(m.k), r: rnd(3, 6) });
   AU.sfx(m.d.boss ? 'bossdie' : 'pop');
-  if (m === S.boss) {
-    S.boss = null; S.phase = 'exit';
-    tip('女王倒下了！回出口撐過倒數', 3);
-    for (const o of S.mons) if (!o.dead && onScreen(o.x, mcy(o), 100)) o.stun = 1.5;
+  if (m.d.boss) {
+    const left = S.bosses.filter(b => !b.dead);
+    if (!left.length && S.phase === 'boss') {
+      S.phase = 'exit';
+      tip('女王倒下了！回出口撐過倒數', 3);
+      for (const o of S.mons) if (!o.dead && onScreen(o.x, mcy(o), 100)) o.stun = 1.5;
+    } else if (left.length) tip('還剩一隻！', 2);
   }
   if (S.gems.length > 260) {   // 星星太多就合併，手機才不會卡
     const g = S.gems.shift(); const h = S.gems[0]; if (h) h.v += g.v;
@@ -698,7 +869,7 @@ function stepGems(dt) {
 function gainXp(v) {
   S.xp += v * (sv('note')?.m ?? 1);
   let need = needXp(S.lv);
-  while (S.xp >= need) { S.xp -= need; S.lv++; S.pend++; need = needXp(S.lv); S.p.hp = Math.min(S.p.mhp, S.p.hp + 10); }   // 每升一級補 10 血
+  while (S.xp >= need) { S.xp -= need; S.lv++; S.pend++; need = needXp(S.lv); S.p.hp = Math.min(S.p.mhp, S.p.hp + 15); }   // 每升一級補 15 血
   AU.sfx('gem');
 }
 
@@ -718,26 +889,67 @@ function stepGoal(dt) {
   }
   for (const c of S.chests) {
     if (c.open || p.lad || p.f !== c.f || Math.abs(p.x - c.x) > 45) continue;
-    c.open = true; S.pend++; AU.sfx('chest'); ring(c.x, c.y - 30, 80, '#ffd36b', .5);
-    tip('寶箱：送你一張卡！');
+    c.open = true; S.pend++; S.pendRare++; AU.sfx('chest'); ring(c.x, c.y - 30, 80, '#ffd36b', .5);
   }
-  if (S.phase === 'exit') {
-    const inExit = !p.lad && p.f === S.exit.f && Math.abs(p.x - S.exit.x) < W / 2 - 30;
-    if (inExit) { S.waitT += dt; if (S.waitT >= S.L.wait) won(); }
+  for (const st of S.stations) {
+    if (st.cool > 0) st.cool -= dt;
+    if (st.act > 0) { st.act -= dt; if (st.act <= 0) { st.act = 0; st.cool = 2; } }
+    else {
+      const near = !p.lad && p.f === st.f && Math.abs(p.x - st.x) < 60 && st.cool <= 0;
+      st.prog = near ? st.prog + dt : Math.max(0, st.prog - dt * 1.5);
+      if (st.prog >= 1) { st.prog = 0; st.act = 10; AU.sfx('item'); ring(st.x, st.y - 60, 120, `rgb(${STATION[st.k].col})`, .5); if (!st.done) tip(`打開${STATION[st.k].name}了，把黏液引過來看看`, 2.5); }
+    }
+    if (!st.done && st.seen >= 3) {
+      st.done = true; AU.sfx('chest');
+      const n = S.stations.filter(s => s.done).length;
+      tip(`記下來：${STATION[st.k].name}→${STATION[st.k].note}（${n}/3）`, 3.5);
+      if (n === S.stations.length) { S.phase = 'answer'; setTimeout(() => S && S.phase === 'answer' && tip('三樣都觀察完了，回一樓告訴燒杯老師', 3.5), 3600); }
+    }
   }
+  const inExit = !p.lad && p.f === S.exit.f && Math.abs(p.x - S.exit.x) < W / 2 - 30;
+  if (S.phase === 'answer') {
+    if (S.quizCool > 0) S.quizCool -= dt;
+    else if (inExit) openQuiz();
+  }
+  if (S.phase === 'exit' && inExit) { S.waitT += dt; if (S.waitT >= S.L.wait) won(); }
 }
 function allGot() {
   if (!S.L.boss) horde(Math.round(S.L.waves.hordeN * .6));   // 有女王的關卡不另外放大群
   if (S.L.boss) {
     S.phase = 'boss';
     const bx = S.exit.x + (S.exit.x < S.BW / 2 ? 280 : -280);
-    S.boss = spawnMon(S.L.boss, bx, fy(S.exit.f), S.exit.f);
-    S.boss.homeX = bx;   // 守在出口旁邊，不站在梯子落點上
-    tip('史萊姆女王擋在出口！打倒牠才能撤離', 3.5, true);
+    const b = spawnMon(S.L.boss, bx, fy(S.exit.f), S.exit.f);
+    b.homeX = bx;   // 守在出口旁邊，不站在梯子落點上
+    S.bosses = [b]; S.bossMax = b.mhp;
+    S.p.hp = Math.min(S.p.mhp, S.p.hp + 40);   // 燒杯老師丟補給
+    tip('史萊姆女王擋在出口！老師丟來補給（+40 血）', 3.5, true);
     AU.sfx('bossin');
   } else {
     S.phase = 'exit';
     tip('三樣都拿到了！回出口等老師開門', 3);
+  }
+}
+
+// ---- 第 2 關：回答燒杯老師 ----
+function openQuiz() {
+  mode = 'quiz'; joy.on = false; S.input.x = S.input.y = 0;
+  $('quiz').classList.remove('hide');
+  $('quizNotes').innerHTML = S.stations.map(st => `<li>${STATION[st.k].ico} ${STATION[st.k].name}：${STATION[st.k].note}</li>`).join('');
+  const ks = ['hot', 'ice', 'vin'].sort(() => Math.random() - .5);
+  $('quizAns').innerHTML = ks.map(k => `<button class="ans" data-k="${k}">${STATION[k].ico} ${STATION[k].name}</button>`).join('');
+  $('quizAns').querySelectorAll('.ans').forEach(b => b.onclick = () => answerQuiz(b.dataset.k));
+  if (BOT) setTimeout(() => answerQuiz('vin'), 30);
+}
+function answerQuiz(k) {
+  if (mode !== 'quiz') return;
+  $('quiz').classList.add('hide');
+  mode = 'play';
+  if (k === 'vin') {
+    S.phase = 'exit'; AU.sfx('item');
+    tip('答對了！老師開始調配黏液剋星，撐過倒數', 3.5);
+  } else {
+    S.wrong++; S.quizCool = 5; AU.sfx('hurt');
+    tip(`${STATION[k].name}只是讓黏液${k === 'hot' ? '跑更快' : '變慢'}。再看一次紀錄：哪一個讓黏液不見了？`, 4, true);
   }
 }
 
@@ -761,17 +973,19 @@ function update(dt) {
   stepGems(dt);
   stepGoal(dt);
   stepFx(dt);
-  if (mode === 'play' && S.pend > 0) showCards();
+  S.boss = S.bosses.find(b => !b.dead) || null;
+  if (mode === 'play' && S.pend > 0) showCards(S.pendRare > 0 ? '寶箱：稀有以上三選一' : undefined);
 }
 
 // ---- 升級三選一 ----
-function rollCards() {
+function rollCards(rareOnly) {
   const wN = Object.keys(S.sk).filter(k => SK[k].kind === 'w').length;
   const pool = [];
   for (const k in SK) {
     const lv = S.sk[k] || 0, d = SK[k];
     if (lv >= 5) continue;
     if (d.kind === 'w' && !lv && wN >= MAXW) continue;
+    if (rareOnly && (d.kind !== 'w' || d.rare < 2)) continue;
     let w = d.kind === 'p' ? .7 : RARE[d.rare].w;
     if (lv) w *= 1.4;
     pool.push([k, w]);
@@ -810,7 +1024,7 @@ function resize() {
 addEventListener('resize', resize);
 
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
-function monCol(k) { return { slime: '#86e36b', fly: '#3a3a3a', dust: '#9aa0a8', tape: '#d8b47a', queen: '#b06cf0' }[k]; }
+function monCol(k) { return { slime: '#86e36b', mini: '#86e36b', fly: '#3a3a3a', dust: '#9aa0a8', tape: '#d8b47a', queen: '#b06cf0', queen2: '#c88af5' }[k]; }
 
 function updCam(dt, idle) {
   const p = S.p;
@@ -985,6 +1199,23 @@ function drawProps() {
       ctx.arc(e.x, e.y - 100, 70, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * S.waitT / S.L.wait); ctx.stroke();
     }
   }
+  if (onScreen(e.x - 110, e.y - 80, 100)) drawTeacher(e.x - 110, e.y);
+  for (const st of S.stations) {
+    if (!onScreen(st.x, st.y - 100, 300)) continue;
+    const c = STATION[st.k].col;
+    if (st.act > 0) {   // 材料打開：整個範圍上色
+      ctx.fillStyle = `rgba(${c},${.12 + .06 * Math.sin(t * 4)})`; ctx.fillRect(st.x - 180, st.y - H, 360, H);
+      ctx.strokeStyle = `rgba(${c},.7)`; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.strokeRect(st.x - 180, st.y - H + 4, 360, H - 8); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#e8e3d3'; ctx.fillRect(st.x - 70, st.y - 74, 140, 12);
+    ctx.fillStyle = '#5b5148'; ctx.fillRect(st.x - 62, st.y - 62, 124, 48);
+    ctx.font = '54px sans-serif'; ctx.fillText(STATION[st.k].ico, st.x, st.y - 112 + (st.act > 0 ? Math.sin(t * 8) * 4 : 0));
+    ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(STATION[st.k].name, st.x, st.y - 160);
+    if (st.done) { ctx.fillStyle = '#86e36b'; ctx.font = 'bold 40px sans-serif'; ctx.fillText('✓', st.x + 52, st.y - 130); }
+    else if (st.act > 0) { ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif'; ctx.fillText(`觀察 ${Math.min(3, st.seen)}/3`, st.x, st.y - 190); }
+    if (st.prog > 0) { ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(st.x, st.y - 112, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.prog); ctx.stroke(); }
+    if (st.act > 0) { ctx.strokeStyle = `rgba(${c},.9)`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(st.x, st.y - 112, 50, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.act / 10); ctx.stroke(); }
+  }
   for (const it of S.items) {
     if (it.got || !onScreen(it.x, it.y - 50, 60)) continue;
     const by = it.y - 60 + Math.sin(t * 3 + it.x) * 6;
@@ -1010,7 +1241,40 @@ function drawProps() {
   }
 }
 
+function drawTeacher(x, y) {   // 燒杯老師：站在出口旁
+  const t = performance.now() / 1000;
+  ctx.save(); ctx.translate(x, y);
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#3a3550'; ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.moveTo(-9, -44); ctx.lineTo(-9, -2); ctx.moveTo(9, -44); ctx.lineTo(9, -2); ctx.stroke();
+  ctx.fillStyle = '#f4f1e8'; rr(-24, -106, 48, 66, 10); ctx.fill();
+  ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(0, -128, 22, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7a7a7a'; ctx.beginPath(); ctx.arc(0, -134, 23, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.strokeStyle = '#2d2a26'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-8, -128, 6, 0, 7); ctx.arc(9, -128, 6, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#f2c9a0'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(18, -96); ctx.lineTo(30, -76); ctx.stroke();
+  ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🧪', 34, -84 + Math.sin(t * 3) * 3);
+  ctx.textBaseline = 'alphabetic';
+  if (S.phase === 'answer') { ctx.fillStyle = '#ffe28a'; ctx.font = 'bold 36px sans-serif'; ctx.fillText('？', 0, -168 + Math.sin(t * 5) * 6); }
+  ctx.restore();
+}
+
 function drawPools() {
+  const t = performance.now() / 1000;
+  for (const q of S.puddles) {   // 女王的黏液減速區
+    if (!onScreen(q.x, q.y, q.r)) continue;
+    ctx.fillStyle = `rgba(176,108,240,${Math.min(1, (q.dur - q.t) * 2) * .55})`;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y - 8, q.r, 14, 0, 0, 7); ctx.fill();
+  }
+  for (const g of S.goos) {   // 飛行中的黏液＋落點預告
+    const k = g.t / g.dur, x = g.sx + (g.tx - g.sx) * k, y = g.sy + (g.ty - 20 - g.sy) * k - Math.sin(k * Math.PI) * 160;
+    ctx.strokeStyle = `rgba(255,80,80,${.5 + .4 * Math.sin(t * 12)})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(g.tx, g.ty - 8, 60, 12, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#b06cf0'; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
+  }
+  for (const b of S.bosses) if (!b.dead && b.act === 'slamWarn') {   // 砸地預告：紅圈
+    ctx.fillStyle = `rgba(255,60,60,${.18 + .15 * Math.sin(t * 14)})`;
+    ctx.beginPath(); ctx.ellipse(b.tx, b.y - 10, 140, 26, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,60,60,.9)'; ctx.lineWidth = 5; ctx.stroke();
+  }
   for (const pl of S.pools) {
     const a = Math.min(1, (pl.dur - pl.t) * 2) * .45;
     ctx.fillStyle = `rgba(210,235,255,${a})`;
@@ -1040,17 +1304,23 @@ function drawMon(m) {
   const t = S.t, wh = m.flash > 0;
   ctx.save();
   if (m.stun > 0) ctx.globalAlpha = .75;
-  if (m.k === 'slime' || m.k === 'queen') {
+  if (m.jump) ctx.translate(0, -m.jump);
+  const isQ = m.k === 'queen' || m.k === 'queen2';
+  if (m.k === 'slime' || m.k === 'mini' || isQ) {
     const sq = 1 + Math.sin(t * 8 + m.wob) * .08;
-    ctx.fillStyle = wh ? '#fff' : (m.k === 'queen' ? '#b06cf0' : '#86e36b');
+    const tint = { hot: '#ff9a6b', ice: '#a9d8ff', vin: '#e3ec8a' }[m.tint];
+    ctx.fillStyle = wh ? '#fff' : isQ ? monCol(m.k) : (tint || '#86e36b');
+    if (m.tint === 'vin') ctx.globalAlpha = .55 + .3 * (m.hp / m.mhp);
     ctx.beginPath(); ctx.ellipse(m.x, m.y - r * .85 * sq, r * 1.1 / sq, r * .85 * sq, 0, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(m.x - r * .4, m.y - r * 1.25 * sq, r * .25, r * .14, -.5, 0, 7); ctx.fill();
-    eyes(m.x, m.y - r * .9 * sq, r, m.face, m.k === 'queen');
-    if (m.k === 'queen') {
+    eyes(m.x, m.y - r * .9 * sq, r, m.face, isQ);
+    if (isQ && m.act === 'spitWarn') { ctx.fillStyle = '#ff5050'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', m.x, m.y - r * 2.4); }
+    if (isQ) {
+      const s3 = r / 70;
       const cy0 = m.y - r * 1.7 * sq;
       ctx.fillStyle = '#ffd34d'; ctx.beginPath();
-      ctx.moveTo(m.x - 40, cy0 + 4); ctx.lineTo(m.x - 44, cy0 - 34); ctx.lineTo(m.x - 20, cy0 - 14); ctx.lineTo(m.x, cy0 - 42); ctx.lineTo(m.x + 20, cy0 - 14); ctx.lineTo(m.x + 44, cy0 - 34); ctx.lineTo(m.x + 40, cy0 + 4); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#e04848'; ctx.beginPath(); ctx.arc(m.x, cy0 - 12, 6, 0, 7); ctx.fill();
+      ctx.moveTo(m.x - 40 * s3, cy0 + 4); ctx.lineTo(m.x - 44 * s3, cy0 - 34 * s3); ctx.lineTo(m.x - 20 * s3, cy0 - 14 * s3); ctx.lineTo(m.x, cy0 - 42 * s3); ctx.lineTo(m.x + 20 * s3, cy0 - 14 * s3); ctx.lineTo(m.x + 44 * s3, cy0 - 34 * s3); ctx.lineTo(m.x + 40 * s3, cy0 + 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e04848'; ctx.beginPath(); ctx.arc(m.x, cy0 - 12 * s3, 6 * s3, 0, 7); ctx.fill();
     }
   } else if (m.k === 'fly') {
     const fl = Math.abs(Math.sin(t * 40 + m.wob));
@@ -1068,7 +1338,8 @@ function drawMon(m) {
     ctx.beginPath(); ctx.arc(m.x, cy, r * .72, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#b8935a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(m.x, cy, r * .45, 0, 7); ctx.stroke();
     ctx.fillStyle = 'rgba(216,180,122,.7)'; ctx.beginPath(); ctx.moveTo(m.x - m.face * r * .7, cy + r * .6); ctx.lineTo(m.x - m.face * r * 1.8, m.y - 2); ctx.lineTo(m.x - m.face * r * 1.5, m.y - 2); ctx.lineTo(m.x - m.face * r * .4, cy + r * .7); ctx.fill();
-    eyes(m.x, cy - r * .72, r * .8, m.face, false);
+    eyes(m.x, cy - r * .72, r * .8, m.face, m.ch > 0);
+    if (m.ch === 1) { ctx.fillStyle = '#ff5050'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', m.x, cy - r - 14); }
   }
   if (m.stun > 0) { ctx.fillStyle = '#ffe28a'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', m.x + Math.sin(t * 10) * 12, cy - r - 10); }
   ctx.restore();
@@ -1146,6 +1417,9 @@ function drawFx() {
       for (let i = 1; i <= 8; i++) { y = f.y - 320 + i * 40; x = f.x + (i < 8 ? (hash(f.seed + i) - .5) * 60 : 0); ctx.lineTo(x, y); }
       ctx.stroke();
       ctx.fillStyle = '#fffbd0'; ctx.beginPath(); ctx.arc(f.x, f.y, 30 * (1 - k), 0, 7); ctx.fill();
+    } else if (f.k === 'foam') {
+      ctx.globalAlpha = (1 - k) * .7; ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 10; i++) { const a = i * .63; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * 260 * k, f.y + Math.sin(a) * 120 * k, 40 * (1 - k * .5), 0, 7); ctx.fill(); }
     } else if (f.k === 'wind') {
       ctx.globalAlpha = (1 - k) * .5; ctx.fillStyle = '#e8f6ff';
       ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + f.dir * f.len * (.5 + k * .5), f.y - 100); ctx.lineTo(f.x + f.dir * f.len * (.5 + k * .5), f.y + 60); ctx.closePath(); ctx.fill();
@@ -1168,12 +1442,19 @@ function drawNums() {
 
 function target() {   // 現在要去哪裡：最近的物品／女王／出口
   if (!S) return null;
+  if (S.phase === 'observe') {
+    const pf = pFloor();
+    const on = S.stations.find(st => !st.done && st.act > 0);
+    let best = on, bd = 1e9;
+    if (!best) for (const st of S.stations) if (!st.done) { const d = Math.abs(st.f - pf) * 900 + Math.abs(st.x - S.p.x); if (d < bd) { bd = d; best = st; } }
+    return best && { x: best.x, y: best.y - 110, f: best.f };
+  }
   if (S.phase === 'collect') {
     let best = null, bd = 1e9; const pf = pFloor();
     for (const it of S.items) if (!it.got) { const d = Math.abs(it.f - pf) * 900 + Math.abs(it.x - S.p.x); if (d < bd) { bd = d; best = it; } }
     return best && { x: best.x, y: best.y - 60, f: best.f };
   }
-  if (S.phase === 'boss' && S.boss) return { x: S.boss.x, y: mcy(S.boss), f: S.boss.f };
+  if (S.phase === 'boss' && S.boss) { const b = S.bosses.filter(o => !o.dead).sort((u, v) => Math.abs(u.x - S.p.x) - Math.abs(v.x - S.p.x))[0] || S.boss; return { x: b.x, y: mcy(b), f: b.f }; }
   return { x: S.exit.x, y: S.exit.y - 100, f: S.exit.f };
 }
 function drawPointer() {
@@ -1235,6 +1516,10 @@ const AU = {
       case 'bossin': T(90, 1, 'sawtooth', .12, .6); T(95, 1, 'square', .06, .6); break;
       case 'bossdie': [784, 659, 523, 392, 262].forEach((f, i) => T(f, .25, 'square', .1, 0, i * .1)); break;
       case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => T(f, .25, 'triangle', .12, 0, i * .12)); break;
+      case 'foam': T(900, .45, 'sawtooth', .07, .25); T(300, .4, 'triangle', .06, .5); break;
+      case 'warn': T(520, .12, 'square', .07); T(520, .12, 'square', .07, 0, .18); break;
+      case 'slam': T(200, .35, 'sawtooth', .08, 2); break;
+      case 'spit': T(260, .25, 'square', .07, .5); break;
       case 'lose': [392, 330, 262, 196].forEach((f, i) => T(f, .3, 'triangle', .12, 0, i * .18)); break;
     }
   },
@@ -1253,7 +1538,7 @@ const AU = {
 
 // ================= 【入口】畫面切換、搖桿、主迴圈 =================
 const $ = id => document.getElementById(id);
-const SCREENS = ['title', 'select', 'hud', 'cards', 'talk', 'pause', 'result', 'wait', 'joyHint'];
+const SCREENS = ['title', 'select', 'hud', 'cards', 'talk', 'pause', 'result', 'wait', 'joyHint', 'foam', 'quiz'];
 function show(...ids) { for (const s of SCREENS) $(s).classList.toggle('hide', !ids.includes(s)); }
 
 const SAVE_KEY = 'kezhan-night-v1';
@@ -1264,31 +1549,38 @@ function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)
 function saveRun() {
   if (!S || BOT) return;
   const p = S.p, f = pFloor();
-  save.run = { li: S.li, t: S.t, p: { x: p.x, f, hp: p.hp, mhp: p.mhp, face: p.face }, sk: S.sk, lv: S.lv, xp: S.xp, pend: S.pend, kills: S.kills,
+  save.run = { v: 3, li: S.li, t: S.t, p: { x: p.x, f, hp: p.hp, mhp: p.mhp, face: p.face }, sk: S.sk, lv: S.lv, xp: S.xp, pend: S.pend, kills: S.kills,
     items: S.items.map(i => i.got), chests: S.chests.map(c => c.open), phase: S.phase, waitT: S.waitT, hordeT: S.hordeT,
-    boss: S.boss ? { hp: S.boss.hp, x: S.boss.x, homeX: S.boss.homeX } : null, ladTip: !!S.ladTip, at: Date.now() };
+    bosses: S.bosses.filter(b => !b.dead).map(b => ({ k: b.k, hp: b.hp, x: b.x, homeX: b.homeX, split: !!b.split })), bossMax: S.bossMax,
+    stations: S.stations.map(st => ({ seen: st.seen, done: st.done })), wrong: S.wrong, foamCd: S.foamCd, pendRare: S.pendRare,
+    ladTip: !!S.ladTip, at: Date.now() };
   writeSave();
 }
 function clearRun() { if (save.run) { delete save.run; writeSave(); } }
 function resumeRun() {
-  const r = save.run; if (!r || !LEVELS[r.li]) return;
+  const r = save.run; if (!r || r.v !== 3 || !LEVELS[r.li]) return;
   AU.init();
   S = newState(r.li);
   Object.assign(S, { t: r.t, sk: r.sk, lv: r.lv, xp: r.xp, pend: r.pend || 0, kills: r.kills, phase: r.phase, waitT: r.waitT, hordeT: r.hordeT, ladTip: r.ladTip });
   Object.assign(S.p, { x: r.p.x, f: r.p.f, y: fy(r.p.f), hp: Math.max(1, r.p.hp), mhp: r.p.mhp, face: r.p.face });
   S.items.forEach((it, i) => it.got = !!r.items[i]);
   S.chests.forEach((c, i) => c.open = !!r.chests[i]);
-  if (r.boss && S.L.boss) { S.boss = spawnMon(S.L.boss, r.boss.x, fy(S.exit.f), S.exit.f); S.boss.hp = r.boss.hp; S.boss.homeX = r.boss.homeX; }
+  if (r.bosses && r.bosses.length && S.L.boss) {
+    S.bosses = r.bosses.map(o => { const b = spawnMon(o.k, o.x, fy(S.exit.f), S.exit.f); b.hp = o.hp; b.homeX = o.homeX; b.split = o.split; return b; });
+    S.bossMax = r.bossMax || S.bosses[0].mhp; S.boss = S.bosses[0];
+  }
+  (r.stations || []).forEach((o, i) => { if (S.stations[i]) Object.assign(S.stations[i], o); });
+  Object.assign(S, { wrong: r.wrong || 0, foamCd: r.foamCd || 0, pendRare: r.pendRare || 0 });
   if (sv('gog')) S.p.sh = sv('gog').n;
   S.cam = { x: S.p.x, y: S.p.y - 120 };
-  mode = 'play'; show('hud'); renderSlots();
+  mode = 'play'; show('hud', 'foam'); renderSlots();
   tip(`接著玩：第 ${r.li + 1} 關・${S.L.name}`, 2.5);
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function goTitle() {
   mode = 'title'; S = newState(0); show('title');
-  const r = save.run;
+  const r = save.run && save.run.v === 3 ? save.run : null;
   $('bContinue').classList.toggle('hide', !r);
   if (r) $('bContinue').textContent = `接著玩：第 ${r.li + 1} 關（${fmt(r.t)}）`;
 }
@@ -1302,10 +1594,10 @@ function startLevel(i) {
   S = newState(i);
   mode = 'talk'; show('talk');
   talk(STORY[LEVELS[i].story].intro, () => {
-    mode = 'play'; show('hud', 'joyHint');
+    mode = 'play'; show('hud', 'joyHint', 'foam');
     setTimeout(() => $('joyHint').classList.add('hide'), 4000);
     S.pend++; showCards('先挑一個帶進去');
-    tip(`找到 3 樣東西，再回出口`, 3);
+    tip(S.L.startTip, 3.5);
   });
 }
 
@@ -1328,7 +1620,9 @@ function showCards(title) {
   mode = 'cards'; joy.on = false; S.input.x = S.input.y = 0;
   $('cards').classList.remove('hide');
   $('cardsTitle').textContent = title || `升級！Lv ${S.lv - S.pend + 1}`;
-  let ks = rollCards();
+  const rare = S.pendRare > 0;
+  let ks = rollCards(rare);
+  if (rare && ks.length < 3) ks = ks.concat(rollCards().filter(k => !ks.includes(k))).slice(0, 3);
   if (!ks.length) ks = ['heal'];
   $('cardRow').innerHTML = ks.map((k, i) => {
     if (k === 'heal') return `<button class="card" data-k="heal"><span class="ic">🍎</span><div><b>點心時間</b><p>補 30 血</p></div></button>`;
@@ -1343,14 +1637,17 @@ function showCards(title) {
 }
 function pickCard(k) {
   if (mode !== 'cards' || performance.now() - cardsAt < 350 && !BOT) return;   // 防手指還在拖搖桿誤點
-  take(k); S.pend = Math.max(0, S.pend - 1);
+  take(k); S.pend = Math.max(0, S.pend - 1); if (S.pendRare > 0) S.pendRare--;
   $('cards').classList.add('hide');
   mode = 'play'; renderSlots();
 }
 
+function goalList() {   // HUD 上方的目標圖示：物品或觀察站
+  return S.stations.length ? S.stations.map(st => ({ ico: STATION[st.k].ico, got: st.done })) : S.items.map(it => ({ ico: ITEM[it.k].ico, got: it.got }));
+}
 function renderSlots() {
   $('slots').innerHTML = Object.keys(S.sk).sort((a, b) => (SK[a].kind > SK[b].kind ? -1 : 1)).map(k => `<div class="slot ${SK[k].kind}">${SK[k].ico}<i>${S.sk[k]}</i></div>`).join('');
-  $('goal').innerHTML = S.items.map(it => `<span class="it ${it.got ? 'got' : ''}">${ITEM[it.k].ico}</span>`).join('') + `<span id="goalText"></span>`;
+  $('goal').innerHTML = goalList().map(g => `<span class="it ${g.got ? 'got' : ''}">${g.ico}</span>`).join('') + `<span id="goalText"></span>`;
 }
 
 let tipT = 0;
@@ -1388,10 +1685,10 @@ function result(win) {
   mode = 'result'; show('result');
   const last = S.li === LEVELS.length - 1;
   $('rTitle').textContent = win ? (last ? '全部過關！' : '過關！') : '被黏住了……';
-  $('rStats').innerHTML = `<li>⏱️ 時間　${fmt(S.t)}</li><li>💥 擊倒　${S.kills} 隻</li><li>⭐ 等級　Lv ${S.lv}</li><li>📦 物品　${S.items.filter(i => i.got).length}/${S.items.length}</li><li>🧰 裝備　${Object.keys(S.sk).map(k => `${SK[k].ico}${S.sk[k]}`).join(' ')}</li>`;
+  $('rStats').innerHTML = `<li>⏱️ 時間　${fmt(S.t)}</li><li>💥 擊倒　${S.kills} 隻</li><li>⭐ 等級　Lv ${S.lv}</li>${S.stations.length ? `<li>🔎 觀察　${S.stations.filter(s => s.done).length}/3${S.wrong ? `（答錯 ${S.wrong} 次）` : ''}</li>` : `<li>📦 物品　${S.items.filter(i => i.got).length}/${S.items.length}</li>`}<li>🧰 裝備　${Object.keys(S.sk).map(k => `${SK[k].ico}${S.sk[k]}`).join(' ')}</li>`;
   $('rLine').textContent = win
-    ? (last ? '明天的科展準備好了。本遊戲由Peiching開發，角色與情境均為虛構。' : `${S.L.name}的東西都拿回來了。`)
-    : '可以試試不同的升級組合，或先清掉身邊的怪再去拿東西。';
+    ? (last ? '明天的科展準備好了。本遊戲由Peiching開發，角色與情境均為虛構。' : (S.L.doneLine || `${S.L.name}的東西都拿回來了。`))
+    : '可以試試不同的升級組合，怪太多時記得按右下角的滅火器。';
   $('rNext').textContent = win ? (last ? '再玩一次' : '下一關') : '再試一次';
   $('rNext').onclick = () => startLevel(win ? (last ? 0 : S.li + 1) : S.li);
   $('rMenu').onclick = goTitle;
@@ -1401,6 +1698,7 @@ $('bStart').onclick = () => { let i = LEVELS.findIndex((_, k) => save.best[k] ==
 $('bContinue').onclick = resumeRun;
 $('bSelect').onclick = () => { AU.init(); goSelect(); };
 $('bBack').onclick = goTitle;
+$('foam').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); foam(); });
 
 // 搖桿：手指按住畫面任何地方拖曳；電腦用 WASD／方向鍵
 const joy = { on: false, id: null, bx: 0, by: 0, x: 0, y: 0 };
@@ -1422,6 +1720,7 @@ addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
   if (mode === 'cards' && '123'.includes(e.key)) { const b = $('cardRow').children[+e.key - 1]; b && b.click(); }
   if (e.key === 'Escape') pause(mode === 'play');
+  if (mode === 'play' && (e.key === ' ' || e.key.toLowerCase() === 'e')) { e.preventDefault(); foam(); }
   if (mode === 'talk' && (e.key === ' ' || e.key === 'Enter')) nextTalk();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -1431,7 +1730,11 @@ function readInput() {
   if (keys.a || keys.arrowleft) x -= 1; if (keys.d || keys.arrowright) x += 1;
   if (keys.w || keys.arrowup) y -= 1; if (keys.s || keys.arrowdown) y += 1;
   if (joy.on) { const R = 70; x = (joy.x - joy.bx) / R; y = (joy.y - joy.by) / R; }
-  if (BOT) ({ x, y } = botInput());
+  if (BOT) {
+    ({ x, y } = botInput());
+    let near = 0; for (const m of S.mons) if (!m.dead && Math.abs(m.x - S.p.x) < 160 && Math.abs(mcy(m) - pcy()) < 120) near++;
+    if (near >= 4 || (S.boss && S.boss.act === 'slamWarn' && Math.abs(S.boss.tx - S.p.x) < 150)) foam();
+  }
   S.input.x = clamp(x, -1, 1); S.input.y = clamp(y, -1, 1);
 }
 function drawJoy() {
@@ -1446,8 +1749,11 @@ function botInput() {
   const p = S.p, tg = target();
   if (!tg) return { x: 0, y: 0 };
   if (p.lad) return { x: 0, y: p.botUp ? -1 : 1 };
+  const sl = S.bosses.find(b => !b.dead && b.act === 'slamWarn' && b.f === p.f && Math.abs(b.tx - p.x) < 150);
+  if (sl && !p.lad) { const away = p.x < sl.tx ? -1 : 1; return { x: (away < 0 ? p.x > 60 : p.x < S.BW - 60) ? away : -away, y: 0 }; }   // 躲紅圈
   if (S.phase === 'boss' && S.boss && tg.f === p.f) {   // 女王：保持距離邊跑邊打
-    const dx = S.boss.x - p.x, d = Math.abs(dx);
+    const nb = S.bosses.filter(b => !b.dead).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0];
+    const dx = nb.x - p.x, d = Math.abs(dx);
     if (d < 230) { const away = -Math.sign(dx) || 1, room = away > 0 ? S.BW - 60 - p.x : p.x - 60; return { x: room > 40 ? away : Math.sign(dx), y: 0 }; }
     return { x: d > 360 ? Math.sign(dx) : 0, y: 0 };
   }
@@ -1466,17 +1772,21 @@ function hud(dt) {
   const need = needXp(S.lv);
   $('lvN').textContent = `Lv ${S.lv}`; $('xpBar').style.width = `${Math.min(100, S.xp / need * 100)}%`;
   $('clock').textContent = fmt(S.t); $('kills').textContent = `擊倒 ${S.kills}`;
-  const got = S.items.filter(i => i.got).length;
-  if ($('goal').children.length !== S.items.length + 1) renderSlots();
-  [...$('goal').children].forEach((el, i) => { if (S.items[i]) el.classList.toggle('got', S.items[i].got); });
-  $('goalText').textContent = S.phase === 'collect' ? `${got}/${S.items.length}` : S.phase === 'boss' ? '打倒女王' : '回出口';
-  $('bossBar').classList.toggle('hide', !S.boss);
-  if (S.boss) $('bossHp').style.width = `${Math.max(0, S.boss.hp / S.boss.mhp * 100)}%`;
+  const gl = goalList(), got = gl.filter(g => g.got).length;
+  if ($('goal').children.length !== gl.length + 1) renderSlots();
+  [...$('goal').children].forEach((el, i) => { if (gl[i]) el.classList.toggle('got', gl[i].got); });
+  $('goalText').textContent = { collect: `${got}/${gl.length}`, observe: `觀察 ${got}/${gl.length}`, answer: '回去找老師', boss: '打倒女王', exit: '回出口' }[S.phase] || '';
+  const bs = S.bosses.filter(b => !b.dead);
+  $('bossBar').classList.toggle('hide', !bs.length);
+  if (bs.length) $('bossHp').style.width = `${Math.max(0, bs.reduce((a, b) => a + b.hp, 0) / S.bossMax * 100)}%`;
+  const fr = 1 - S.foamCd / FOAM_CD;
+  $('foam').style.background = S.foamCd > 0 ? `conic-gradient(#d94c4c ${fr * 360}deg, #3a2a2a ${fr * 360}deg)` : '#d94c4c';
+  $('foam').classList.toggle('ready', S.foamCd <= 0);
   const waiting = S.phase === 'exit' && mode === 'play';
   $('wait').classList.toggle('hide', !waiting);
   if (waiting) {
     const inExit = !S.p.lad && S.p.f === S.exit.f && Math.abs(S.p.x - S.exit.x) < W / 2 - 30;
-    $('waitText').textContent = inExit ? `老師開門中……再撐 ${Math.ceil(S.L.wait - S.waitT)} 秒` : '回到出口那間教室';
+    $('waitText').textContent = inExit ? `${S.L.waitText || '老師開門中'}……再撐 ${Math.ceil(S.L.wait - S.waitT)} 秒` : '回到出口那間教室';
     $('waitBar').style.width = `${S.waitT / S.L.wait * 100}%`;
   }
 }
@@ -1495,6 +1805,7 @@ function frame(now) {
 window.G = {
   get S() { return S; }, get mode() { return mode; },
   start: i => startLevel(i),
+  quiz: k => answerQuiz(k),
   ff(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n && mode === 'play'; i++) { readInput(); update(1 / 30); } updCam(1, false); return { t: S.t, mode, hp: S.p.hp, lv: S.lv, kills: S.kills, phase: S.phase, mons: S.mons.length }; },
   give(k, n = 1) { for (let i = 0; i < n; i++) take(k); renderSlots(); },
   win() { won(); },
