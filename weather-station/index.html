@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>山上氣象站的早晨</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#9fc6e8;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#22302a;font-size:18px}
+</style>
+</head>
+<body>
+<div id="loading">載入中…</div>
+<script type="module">
+/* VR-KIT:START — 由 tools/inline-kit.mjs 自動貼上 lib/vr-kit.js，不要手動改這一段 */
+// vr-kit.js — 週日 VR 原型共用底座（Meta Quest 2 WebXR ＋ 平板／手機／電腦）
+// 用法：每款遊戲把這個檔案的內容「原樣貼進」自己的 index.html（保持單一檔案），
+// 再呼叫 createVR(THREE, {...})。three.js 由 loadThree() 依序嘗試三個來源載入。
+//
+// 設計原則
+// - 一套程式兩種輸入：VR 用手把射線＋板機；平板／手機／電腦用拖曳轉視角＋點擊。
+// - 所有文字與按鈕都畫在 3D 面板上（VR 裡看不到 HTML），平面模式也用同一套。
+// - 舒適度：不做平滑移動；用「傳送點」移動、搖桿左右一次轉 30 度。
+// - 測試掛鉤：window.__VR（模擬器自動測試用）。
+
+export async function loadThree() {
+  const srcs = [
+    '../lib/three/three.module.min.js', // GitHub Pages 上的本地副本（學校網路擋 CDN 時仍可用）
+    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js',
+    'https://unpkg.com/three@0.170.0/build/three.module.min.js',
+  ];
+  let last;
+  for (const s of srcs) {
+    try { return await import(s); } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+export function createVR(THREE, opts = {}) {
+  const o = Object.assign({
+    container: document.body,
+    background: 0x9fc6e8,
+    fog: null,              // 例如 [0x9fc6e8, 8, 40]
+    eyeHeight: 1.5,         // 平面模式的眼睛高度（VR 用真實身高）
+    font: '"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif',
+    vrButtonText: '🥽 進入 VR',
+    onEnterVR: null, onExitVR: null,
+  }, opts);
+
+  // ---------- 地基：渲染器、場景、玩家 ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local-floor');
+  try { renderer.xr.setFoveation(1); } catch (e) {}
+  const cv = renderer.domElement;
+  cv.style.cssText = 'display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none';
+  o.container.appendChild(cv);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(o.background);
+  if (o.fog) scene.fog = new THREE.Fog(o.fog[0], o.fog[1], o.fog[2]);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 3); scene.add(sun);
+
+  // rig＝玩家站的位置；傳送時移動 rig，轉身時轉 rig
+  const rig = new THREE.Group(); scene.add(rig);
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 200);
+  camera.position.set(0, o.eyeHeight, 0);
+  rig.add(camera);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------- 工具箱：文字面板 ----------
+  function wrap(ctx, text, maxW) {
+    const out = [];
+    // 英數字整串不拆開；標點不放在行首
+    const noStart = /^[，。、！？；：」』）》〉…,.!?;:)\]]/;
+    for (const para of String(text).split('\n')) {
+      const tokens = para.match(/[A-Za-z0-9][A-Za-z0-9.'%-]*|\s+|./gu) || [''];
+      let line = '';
+      for (const tk of tokens) {
+        if (ctx.measureText(line + tk).width > maxW && line.trim() && !noStart.test(tk)) { out.push(line.trimEnd()); line = tk.trimStart(); }
+        else line += tk;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  // panel({text, w, h, size, bg, color, align}) → Mesh，mesh.setText(t) 可更新
+  function panel(p = {}) {
+    const cfg = Object.assign({ text: '', w: 1.2, h: 0.6, size: 44, bg: 'rgba(250,248,240,0.95)', color: '#22302a', align: 'left', border: '#22302a', radius: 28 }, p);
+    const ppm = 512; // 每公尺像素
+    const c = document.createElement('canvas');
+    c.width = Math.round(cfg.w * ppm); c.height = Math.round(cfg.h * ppm);
+    const ctx = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w, cfg.h), mat);
+    mesh.setText = (t, extra = {}) => {
+      Object.assign(cfg, extra); cfg.text = t;
+      ctx.clearRect(0, 0, c.width, c.height);
+      const r = cfg.radius;
+      ctx.beginPath(); ctx.roundRect(4, 4, c.width - 8, c.height - 8, r);
+      ctx.fillStyle = cfg.bg; ctx.fill();
+      if (cfg.border) { ctx.lineWidth = 8; ctx.strokeStyle = cfg.border; ctx.stroke(); }
+      ctx.fillStyle = cfg.color; ctx.font = `600 ${cfg.size}px ${o.font}`; ctx.textBaseline = 'top';
+      const pad = cfg.size * 0.7, lh = cfg.size * 1.35;
+      const lines = wrap(ctx, t, c.width - pad * 2);
+      const total = lines.length * lh;
+      // 放得下就上下置中；矮面板（按鈕）以字的實際高度置中，避免字被切到底
+      let y = total + pad * 2 <= c.height ? Math.max(pad, (c.height - total) / 2) : Math.max(2, (c.height - total) / 2 + (lh - cfg.size) / 2);
+      for (const ln of lines) {
+        const x = cfg.align === 'center' ? (c.width - ctx.measureText(ln).width) / 2 : pad;
+        ctx.fillText(ln, x, y); y += lh;
+      }
+      tex.needsUpdate = true;
+    };
+    mesh.setText(cfg.text);
+    return mesh;
+  }
+
+  // ---------- 守門：可互動物件 ----------
+  const interactables = new Set();
+  let selectCount = 0;
+  // interact(obj, {name, onSelect, hover:true}) 讓物件可被手把射線或點擊選取
+  function interact(obj, cfg = {}) {
+    obj.userData.vr = Object.assign({ name: obj.name || 'obj', enabled: true, hover: true }, cfg);
+    interactables.add(obj);
+    return obj;
+  }
+  function unInteract(obj) { interactables.delete(obj); }
+  function rootOf(hitObj) {
+    let x = hitObj;
+    while (x) { if (interactables.has(x)) return x; x = x.parent; }
+    return null;
+  }
+  function isShown(obj) { let x = obj; while (x) { if (!x.visible) return false; x = x.parent; } return true; }
+  const ray = new THREE.Raycaster(); ray.far = 30;
+  function pick() {
+    const list = [...interactables].filter(x => x.userData.vr.enabled && isShown(x));
+    const hits = ray.intersectObjects(list, true);
+    for (const h of hits) { const r = rootOf(h.object); if (r) return { obj: r, point: h.point }; }
+    return null;
+  }
+  function fire(obj) {
+    if (!obj || !obj.userData.vr.enabled) return;
+    selectCount++;
+    pulse(obj);
+    try { obj.userData.vr.onSelect && obj.userData.vr.onSelect(obj); } catch (e) { console.error(e); }
+  }
+  // 選取時物件縮放一下當回饋
+  const pulses = [];
+  function pulse(obj) { pulses.push({ obj, t: 0, s: obj.scale.clone() }); }
+
+  // 3D 按鈕
+  function button(label, onSelect, p = {}) {
+    const m = panel(Object.assign({ text: label, w: 0.5, h: 0.16, size: 40, align: 'center', bg: '#e9a51b', radius: 36 }, p));
+    m.name = p.name || 'btn:' + label;
+    interact(m, { name: m.name, onSelect });
+    return m;
+  }
+
+  // ---------- 入口：對話框（放在玩家目前視線前方，世界固定，不黏在臉上） ----------
+  let dialog = null;
+  // 平面裝置（特別是直式手機）畫面窄：面板往後放到整個寬度看得到；VR 不受影響
+  function fitDist(w, base) {
+    if (renderer.xr.isPresenting) return base;
+    const hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    return Math.max(base, (w * 0.6) / Math.tan(hHalf));
+  }
+  function objWidth(obj) { const b = new THREE.Box3().setFromObject(obj); return Math.max(0.3, b.max.x - b.min.x, b.max.z - b.min.z); }
+  function placeInFront(obj, dist = 1.4, dy = -0.1) {
+    dist = fitDist(objWidth(obj), dist);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    camera.getWorldPosition(p); camera.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0;
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+    fwd.normalize();
+    obj.position.copy(p).addScaledVector(fwd, dist); obj.position.y = p.y + dy;
+    obj.lookAt(p.x, obj.position.y, p.z);
+  }
+  // say(text, buttons=[{label, onSelect}]) → 顯示對話框；按鈕按下自動關閉
+  function say(text, buttons = [{ label: '好', onSelect: null }], p = {}) {
+    closeDialog();
+    const g = new THREE.Group(); g.name = 'dialog';
+    const { footer, ...pp } = p;
+    const body = panel(Object.assign({ text, w: 1.1, h: 0.55, size: 38 }, pp));
+    g.add(body);
+    const bodyH = body.geometry.parameters.height, btnY = -bodyH / 2 - 0.1;
+    const n = buttons.length, bw = Math.min(0.5, 1.0 / n - 0.04);
+    buttons.forEach((b, i) => {
+      const btn = button(b.label, () => { closeDialog(); b.onSelect && b.onSelect(); }, { w: bw, name: 'dlg:' + b.label, size: bw < 0.4 ? 32 : 40 });
+      btn.position.set((i - (n - 1) / 2) * (bw + 0.04), btnY, 0.01);
+      g.add(btn);
+    });
+    if (footer) {
+      const f = panel({ text: footer, w: 1.1, h: 0.1, size: 24, align: 'center', border: null, bg: 'rgba(255,255,255,0.75)' });
+      f.position.set(0, btnY - 0.16, 0.01); g.add(f);
+    }
+    scene.add(g); placeInFront(g); dialog = g;
+    return g;
+  }
+  // intro({title, text, startLabel, onStart}) 開場畫面：署名只出現在這裡，按「開始」後就消失、遊戲中不再出現
+  const SIGNATURE = '本遊戲由Peiching開發，角色與情境均為虛構';
+  function intro(c = {}) {
+    const label = c.startLabel || '開始';
+    return say(`${c.title || ''}\n${c.text || ''}`.trim(), [{ label, onSelect: c.onStart }], { h: c.h || 0.6, size: c.size || 38, footer: SIGNATURE });
+  }
+  function closeDialog() {
+    if (!dialog) return;
+    dialog.traverse(x => { if (interactables.has(x)) interactables.delete(x); });
+    scene.remove(dialog); dialog = null;
+  }
+
+  // ---------- 移動：傳送點 ----------
+  const hotspots = [];
+  // hotspot(x, z, {label}) 地上的圓圈，選它就走過去
+  function hotspot(x, z, cfg = {}) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.name = cfg.name || `spot:${x},${z}`;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 32), new THREE.MeshBasicMaterial({ color: 0x3c7fa6, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 16), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 0.03; g.add(hit);
+    if (cfg.label) { const t = panel({ text: cfg.label, w: 0.6, h: 0.14, size: 36, align: 'center' }); t.position.y = 0.5; g.add(t); g.userData.labelMesh = t; }
+    scene.add(g); hotspots.push(g);
+    interact(g, { name: g.name, onSelect: () => { teleport(x, z, cfg.face); cfg.onArrive && cfg.onArrive(); } });
+    return g;
+  }
+  // 傳送：把 rig 移到 (x,z)，VR 中會扣掉頭在遊玩區的偏移
+  function teleport(x, z, faceYaw) {
+    const head = new THREE.Vector3(); camera.getWorldPosition(head);
+    const dx = x - head.x, dz = z - head.z;
+    rig.position.x += dx; rig.position.z += dz;
+    if (typeof faceYaw === 'number') turnTo(faceYaw);
+    hotspots.forEach(h => { h.visible = Math.hypot(h.position.x - x, h.position.z - z) > 0.6; });
+  }
+  function turn(rad) {
+    // 繞頭的位置轉，避免轉身時人被甩出去
+    const head = new THREE.Vector3(); camera.getWorldPosition(head);
+    rig.position.sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad).add(head);
+    rig.rotation.y += rad;
+  }
+  function turnTo(yaw) { const cur = rig.rotation.y + (renderer.xr.isPresenting ? 0 : flatYaw); turn(yaw - cur); }
+
+  // ---------- 輸入一：VR 手把 ----------
+  const controllers = [];
+  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+  for (let i = 0; i < 2; i++) {
+    const c = renderer.xr.getController(i);
+    const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    line.scale.z = 4; c.add(line);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffdd55 }));
+    dot.visible = false; scene.add(dot);
+    c.userData = { line, dot, hover: null, snapReady: true, source: null };
+    c.addEventListener('connected', e => { c.userData.source = e.data; });
+    c.addEventListener('disconnected', () => { c.userData.source = null; });
+    c.addEventListener('selectstart', () => { aimFrom(c); const h = pick(); if (h) fire(h.obj); });
+    rig.add(c); controllers.push(c);
+    const grip = renderer.xr.getControllerGrip(i);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.12), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+    body.position.z = 0.03; grip.add(body); rig.add(grip);
+  }
+  const tmpM = new THREE.Matrix4();
+  function aimFrom(c) {
+    tmpM.identity().extractRotation(c.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+  }
+
+  // ---------- 輸入二：平板／手機／電腦 ----------
+  let flatYaw = 0, flatPitch = 0, drag = null, hoverFlat = null;
+  const ndc = new THREE.Vector2();
+  function aimFromScreen(x, y) {
+    ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  }
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+  cv.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      flatYaw += dx * 0.005; flatPitch = Math.max(-1.2, Math.min(1.2, flatPitch + dy * 0.005));
+    } else if (e.pointerType === 'mouse') {
+      aimFromScreen(e.clientX, e.clientY); const h = pick(); hoverFlat = h ? h.obj : null;
+      cv.style.cursor = hoverFlat ? 'pointer' : 'grab';
+    }
+  });
+  cv.addEventListener('pointerup', e => {
+    if (drag && drag.moved < 12) { aimFromScreen(e.clientX, e.clientY); const h = pick(); if (h) fire(h.obj); }
+    drag = null;
+  });
+  cv.addEventListener('pointercancel', () => { drag = null; });
+  window.addEventListener('keydown', e => {
+    if (renderer.xr.isPresenting) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a') flatYaw += 0.15;
+    if (e.key === 'ArrowRight' || e.key === 'd') flatYaw -= 0.15;
+    if (e.key === 'ArrowUp' || e.key === 'w') flatPitch = Math.min(1.2, flatPitch + 0.1);
+    if (e.key === 'ArrowDown' || e.key === 's') flatPitch = Math.max(-1.2, flatPitch - 0.1);
+    if (e.key === ' ' || e.key === 'Enter') { aimFromScreen(window.innerWidth / 2, window.innerHeight / 2); const h = pick(); if (h) fire(h.obj); }
+  });
+
+  // ---------- 入口：進入 VR 按鈕＋平面模式提示 ----------
+  const ui = document.createElement('div');
+  ui.style.cssText = 'position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none;z-index:5;font-family:' + o.font;
+  const vrBtn = document.createElement('button');
+  vrBtn.textContent = o.vrButtonText; vrBtn.hidden = true; vrBtn.id = 'enterVR';
+  vrBtn.style.cssText = 'pointer-events:auto;font:700 18px ' + o.font + ';padding:12px 22px;border-radius:12px;border:2px solid #22302a;background:#e9a51b;color:#22302a;box-shadow:0 3px 0 #22302a;min-height:48px';
+  const tip = document.createElement('div');
+  tip.textContent = '拖曳轉頭看四周，點一下物件或藍色圓圈；往上看有選單';
+  tip.style.cssText = 'pointer-events:none;align-self:center;background:rgba(34,48,42,.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px';
+  ui.append(vrBtn, tip); document.body.appendChild(ui);
+  let session = null;
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) vrBtn.hidden = false; }).catch(() => {});
+  }
+  vrBtn.onclick = async () => {
+    if (session) { session.end(); return; }
+    try {
+      session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+      session.addEventListener('end', () => {
+        session = null; vrBtn.textContent = o.vrButtonText; tip.hidden = false;
+        camera.position.set(0, o.eyeHeight, 0); o.onExitVR && o.onExitVR();
+      });
+      await renderer.xr.setSession(session);
+      vrBtn.textContent = '離開 VR'; tip.hidden = true;
+      // 進 VR 後頭的高度會變，把還開著的對話框（例如開場畫面）重新放到眼前
+      replaceAt = xrFrames + 10;
+      o.onEnterVR && o.onEnterVR();
+    } catch (err) { console.error(err); session = null; }
+  };
+
+  // ---------- 迴圈 ----------
+  const updaters = [];
+  const clock = new THREE.Clock();
+  let xrFrames = 0, frames = 0, replaceAt = -1;
+  renderer.setAnimationLoop((t, xrFrame) => {
+    const dt = Math.min(0.05, clock.getDelta());
+    frames++;
+    if (renderer.xr.isPresenting) {
+      xrFrames++;
+      // 進 VR 約 10 幀後頭的位置才穩定，這時再把開著的對話框移到眼前
+      if (xrFrames === replaceAt) { if (dialog) placeInFront(dialog); replaceAt = -1; }
+      for (const c of controllers) {
+        aimFrom(c); const h = c.visible ? pick() : null;
+        c.userData.hover = h ? h.obj : null;
+        c.userData.line.scale.z = h ? ray.ray.origin.distanceTo(h.point) : 4;
+        c.userData.dot.visible = !!h; if (h) c.userData.dot.position.copy(h.point);
+        // 搖桿左右：一次轉 30 度（舒適轉向）
+        const gp = c.userData.source && c.userData.source.gamepad;
+        if (gp && gp.axes && gp.axes.length >= 4) {
+          const ax = gp.axes[2];
+          if (Math.abs(ax) > 0.7 && c.userData.snapReady) { turn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); c.userData.snapReady = false; }
+          if (Math.abs(ax) < 0.3) c.userData.snapReady = true;
+        }
+      }
+    } else {
+      camera.rotation.set(flatPitch, flatYaw, 0, 'YXZ');
+    }
+    // 滑過高亮
+    const hovered = new Set(controllers.map(c => c.userData.hover).filter(Boolean));
+    if (hoverFlat) hovered.add(hoverFlat);
+    for (const it of interactables) {
+      if (!it.userData.vr.hover) continue;
+      const s = hovered.has(it) ? 1.06 : 1;
+      if (!pulses.some(p => p.obj === it)) it.scale.setScalar(it.userData.baseScale ?? (it.userData.baseScale = it.scale.x)).multiplyScalar(s);
+    }
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i]; p.t += dt;
+      const k = 1 + 0.15 * Math.sin(Math.min(1, p.t / 0.25) * Math.PI);
+      p.obj.scale.copy(p.s).multiplyScalar(k);
+      if (p.t >= 0.25) { p.obj.scale.copy(p.s); pulses.splice(i, 1); }
+    }
+    for (const f of updaters) { try { f(dt, t); } catch (e) { console.error(e); } }
+    renderer.render(scene, camera);
+  });
+
+  // ---------- 入口：遊戲選單（斜上方仰角約 60 度，Pei 2026-11-28 的要求） ----------
+  // 平常只有一顆「☰ 選單」掛在玩家前上方；轉身超過 70 度時會慢慢跟過來。
+  // 打開後選項出現在眼前：音樂開關、退出 VR（只在 VR 中出現）、重新整理頁面、關閉選單。
+  // 遊戲可用 opts.music = { start(), stop() } 換成自己的音樂；沒給就用內建的輕音樂。
+  const music = (() => {
+    let ctx = null, timer = null, on = false, gain = null;
+    const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+    function play(freq, t, len, vol) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(g); g.connect(gain); osc.start(t); osc.stop(t + len + 0.05);
+    }
+    function tick() {
+      const t = ctx.currentTime + 0.05;
+      play(notes[Math.floor(Math.random() * 3)] / 2, t, 3.6, 0.5);
+      for (let i = 0; i < 4; i++) if (Math.random() < 0.7) play(notes[Math.floor(Math.random() * notes.length)], t + i * 0.9, 1.6, 0.25);
+    }
+    return {
+      get on() { return on; },
+      start() {
+        if (o.music) { o.music.start(); on = true; return; }
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        ctx.resume && ctx.resume();
+        if (!gain) { gain = ctx.createGain(); gain.gain.value = 0.12; gain.connect(ctx.destination); }
+        tick(); timer = setInterval(tick, 3600); on = true;
+      },
+      stop() {
+        if (o.music) { o.music.stop(); on = false; return; }
+        clearInterval(timer); timer = null; on = false;
+        if (gain) { gain.disconnect(); gain = null; }
+      },
+    };
+  })();
+
+  const menuAnchor = new THREE.Group(); menuAnchor.name = 'menuAnchor'; rig.add(menuAnchor);
+  const MENU_DIST = 1.3, MENU_ELEV = Math.PI / 3; // 仰角 60 度
+  const menuBtn = button('☰ 選單', () => openMenu(), { name: 'menu:open', w: 0.42, h: 0.14, size: 38, bg: 'rgba(250,248,240,0.95)' });
+  menuBtn.position.set(0, Math.sin(MENU_ELEV) * MENU_DIST, -Math.cos(MENU_ELEV) * MENU_DIST);
+  menuBtn.rotation.x = MENU_ELEV; // 面板朝下對著玩家的臉
+  menuAnchor.add(menuBtn);
+  let menuYaw = 0;
+  const headPos = new THREE.Vector3(), headQ = new THREE.Quaternion(), fwdV = new THREE.Vector3();
+  function headYaw() {
+    camera.getWorldQuaternion(headQ); fwdV.set(0, 0, -1).applyQuaternion(headQ);
+    return Math.atan2(-fwdV.x, -fwdV.z) - rig.rotation.y;
+  }
+  updaters.push(dt => {
+    camera.getWorldPosition(headPos);
+    const local = rig.worldToLocal(headPos.clone());
+    menuAnchor.position.set(local.x, local.y, local.z);
+    let d = headYaw() - menuYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) > 1.2) menuYaw += d * Math.min(1, dt * 3);
+    menuAnchor.rotation.y = menuYaw;
+  });
+
+  let menu = null;
+  function closeMenu() {
+    if (!menu) return;
+    menu.traverse(x => { if (interactables.has(x)) interactables.delete(x); });
+    scene.remove(menu); menu = null; menuBtn.visible = true;
+  }
+  function openMenu() {
+    closeMenu();
+    const g = new THREE.Group(); g.name = 'menu';
+    const items = [
+      { key: 'music', label: () => music.on ? '🎵 音樂：開' : '🔇 音樂：關', act: () => { music.on ? music.stop() : music.start(); openMenu(); } },
+    ];
+    if (renderer.xr.isPresenting) items.push({ key: 'exitVR', label: () => '🚪 退出 VR', act: () => { closeMenu(); session && session.end(); } });
+    items.push({ key: 'reload', label: () => '🔄 重新整理', act: () => location.reload() });
+    items.push({ key: 'close', label: () => '✖ 關閉選單', act: () => closeMenu() });
+    const head = panel({ text: '遊戲選單', w: 0.8, h: 0.12, size: 40, align: 'center', bg: '#22302a', color: '#ffffff', border: null });
+    head.position.y = 0.1 + items.length * 0.075; g.add(head);
+    items.forEach((it, i) => {
+      const b = button(it.label(), it.act, { name: 'menu:' + it.key, w: 0.8, h: 0.12, size: 34, bg: it.key === 'close' ? '#dfe7cc' : '#e9a51b' });
+      b.position.y = head.position.y - 0.16 - i * 0.15; g.add(b);
+    });
+    scene.add(g); placeAlongGaze(g, 1.0); menu = g; menuBtn.visible = false;
+  }
+  // 沿著目前視線放置（仰角最多約 25 度），從斜上方的選單鈕打開時不用把頭低很多
+  function placeAlongGaze(obj, dist) {
+    dist = fitDist(objWidth(obj), dist);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    camera.getWorldPosition(p); camera.getWorldQuaternion(q);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+    const pitch = Math.max(-0.3, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+    const h = new THREE.Vector2(f.x, f.z); if (h.lengthSq() < 1e-4) h.set(0, -1); h.normalize();
+    obj.position.set(p.x + h.x * Math.cos(pitch) * dist, p.y + Math.sin(pitch) * dist, p.z + h.y * Math.cos(pitch) * dist);
+    obj.lookAt(p);
+    if (!renderer.xr.isPresenting) flatPitch = pitch; // 平面裝置把視角帶到選單上
+  }
+
+  const app = {
+    THREE, scene, camera, renderer, rig, controllers,
+    panel, button, interact, unInteract, say, intro, closeDialog, hotspot, teleport, turn, turnTo, placeInFront,
+    openMenu, closeMenu, music,
+    onUpdate: f => updaters.push(f),
+    isXR: () => renderer.xr.isPresenting,
+    get dialog() { return dialog; },
+  };
+
+  // ---------- 測試積木：給模擬器與自動測試用 ----------
+  window.__VR = {
+    app,
+    get selectCount() { return selectCount; },
+    get xrFrames() { return xrFrames; },
+    get frames() { return frames; },
+    get presenting() { return renderer.xr.isPresenting; },
+    // 平面模式直接設定視角（測試用）：yaw 左右、pitch 上下（弧度）
+    look(yaw, pitch) { flatYaw = yaw; flatPitch = pitch; },
+    names: () => [...interactables].filter(x => x.userData.vr.enabled && isShown(x)).map(x => x.userData.vr.name),
+    select(name) { const it = [...interactables].find(x => x.userData.vr.name === name && x.userData.vr.enabled && isShown(x)); if (!it) throw new Error('找不到可選物件：' + name); fire(it); },
+    worldPos(name) { const it = [...interactables].find(x => x.userData.vr.name === name); if (!it) return null; const b = new THREE.Box3().setFromObject(it); const c = b.getCenter(new THREE.Vector3()); return [c.x, c.y, c.z]; },
+    // 把 rig 座標系中的點，轉成 rig 本地座標（模擬器控制器的座標是相對 rig 的）
+    toRig(x, y, z) { const v = new THREE.Vector3(x, y, z); rig.worldToLocal(v); return [v.x, v.y, v.z]; },
+    // 物件中心在螢幕上的位置（CSS 像素），不在畫面內回傳 null
+    screenPos(name) { const p = this.worldPos(name); if (!p) return null; const v = new THREE.Vector3(...p).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return null; return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]; },
+    lookQuat(from, to) { const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...from), new THREE.Vector3(...to), new THREE.Vector3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(m); return [q.x, q.y, q.z, q.w]; },
+  };
+  return app;
+}
+
+/* VR-KIT:END */
+
+// ===== 遊戲本體：山上氣象站的早晨（週日 VR｜職業模擬） =====
+// 玩家是見習氣象觀測員，站在山上氣象站的觀測場中間：
+// 前＝百葉箱（北）、右＝雨量筒（東）、左＝風向風速計（西）、後＝觀測桌與站長（南），天空後方有正在長高的積雲。
+// 四個觀測點順序自由；全部記錄好之後，用證據寫預報，再接山下小學老師的電話，把建議說清楚。
+// 人物、地點、數據都是虛構。
+const THREE = await loadThree();
+document.getElementById('loading').remove();
+const SKY0 = new THREE.Color(0x9fd0f0), SKY1 = new THREE.Color(0x8796a6);
+const app = createVR(THREE, { background: 0x9fd0f0, fog: [0x9fd0f0, 30, 90] });
+const { scene } = app;
+const FONT = '"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';
+const M = (color, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85 }, extra));
+function mesh(geo, mat, x, y, z, parent = scene) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; }
+const HIT = new THREE.MeshBasicMaterial({ visible: false });
+function hitBox(parent, w, h, d, x = 0, y = 0, z = 0) { return mesh(new THREE.BoxGeometry(w, h, d), HIT, x, y, z, parent); }
+
+// ---------- 合併靜態零件：同一個父物件、同一種材質合成一個網格（Quest 2 網格要少） ----------
+const decoBuckets = new Map();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+function deco(geo, mat, x, y, z, rot = [0, 0, 0], scl = [1, 1, 1], parent = scene) {
+  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  g.applyMatrix4(new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rot[0], rot[1], rot[2])), _s.set(scl[0], scl[1], scl[2])));
+  if (!decoBuckets.has(parent)) decoBuckets.set(parent, new Map());
+  const b = decoBuckets.get(parent); if (!b.has(mat)) b.set(mat, []); b.get(mat).push(g);
+}
+function bake() {
+  for (const [parent, b] of decoBuckets) for (const [mat, list] of b) {
+    let n = 0; list.forEach(g => { n += g.attributes.position.count; });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+    list.forEach(g => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    parent.add(new THREE.Mesh(geo, mat));
+  }
+  decoBuckets.clear();
+}
+const G = {
+  box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
+  cyl: (rt, rb, h, s = 12) => new THREE.CylinderGeometry(rt, rb, h, s),
+  sph: (r, ws = 12, hs = 8) => new THREE.SphereGeometry(r, ws, hs),
+  cone: (r, h, s = 10) => new THREE.ConeGeometry(r, h, s),
+};
+// 自己畫的刻度板（溫度計、量杯、濕度計、地上的方位）
+function canvasPlane(w, h, draw, ppm = 1024) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * ppm); c.height = Math.round(h * ppm);
+  const ctx = c.getContext('2d'); draw(ctx, c.width, c.height);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+}
+
+// ---------- 聲音：Web Audio 自己合成 ----------
+let actx = null;
+function ac() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return null; }
+  return actx;
+}
+function tone(f, dur, { type = 'sine', vol = 0.18, delay = 0, to = null } = {}) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.linearRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, { vol = 0.15, freq = 400, delay = 0, attack = 0.15 } = {}) {
+  const c = ac(); if (!c) return;
+  const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + delay;
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + dur + 0.05);
+}
+const sfx = {
+  tap: () => tone(660, 0.08, { vol: 0.12 }),
+  ok: () => { tone(523, 0.12, { vol: 0.14 }); tone(784, 0.2, { vol: 0.14, delay: 0.1 }); },
+  bad: () => tone(220, 0.3, { type: 'triangle', vol: 0.14, to: 170 }),
+  door: () => { tone(300, 0.12, { type: 'square', vol: 0.05, to: 240 }); noise(0.2, { vol: 0.06, freq: 900, attack: 0.02 }); },
+  pour: () => noise(1.2, { vol: 0.12, freq: 1500 }),
+  wind: () => noise(2.5, { vol: 0.07, freq: 500, attack: 0.8 }),
+  write: () => { for (let i = 0; i < 4; i++) noise(0.07, { vol: 0.05, freq: 3000, delay: i * 0.12, attack: 0.01 }); },
+  ring: () => { for (let i = 0; i < 6; i++) tone(i % 2 ? 1180 : 980, 0.08, { type: 'square', vol: 0.05, delay: i * 0.09 }); },
+  thunder: () => { noise(3.5, { vol: 0.22, freq: 140, attack: 0.6 }); noise(2.2, { vol: 0.12, freq: 90, delay: 1.2, attack: 0.4 }); },
+};
+
+// ---------- 材質（共用） ----------
+const mat = {
+  grass: M(0x88b866), gravel: M(0xcfc8b8), white: M(0xf6f4ee), whiteDim: M(0xdedad0), wood: M(0xb08a5e), woodDark: M(0x7d5f40),
+  steel: M(0xb8bcbc, { metalness: 0.5, roughness: 0.35 }), iron: M(0x5f6463, { metalness: 0.4, roughness: 0.5 }), black: M(0x2a2a2a),
+  red: M(0xc0392b), orange: M(0xe8792b), blue: M(0x3c7fa6), navy: M(0x2b4a66), yellow: M(0xf2c230), skin: M(0xe2b48c), hair: M(0x3a2c22),
+  glass: M(0xdff3f8, { transparent: true, opacity: 0.45, roughness: 0.1 }), water: M(0x5aa8d6, { roughness: 0.3 }),
+  mount1: M(0x6f9a72), mount2: M(0x8aa7a0), mount3: M(0xa9bcc0), rock: M(0x9a958a), roofR: M(0xa8493a), wallH: M(0xe8dcc4),
+  cloud: M(0xffffff, { roughness: 1 }), cloudBase: M(0xc9d0d8, { roughness: 1 }),
+};
+
+// ---------- 地面：草地＋觀測場碎石地（大平面都切細格） ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80, 40, 40), mat.grass); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const yard = new THREE.Mesh(new THREE.PlaneGeometry(10, 10, 10, 10), mat.gravel); yard.rotation.x = -Math.PI / 2; yard.position.y = 0.01; scene.add(yard);
+// 白色矮柵欄圍住觀測場
+for (let i = 0; i < 28; i++) {
+  const a = i / 28 * Math.PI * 2, r = 5.4;
+  deco(G.box(0.07, 0.8, 0.07), mat.white, Math.cos(a) * r, 0.4, Math.sin(a) * r);
+  const a2 = (i + 0.5) / 28 * Math.PI * 2, len = 2 * r * Math.sin(Math.PI / 28);
+  deco(G.box(len, 0.06, 0.03), mat.white, Math.cos(a2) * r, 0.62, Math.sin(a2) * r, [0, -a2 + Math.PI / 2, 0]);
+  deco(G.box(len, 0.06, 0.03), mat.white, Math.cos(a2) * r, 0.3, Math.sin(a2) * r, [0, -a2 + Math.PI / 2, 0]);
+}
+// 遠山一圈（要轉一圈才看得完），後方（南邊）的山比較高，積雲就長在上面
+for (let i = 0; i < 22; i++) {
+  const a = i / 22 * Math.PI * 2 + 0.1, r = 34 + (i % 3) * 5;
+  const south = Math.max(0, Math.sin(a)); // z 越大越南
+  const h = 7 + (i % 4) * 2.5 + south * 6;
+  deco(G.cone(7 + (i % 3) * 2, h, 7), [mat.mount1, mat.mount2, mat.mount3][i % 3], Math.cos(a) * r, h / 2 - 0.5, Math.sin(a) * r);
+}
+// 草地上的石頭與灌木
+for (let i = 0; i < 16; i++) {
+  const a = i * 2.39, r = 7 + (i % 5) * 2.2;
+  deco(G.sph(0.35 + (i % 3) * 0.15, 7, 5), i % 2 ? mat.rock : mat.mount1, Math.cos(a) * r, 0.15, Math.sin(a) * r, [0, a, 0], [1.3, 0.7, 1]);
+}
+// 左後方的小站房（裝飾）
+{
+  const hx = -4.3, hz = 7.2;
+  deco(G.box(3, 2.4, 2.4), mat.wallH, hx, 1.2, hz);
+  deco(G.cone(2.3, 1.2, 4), mat.roofR, hx, 3.0, hz, [0, Math.PI / 4, 0], [1, 1, 0.8]);
+  deco(G.box(0.8, 1.5, 0.05), mat.woodDark, hx + 0.6, 0.75, hz - 1.22);
+  deco(G.box(0.7, 0.6, 0.05), mat.blue, hx - 0.7, 1.4, hz - 1.22);
+  // 屋頂上的天線
+  deco(G.cyl(0.03, 0.03, 2.2, 6), mat.iron, hx - 1, 4.3, hz);
+  deco(G.box(0.8, 0.04, 0.04), mat.iron, hx - 1, 5.0, hz);
+}
+// 右後方的太陽能板（裝飾）
+{
+  const sx = 4.2, sz = 7;
+  deco(G.box(0.06, 1.0, 0.06), mat.iron, sx, 0.5, sz);
+  deco(G.box(1.6, 0.05, 1.0), mat.navy, sx, 1.05, sz, [0.5, 0, 0]);
+}
+
+// ---------- 遊戲狀態 ----------
+const S = {
+  started: false, ended: false, packReady: false, at: 'center', dlg: null, correct: null, mistakes: [],
+  done: { box: false, rain: false, wind: false, cloud: false },
+  box: 'door', rain: 'funnel', report: 'log',
+  rec: { temp: '', hum: '', rain: '', wind: '', cloud: '' },
+};
+
+// ---------- 名牌：深色小牌子，遠的會放大一點，只在開始後出現 ----------
+const tags = [];
+function tag(text, x, y, z, parent = scene, w = 0.5) {
+  const t = app.panel({ text, w, h: 0.12, size: 34, align: 'center', bg: 'rgba(34,48,42,0.9)', color: '#ffffff', border: null, radius: 22 });
+  t.position.set(x, y, z); parent.add(t); tags.push(t); t.userData.base = text; return t;
+}
+function tagDone(t) { t.setText(`${t.userData.base} ✓`, { bg: 'rgba(46,125,70,0.92)' }); }
+const tP = new THREE.Vector3(), tC = new THREE.Vector3();
+app.onUpdate(() => {
+  app.camera.getWorldPosition(tC);
+  for (const t of tags) {
+    t.visible = S.started;
+    if (!t.visible) continue;
+    t.getWorldPosition(tP); t.lookAt(tC.x, tP.y, tC.z);
+    const k = Math.min(t.userData.maxScale || 2.2, Math.max(1, tP.distanceTo(tC) / 2)); t.scale.setScalar(k);
+  }
+});
+
+// ---------- 提示面板 ----------
+const OK_BG = '#faf8f0', GOOD_BG = '#def0cd', BAD_BG = '#fadfd2';
+const toastP = app.panel({ text: '', w: 1.2, h: 0.5, size: 36 });
+toastP.material.depthTest = false; toastP.material.depthWrite = false; toastP.renderOrder = 50;
+toastP.visible = false; scene.add(toastP);
+let toastTimer = null;
+function toast(text, kind = 'ok', ms = 9000) {
+  toastP.setText(text, { bg: kind === 'good' ? GOOD_BG : kind === 'bad' ? BAD_BG : OK_BG });
+  app.placeInFront(toastP, 1.6, S.at === 'center' ? -0.4 : S.at === 'box' ? 0.5 : 0.32); toastP.visible = true;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastP.visible = false; }, ms);
+}
+function wrong(text, tagName) { S.mistakes.push(tagName); toast(text, 'bad'); sfx.bad(); shake(); }
+
+// 對話框：不透明、畫在最前面
+const SOLID = '#f8f5ec';
+function solid(g, order = 100) {
+  g.traverse(o => { if (o.isMesh) { o.material.depthTest = false; o.material.depthWrite = false; o.material.transparent = true; o.renderOrder = order + (o === g.children[0] ? 0 : 1); } });
+  return g;
+}
+function near(g) { app.placeInFront(g, 1.1, -0.05); return solid(g); }
+function talk(text, label, cb, p) {
+  toastP.visible = false; S.dlg = 'dlg:' + label; S.correct = null;
+  near(app.say(text, [{ label, onSelect: () => { S.dlg = null; cb && cb(); } }], Object.assign({ bg: SOLID }, p)));
+}
+// opts: [{label, ok:true/false, onSelect}]
+function choose(text, opts, p) {
+  toastP.visible = false; S.dlg = 'choice'; S.correct = 'dlg:' + opts.find(o => o.ok).label;
+  near(app.say(text, opts.map(o => ({ label: o.label, onSelect: () => { S.dlg = null; S.correct = null; o.onSelect(); } })), Object.assign({ bg: SOLID }, p)));
+}
+app.onUpdate(() => { const mg = scene.children.find(c => c.name === 'menu'); if (mg && !mg.userData.solid) { mg.userData.solid = true; solid(mg, 300); } });
+const bbP = new THREE.Vector3(), bbC = new THREE.Vector3();
+app.onUpdate(() => { const dg = app.dialog; if (dg) { app.camera.getWorldPosition(bbC); dg.getWorldPosition(bbP); dg.lookAt(bbC.x, bbP.y, bbC.z); } });
+
+// 補間動畫（只改位置、旋轉、顏色）
+const tweens = [];
+function tween(dur, fn, done) { tweens.push({ t0: performance.now(), dur, fn, done }); }
+app.onUpdate(() => { const now = performance.now(); for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; const k = Math.min(1, (now - w.t0) / 1000 / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.done && w.done(); } } });
+const ease = k => 1 - Math.pow(1 - k, 3);
+
+// ---------- 前方（北）：百葉箱 ----------
+const BX = 0, BZ = -3.3, BY = 1.35; // 箱子中心
+const boxG = new THREE.Group(); boxG.position.set(BX, 0, BZ); scene.add(boxG);
+[[-0.26, -0.18], [0.26, -0.18], [-0.26, 0.18], [0.26, 0.18]].forEach(([x, z]) => deco(G.box(0.06, BY - 0.3, 0.06), mat.white, x, (BY - 0.3) / 2, z, undefined, undefined, boxG));
+deco(G.box(0.66, 0.04, 0.5), mat.white, 0, BY - 0.31, 0, undefined, undefined, boxG); // 底板
+deco(G.box(0.66, 0.62, 0.04), mat.white, 0, BY, -0.23, undefined, undefined, boxG); // 背板
+deco(G.box(0.04, 0.62, 0.46), mat.white, -0.31, BY, 0, undefined, undefined, boxG);
+deco(G.box(0.04, 0.62, 0.46), mat.white, 0.31, BY, 0, undefined, undefined, boxG);
+deco(G.box(0.76, 0.05, 0.6), mat.white, 0, BY + 0.33, 0, undefined, undefined, boxG); // 頂
+deco(G.box(0.7, 0.05, 0.56), mat.whiteDim, 0, BY + 0.39, 0, [0, 0, 0.12], undefined, boxG); // 斜屋頂
+for (let i = 0; i < 7; i++) { // 側面百葉
+  deco(G.box(0.012, 0.03, 0.44), mat.whiteDim, -0.335, BY - 0.24 + i * 0.08, 0, [0, 0, 0.6], undefined, boxG);
+  deco(G.box(0.012, 0.03, 0.44), mat.whiteDim, 0.335, BY - 0.24 + i * 0.08, 0, [0, 0, -0.6], undefined, boxG);
+}
+deco(G.box(0.3, 0.4, 0.02), mat.whiteDim, 0, 0.55, -0.2, undefined, undefined, boxG); // 小梯牌
+// 門（鉸鏈在左邊，往外打開）
+const doorG = new THREE.Group(); doorG.position.set(-0.3, BY, 0.235); boxG.add(doorG);
+deco(G.box(0.6, 0.6, 0.03), mat.white, 0.3, 0, 0, undefined, undefined, doorG);
+for (let i = 0; i < 7; i++) deco(G.box(0.56, 0.025, 0.012), mat.whiteDim, 0.3, -0.24 + i * 0.08, 0.02, [0.6, 0, 0], undefined, doorG);
+deco(G.box(0.03, 0.08, 0.03), mat.iron, 0.54, 0, 0.03, undefined, undefined, doorG); // 把手
+const doorHit = hitBox(doorG, 0.64, 0.64, 0.1, 0.3, 0, 0.03);
+// 溫度計（裡面左邊）
+const T_MIN = 15, T_MAX = 40, T_NOW = 28, TH = 0.46, TY = BY + 0.02;
+const tFrac = t => 0.07 + (t - T_MIN) / (T_MAX - T_MIN) * 0.86;
+const thermoScale = canvasPlane(0.13, TH, (c, w, h) => {
+  c.fillStyle = '#fbfaf5'; c.fillRect(0, 0, w, h); c.strokeStyle = '#22302a'; c.fillStyle = '#22302a';
+  c.font = `700 30px ${FONT}`; c.textBaseline = 'middle';
+  for (let t = T_MIN; t <= T_MAX; t++) {
+    const y = (1 - tFrac(t)) * h, big = t % 5 === 0;
+    c.lineWidth = big ? 4 : 2.5; c.beginPath(); c.moveTo(w * 0.52, y); c.lineTo(w * (big ? 0.82 : 0.7), y); c.stroke();
+    if (big) c.fillText(String(t), 4, y);
+  }
+  c.font = `700 26px ${FONT}`; c.fillText('°C', w * 0.6, h * 0.035);
+});
+thermoScale.position.set(-0.12, TY, -0.195); boxG.add(thermoScale);
+const tubeX = -0.12 + 0.13 * (0.45 - 0.5);
+deco(G.cyl(0.009, 0.009, TH * 0.9, 8), mat.glass, tubeX, TY, -0.18, undefined, undefined, boxG);
+deco(G.sph(0.018, 10, 8), mat.red, tubeX, TY - TH / 2 + 0.02, -0.18, undefined, undefined, boxG);
+const colBottom = TY - TH / 2 + 0.02, colTop = TY - TH / 2 + tFrac(T_NOW) * TH;
+const column = mesh(new THREE.CylinderGeometry(0.005, 0.005, colTop - colBottom, 6), mat.red, tubeX, (colTop + colBottom) / 2, -0.175, boxG);
+const thermoHit = hitBox(boxG, 0.16, 0.5, 0.06, -0.12, TY, -0.17);
+// 濕度計（裡面右邊，指針錶）
+const H_NOW = 85;
+const hygroAng = v => (-135 + v / 100 * 270) * Math.PI / 180;
+const dial = canvasPlane(0.2, 0.2, (c, w, h) => {
+  const cx = w / 2, cy = h / 2, r = w * 0.46;
+  c.fillStyle = '#fbfaf5'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 6; c.strokeStyle = '#22302a'; c.stroke();
+  c.fillStyle = '#22302a'; c.font = `700 26px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let v = 0; v <= 100; v += 5) {
+    const a = hygroAng(v), big = v % 20 === 0, r1 = r * (big ? 0.74 : 0.82), r2 = r * 0.92;
+    c.lineWidth = big ? 4 : 2; c.beginPath(); c.moveTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1); c.lineTo(cx + Math.sin(a) * r2, cy - Math.cos(a) * r2); c.stroke();
+    if (big) c.fillText(String(v), cx + Math.sin(a) * r * 0.58, cy - Math.cos(a) * r * 0.58);
+  }
+  c.font = `700 24px ${FONT}`; c.fillText('濕度 %', cx, cy + r * 0.28);
+});
+dial.position.set(0.14, BY + 0.05, -0.195); boxG.add(dial);
+const needleG = new THREE.Group(); needleG.position.set(0.14, BY + 0.05, -0.185); boxG.add(needleG);
+mesh(new THREE.BoxGeometry(0.006, 0.075, 0.004), mat.red, 0, 0.034, 0, needleG);
+needleG.rotation.z = -hygroAng(30); // 開門前還沒「看」到
+const hygroHit = hitBox(boxG, 0.22, 0.22, 0.06, 0.14, BY + 0.05, -0.17);
+const tagBox = tag('百葉箱', 0, BY + 0.62, 0.1, boxG);
+const tagThermo = tag('溫度計', -0.12, TY + 0.3, 0.05, boxG, 0.36); const tagHygro = tag('濕度計', 0.14, BY + 0.22, 0.05, boxG, 0.36);
+tagThermo.userData.when = () => S.box !== 'door' && S.box !== 'done'; tagHygro.userData.when = tagThermo.userData.when;
+
+// ---------- 右方（東）：雨量筒＋量杯 ----------
+const RX = 3.3, RZ = 0.25;
+const rainG = new THREE.Group(); rainG.position.set(RX, 0, RZ); scene.add(rainG);
+deco(G.box(0.5, 0.3, 0.5), mat.rock, 0, 0.15, 0, undefined, undefined, rainG); // 水泥座
+deco(G.cyl(0.1, 0.1, 0.45, 16), mat.steel, 0, 0.525, 0, undefined, undefined, rainG);
+deco(G.cyl(0.105, 0.105, 0.03, 16), mat.iron, 0, 0.36, 0, undefined, undefined, rainG);
+const funnelG = new THREE.Group(); funnelG.position.set(0, 0.75, 0); rainG.add(funnelG);
+deco(G.cyl(0.11, 0.11, 0.08, 16), mat.steel, 0, 0.04, 0, undefined, undefined, funnelG);
+deco(new THREE.CylinderGeometry(0.1, 0.02, 0.08, 16, 1, true), mat.iron, 0, 0.04, 0, undefined, undefined, funnelG);
+const funnelHit = hitBox(funnelG, 0.28, 0.16, 0.28, 0, 0.05, 0);
+const gaugeHit = hitBox(rainG, 0.26, 0.46, 0.26, 0, 0.52, 0);
+// 量杯放在旁邊的小桌上
+const CX = 3.2, CZ = -0.55, TOP = 0.85;
+deco(G.box(0.5, 0.04, 0.4), mat.wood, CX, TOP - 0.02, CZ);
+[[-0.21, -0.16], [0.21, -0.16], [-0.21, 0.16], [0.21, 0.16]].forEach(([x, z]) => deco(G.box(0.04, TOP - 0.04, 0.04), mat.woodDark, CX + x, (TOP - 0.04) / 2, CZ + z));
+const CH = 0.3, R_NOW = 12, R_MAX = 20;
+const cupBottom = TOP + 0.02;
+deco(G.cyl(0.05, 0.05, 0.02, 12), mat.glass, CX, TOP + 0.01, CZ);
+deco(new THREE.CylinderGeometry(0.034, 0.034, CH, 16, 1, true), mat.glass, CX, cupBottom + CH / 2, CZ);
+const waterGeo = new THREE.CylinderGeometry(0.031, 0.031, 1, 14); waterGeo.translate(0, 0.5, 0);
+const cupWater = mesh(waterGeo, mat.water, CX, cupBottom, CZ); cupWater.scale.y = 0.001; cupWater.visible = false;
+const rFrac = v => 0.05 + v / R_MAX * 0.9; // 刻度板上 0 mm 對齊水底
+const cupScale = canvasPlane(0.11, CH / 0.9, (c, w, h) => {
+  c.fillStyle = 'rgba(251,250,245,0.95)'; c.fillRect(0, 0, w, h); c.strokeStyle = '#22302a'; c.fillStyle = '#22302a';
+  c.font = `700 30px ${FONT}`; c.textBaseline = 'middle';
+  for (let v = 0; v <= R_MAX; v++) {
+    const y = (1 - rFrac(v)) * h, big = v % 5 === 0;
+    c.lineWidth = big ? 4 : 2.5; c.beginPath(); c.moveTo(0, y); c.lineTo(w * (big ? 0.42 : 0.28), y); c.stroke();
+    if (big) c.fillText(String(v), w * 0.5, y);
+  }
+  c.font = `700 24px ${FONT}`; c.fillText('mm', w * 0.45, h * 0.025);
+});
+const cupScaleH = CH / 0.9;
+cupScale.position.y = cupBottom - 0.05 * cupScaleH + cupScaleH / 2; scene.add(cupScale);
+// 刻度板面向玩家（玩家在西邊看過來），水面高度 = 刻度上的位置
+const waterH = v => v / R_MAX * 0.9 * cupScaleH;
+cupScale.position.x = CX - 0.06; cupScale.position.z = CZ + 0.09; cupScale.rotation.y = -Math.PI / 2;
+const cupHit = hitBox(scene, 0.2, 0.4, 0.26, CX - 0.02, cupBottom + 0.18, CZ + 0.04);
+// 倒水的水柱
+const stream = mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), mat.water, 0, 0, 0); stream.visible = false;
+const tagRain = tag('雨量筒', 0, 1.15, 0, rainG); const tagCup = tag('量杯', CX, TOP + 0.48, CZ, scene, 0.3);
+tagCup.userData.when = () => S.rain !== 'funnel';
+
+// ---------- 左方（西）：風向風速計 ----------
+const WX = -3.6, WZ = 0;
+const windG = new THREE.Group(); windG.position.set(WX, 0, WZ); scene.add(windG);
+deco(G.cyl(0.05, 0.06, 2.35, 10), mat.white, 0, 1.175, 0, undefined, undefined, windG);
+deco(G.box(0.4, 0.15, 0.4), mat.rock, 0, 0.075, 0, undefined, undefined, windG);
+// 風向標：箭頭指著「風吹來的方向」（西南）
+const vaneG = new THREE.Group(); vaneG.position.set(0, 2.3, 0); windG.add(vaneG);
+deco(G.box(0.8, 0.025, 0.025), mat.iron, 0, 0, 0, undefined, undefined, vaneG);
+deco(G.cone(0.06, 0.16, 8), mat.red, 0.46, 0, 0, [0, 0, -Math.PI / 2], undefined, vaneG);
+deco(G.box(0.2, 0.18, 0.012), mat.red, -0.38, 0, 0, undefined, undefined, vaneG);
+const VANE_YAW = -3 * Math.PI / 4; vaneG.rotation.y = VANE_YAW;
+// 風杯：一直轉
+const cupsG = new THREE.Group(); cupsG.position.set(0, 2.5, 0); windG.add(cupsG);
+deco(G.cyl(0.02, 0.02, 0.2, 6), mat.iron, 0, -0.1, 0, undefined, undefined, cupsG);
+for (let i = 0; i < 3; i++) {
+  const a = i / 3 * Math.PI * 2;
+  deco(G.box(0.26, 0.015, 0.015), mat.iron, Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13, [0, -a, 0], undefined, cupsG);
+  deco(new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI), mat.white, Math.cos(a) * 0.27, 0, Math.sin(a) * 0.27, [0, -a + Math.PI / 2, 0], undefined, cupsG);
+}
+// 柱子上的顯示盒（面向玩家，東邊）
+deco(G.box(0.08, 0.3, 0.36), mat.navy, 0.08, 1.3, 0, undefined, undefined, windG);
+const windScreen = app.panel({ text: '— m/s', w: 0.32, h: 0.13, size: 30, align: 'center', bg: '#18261f', color: '#9ef0a8', border: null, radius: 10 });
+windScreen.position.set(0.125, 1.33, 0); windScreen.rotation.y = Math.PI / 2; windG.add(windScreen);
+const windHit = hitBox(windG, 0.2, 0.4, 0.44, 0.12, 1.3, 0);
+// 地上的方位盤
+const rose = canvasPlane(2.2, 2.2, (c, w, h) => {
+  const cx = w / 2, cy = h / 2, r = w * 0.44;
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 10; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const dirs = [['北', 0], ['東', 90], ['南', 180], ['西', 270], ['東北', 45], ['東南', 135], ['西南', 225], ['西北', 315]];
+  for (const [t, deg] of dirs) {
+    const a = deg * Math.PI / 180, main = t.length === 1;
+    c.font = `800 ${main ? 70 : 46}px ${FONT}`;
+    const rr = r * (main ? 0.78 : 0.8);
+    c.fillText(t, cx + Math.sin(a) * rr, cy - Math.cos(a) * rr);
+    c.lineWidth = main ? 8 : 5; c.beginPath(); c.moveTo(cx + Math.sin(a) * r * 0.92, cy - Math.cos(a) * r * 0.92); c.lineTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r); c.stroke();
+  }
+}, 256);
+rose.rotation.x = -Math.PI / 2; rose.position.set(WX, 0.025, WZ); scene.add(rose);
+const tagWind = tag('風向風速計', 0.12, 1.62, 0, windG, 0.62);
+
+// 觀測桌旁的風袋：被吹向東北（轉身才看得到的線索）
+const sockG = new THREE.Group(); sockG.position.set(2.6, 0, 3.2); scene.add(sockG);
+deco(G.cyl(0.03, 0.03, 2.1, 6), mat.iron, 0, 1.05, 0, undefined, undefined, sockG);
+const sockArm = new THREE.Group(); sockArm.position.set(0, 2.05, 0); sockArm.rotation.y = Math.PI / 4; sockG.add(sockArm);
+[mat.orange, mat.white, mat.orange].forEach((m, i) => deco(new THREE.CylinderGeometry(0.12 - i * 0.025, 0.095 - i * 0.025, 0.22, 10, 1, true), m, 0.13 + i * 0.22, -0.02 * i, 0, [0, 0, Math.PI / 2], undefined, sockArm));
+tag('風袋', 0, 1.6, 0, sockG, 0.3);
+
+// ---------- 後方（南）：觀測桌、站長、電話 ----------
+const DX = 0, DZ = 3.3, DT = 0.78;
+deco(G.box(1.3, 0.05, 0.65), mat.wood, DX, DT, DZ);
+[[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]].forEach(([x, z]) => deco(G.box(0.05, DT, 0.05), mat.woodDark, DX + x, DT / 2, DZ + z));
+// 打開的觀測日誌
+deco(G.box(0.22, 0.02, 0.3), mat.white, DX - 0.24, DT + 0.035, DZ - 0.05, [0, 0, 0.05]);
+deco(G.box(0.22, 0.02, 0.3), mat.white, DX - 0.02, DT + 0.035, DZ - 0.05, [0, 0, -0.05]);
+deco(G.box(0.46, 0.012, 0.32), mat.navy, DX - 0.13, DT + 0.03, DZ - 0.05);
+for (let i = 0; i < 5; i++) deco(G.box(0.16, 0.004, 0.008), mat.black, DX - 0.24, DT + 0.048, DZ - 0.15 + i * 0.05);
+const logHit = hitBox(scene, 0.5, 0.2, 0.4, DX - 0.13, DT + 0.08, DZ - 0.05);
+// 桌上電話
+const phoneG = new THREE.Group(); phoneG.position.set(DX + 0.38, DT + 0.025, DZ - 0.02); scene.add(phoneG);
+deco(G.box(0.2, 0.07, 0.16), mat.black, 0, 0.035, 0, [-0.15, 0, 0], undefined, phoneG);
+deco(G.box(0.22, 0.04, 0.05), mat.black, 0, 0.1, 0.02, undefined, undefined, phoneG);
+const phoneLight = mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshBasicMaterial({ color: 0x555555 }), 0.07, 0.075, -0.06, phoneG);
+const phoneHit = hitBox(phoneG, 0.28, 0.2, 0.24, 0, 0.07, 0);
+const tagLog = tag('觀測日誌', DX - 0.13, DT + 0.4, DZ - 0.05, scene, 0.46); const tagPhone = tag('電話', DX + 0.38, DT + 0.36, DZ, scene, 0.3);
+// 站長（虛構人物）：會轉頭看你
+const chief = new THREE.Group(); chief.position.set(DX + 1.05, 0, DZ + 0.15); scene.add(chief);
+deco(G.cyl(0.07, 0.07, 0.8, 8), mat.navy, -0.08, 0.4, 0, undefined, undefined, chief);
+deco(G.cyl(0.07, 0.07, 0.8, 8), mat.navy, 0.08, 0.4, 0, undefined, undefined, chief);
+deco(G.cyl(0.19, 0.21, 0.62, 10), mat.orange, 0, 1.12, 0, undefined, undefined, chief); // 橘色觀測背心
+deco(G.cyl(0.05, 0.05, 0.55, 6), mat.orange, -0.25, 1.12, 0, [0, 0, 0.15], undefined, chief);
+deco(G.cyl(0.05, 0.05, 0.55, 6), mat.orange, 0.25, 1.12, 0, [0, 0, -0.15], undefined, chief);
+const headG = new THREE.Group(); headG.position.set(0, 1.58, 0); chief.add(headG);
+deco(G.sph(0.15, 14, 10), mat.skin, 0, 0, 0, undefined, undefined, headG);
+deco(G.cyl(0.16, 0.16, 0.06, 14), mat.blue, 0, 0.1, 0, undefined, undefined, headG); // 帽子
+deco(G.box(0.18, 0.02, 0.12), mat.blue, 0, 0.08, -0.14, undefined, undefined, headG); // 帽簷（朝 -z 是臉）
+deco(G.sph(0.02, 6, 4), mat.black, -0.05, 0.01, -0.14, undefined, undefined, headG);
+deco(G.sph(0.02, 6, 4), mat.black, 0.05, 0.01, -0.14, undefined, undefined, headG);
+const chiefHit = hitBox(chief, 0.5, 1.8, 0.4, 0, 0.9, 0);
+const tagChief = tag('阿嵐站長', 0, 1.98, 0, chief, 0.44);
+const hC = new THREE.Vector3(), hP = new THREE.Vector3();
+let nodT = 0, shakeT = 0;
+function nod() { nodT = 0.6; } function shake() { shakeT = 0.6; }
+app.onUpdate(dt => {
+  app.camera.getWorldPosition(hC); headG.getWorldPosition(hP);
+  const want = Math.atan2(-(hC.x - hP.x), -(hC.z - hP.z)) - chief.rotation.y;
+  let d = Math.atan2(Math.sin(want), Math.cos(want)); d = Math.max(-1.1, Math.min(1.1, d));
+  headG.rotation.y += (d - headG.rotation.y) * Math.min(1, dt * 4);
+  headG.rotation.x = nodT > 0 ? Math.sin(nodT * 15) * 0.2 : 0; nodT = Math.max(0, nodT - dt);
+  if (shakeT > 0) { headG.rotation.y += Math.sin(shakeT * 20) * 0.25; shakeT = Math.max(0, shakeT - dt); }
+});
+
+// ---------- 天空：南方山上的積雲，會越長越高 ----------
+const cloudG = new THREE.Group(); cloudG.position.set(0, 7, 27); scene.add(cloudG);
+const puffs = [[0, 0, 0, 3.4], [-3, -0.6, 0.5, 2.6], [3, -0.5, -0.4, 2.8], [-1.4, 2.4, 0, 2.6], [1.5, 2.2, 0.3, 2.4], [0, 4.2, 0, 2.3], [-0.8, 5.8, 0, 1.8], [0.9, 5.4, 0.2, 1.7], [5.2, -1, 1, 2], [-5.3, -1, 0.6, 1.9]];
+puffs.forEach(([x, y, z, r]) => deco(G.sph(r, 10, 8), mat.cloud, x, y, z, undefined, undefined, cloudG));
+deco(G.cyl(5.5, 4.2, 1.2, 12), mat.cloudBase, 0, -1.6, 0, undefined, [1.1, 1, 0.6], cloudG); // 底部灰灰的
+cloudG.scale.set(1, 0.75, 1);
+const cloudHit = mesh(new THREE.SphereGeometry(5.5, 8, 6), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }), 0, 9, 27);
+// 遠方幾朵小白雲（裝飾）
+[[-25, 12, -20], [22, 14, -24], [30, 11, 6], [-30, 13, 4]].forEach(([x, y, z]) => { deco(G.sph(2.2, 8, 6), mat.cloud, x, y, z, undefined, [1.8, 0.6, 1]); deco(G.sph(1.6, 8, 6), mat.cloud, x + 2.2, y + 0.3, z, undefined, [1.6, 0.6, 1]); });
+const tagCloud = tag('積雲', 0, 15, 27, scene, 0.4); tagCloud.userData.maxScale = 14;
+
+// ---------- 下一步光圈（判斷題不給） ----------
+const glow = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.17, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthTest: false }));
+glow.renderOrder = 40; glow.visible = false; scene.add(glow);
+const gBox = new THREE.Box3(), gC = new THREE.Vector3(), gH = new THREE.Vector3();
+function glowTarget() {
+  if (!S.started || S.ended || S.dlg) return null;
+  if (S.at === 'box' && !S.done.box) return { door: doorHit, thermo: thermoHit, hygro: hygroHit, close: doorHit }[S.box];
+  if (S.at === 'rain' && !S.done.rain) return { funnel: funnelHit, pour: gaugeHit, read: cupHit }[S.rain];
+  if (S.at === 'wind' && !S.done.wind) return windHit;
+  if (S.at === 'desk' && allDone()) return S.report === 'log' ? logHit : S.report === 'phone' ? phoneHit : null;
+  return null;
+}
+app.onUpdate((dt, t) => {
+  const tg = glowTarget(); glow.visible = !!tg; if (!tg) return;
+  gBox.setFromObject(tg); gBox.getCenter(gC); app.camera.getWorldPosition(gH);
+  glow.position.copy(gC).addScaledVector(gH.clone().sub(gC).normalize(), 0.18); glow.lookAt(gH);
+  glow.material.opacity = 0.45 + 0.4 * Math.sin(t * 0.005);
+});
+
+// ---------- 環境動態：風杯轉、風向標和風袋輕輕擺、雲慢慢長高 ----------
+let cloudGrow = 0, skyDark = 0;
+app.onUpdate((dt, t) => {
+  cupsG.rotation.y -= dt * 6;
+  vaneG.rotation.y = VANE_YAW + Math.sin(t * 0.0013) * 0.08;
+  sockArm.rotation.y = Math.PI / 4 + Math.sin(t * 0.0017) * 0.12; sockArm.rotation.z = Math.sin(t * 0.0023) * 0.05 - 0.05;
+  if (S.started) cloudGrow = Math.min(1, cloudGrow + dt / 420);
+  const k = Math.min(1, cloudGrow + Object.values(S.done).filter(Boolean).length * 0.12);
+  cloudG.scale.y = 0.75 + k * 0.6; cloudG.scale.x = 1 + k * 0.15;
+  mat.cloudBase.color.setRGB(0.79 - k * 0.25, 0.82 - k * 0.24, 0.85 - k * 0.22);
+  tagCloud.position.y = 7 + 8.5 * cloudG.scale.y;
+  scene.background.copy(SKY0).lerp(SKY1, skyDark); if (scene.fog) scene.fog.color.copy(scene.background);
+});
+// 名牌只在用得到的時候出現
+app.onUpdate(() => { for (const t of tags) if (t.userData.when && S.started) t.visible = t.userData.when(); });
+
+// ---------- 筆記背包 ----------
+function recLine(v) { return v || '（還沒記）'; }
+function noteText() {
+  const r = S.rec;
+  return '觀測員筆記\n・百葉箱：開門讀數，讀完把門關好\n・溫度計：看紅色液柱頂端，一小格 1 °C\n・雨量：拿起漏斗，把筒裡的水倒進量杯讀刻度\n・風向：風從哪裡來，就叫什麼風。風向標的箭頭指著風來的方向\n・積雲越長越高、底部變暗，常是雷陣雨的前兆\n・預報：用好幾個證據，也說清楚有多確定\n今天的紀錄\n'
+    + `氣溫 ${recLine(r.temp)}　濕度 ${recLine(r.hum)}\n雨量 ${recLine(r.rain)}　風 ${recLine(r.wind)}\n雲 ${recLine(r.cloud)}`;
+}
+const NOTE_P = { w: 1.2, h: 1.42, size: 29, bg: '#fff6d6' };
+const menuAnchor = app.rig.getObjectByName('menuAnchor');
+const menuOpenBtn = menuAnchor.children.find(c => c.name === 'menu:open');
+const packBtn = app.button('🎒 筆記', () => {
+  if (!S.started || S.ended || S.dlg) return;
+  sfx.tap(); talk(noteText(), '收進背包', null, NOTE_P);
+  const g = app.dialog, cp = new THREE.Vector3(), cq = new THREE.Quaternion();
+  app.camera.getWorldPosition(cp); app.camera.getWorldQuaternion(cq);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cq);
+  const pitch = Math.max(-0.3, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, f.y)))));
+  const hz = new THREE.Vector2(f.x, f.z); if (hz.lengthSq() < 1e-4) hz.set(0, -1); hz.normalize();
+  const cam = app.camera, hHalf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+  const d = app.isXR() ? 1.25 : Math.max(1.8, (1.2 * 0.6) / Math.tan(hHalf));
+  g.position.set(cp.x + hz.x * Math.cos(pitch) * d, cp.y + Math.sin(pitch) * d - 0.1, cp.z + hz.y * Math.cos(pitch) * d);
+  if (!app.isXR() && window.__VR) window.__VR.look(app.camera.rotation.y, pitch);
+}, { name: 'pack:open', w: 0.4, h: 0.14, size: 36, bg: '#fff6d6' });
+const PACK_ELEV = 51 * Math.PI / 180;
+packBtn.position.set(0, Math.sin(PACK_ELEV) * 1.3, -Math.cos(PACK_ELEV) * 1.3); packBtn.rotation.x = PACK_ELEV;
+packBtn.visible = false; menuAnchor.add(packBtn);
+app.onUpdate(() => { packBtn.visible = S.packReady && menuOpenBtn.visible; });
+
+// ---------- 流程 ----------
+const STATION_NAME = { box: '前面的百葉箱', rain: '右邊的雨量筒', wind: '左邊的風向風速計', cloud: '後面天空的那朵大雲' };
+function allDone() { return Object.values(S.done).every(Boolean); }
+function nextHint() {
+  const left = Object.keys(S.done).filter(k => !S.done[k]);
+  if (!left.length) return '四項都記好了！走到後面的「觀測桌」，打開觀測日誌寫預報。';
+  return `還沒記的：${left.map(k => STATION_NAME[k]).join('、')}。`;
+}
+function needAt(where, label) { if (S.at === where) return true; toast(`走近一點：點地上「${label}」的藍色圓圈。`); sfx.tap(); return false; }
+function finishStation(k, msg) { S.done[k] = true; sfx.ok(); nod(); toast(`${msg}\n${nextHint()}`, 'good', 11000); }
+const ready = () => S.started && !S.ended && !S.dlg;
+
+// 百葉箱
+app.interact(doorHit, { name: 'door', onSelect: () => {
+  if (!ready() || !needAt('box', '百葉箱')) return;
+  if (S.box === 'door') {
+    sfx.door(); S.box = 'thermo';
+    const a = doorG.rotation.y; tween(0.8, k => { doorG.rotation.y = a + (-1.9 - a) * ease(k); });
+    tween(1.2, k => { needleG.rotation.z = -hygroAng(30 + (H_NOW - 30) * ease(k)); }); // 開門後指針才看得清楚
+    toast('門開了。先讀左邊的溫度計。\n點它，再選你讀到的溫度。');
+  } else if (S.box === 'close') {
+    sfx.door(); S.box = 'done';
+    const a = doorG.rotation.y; tween(0.8, k => { doorG.rotation.y = a * (1 - ease(k)); });
+    tagDone(tagBox); finishStation('box', '門關好了，陽光不會照到溫度計。');
+  } else if (S.box === 'thermo' || S.box === 'hygro') toast('還沒讀完喔。讀完溫度和濕度再關門。');
+} });
+app.interact(thermoHit, { name: 'thermo', onSelect: () => {
+  if (!ready() || S.box !== 'thermo' || !needAt('box', '百葉箱')) return;
+  sfx.tap();
+  const ask = () => choose('溫度計：紅色液柱的頂端在哪裡？\n（一小格是 1 °C）', [
+    { label: '25 °C', ok: false, onSelect: () => { wrong('25 是最近的數字，但液柱頂端在它上面。從 25 往上數小格。', '溫度讀成 25'); } },
+    { label: '28 °C', ok: true, onSelect: () => { S.rec.temp = '28 °C'; S.box = 'hygro'; sfx.write(); nod(); toast('28 °C，記下來了。\n再讀右邊的濕度計。', 'good'); } },
+    { label: '30 °C', ok: false, onSelect: () => { wrong('液柱還沒到 30。看最頂端，再數一次小格。', '溫度讀成 30'); } },
+  ], { h: 0.46, size: 36 });
+  ask();
+} });
+app.interact(hygroHit, { name: 'hygro', onSelect: () => {
+  if (!ready() || !needAt('box', '百葉箱')) return;
+  if (S.box === 'thermo') { toast('先讀溫度計，再讀濕度計。'); return; }
+  if (S.box !== 'hygro') return;
+  S.rec.hum = '85 %'; S.box = 'close'; sfx.write();
+  toast('濕度計指著 85。\n空氣裡的水氣很多，記下「85 %」。\n讀完了，把門關好。', 'good');
+} });
+
+// 雨量筒
+app.interact(funnelHit, { name: 'funnel', onSelect: () => {
+  if (!ready() || S.rain !== 'funnel' || !needAt('rain', '雨量筒')) return;
+  sfx.tap(); S.rain = 'pour';
+  tween(0.7, k => { const e = ease(k); funnelG.position.set(-0.32 * e, 0.75 + (0.32 - 0.75) * e + 0.15 * Math.sin(k * Math.PI), 0.25 * e); });
+  toast('漏斗拿下來了，筒裡有昨晚的雨水。\n點雨量筒，把水倒進量杯。');
+} });
+app.interact(gaugeHit, { name: 'gauge', onSelect: () => {
+  if (!ready() || !needAt('rain', '雨量筒')) return;
+  if (S.rain === 'funnel') { toast('先把上面的漏斗拿下來。'); return; }
+  if (S.rain !== 'pour') return;
+  S.rain = 'read'; sfx.pour();
+  const top = new THREE.Vector3(RX, 0.8, RZ), bot = new THREE.Vector3(CX, cupBottom + 0.05, CZ);
+  stream.position.copy(top).add(bot).multiplyScalar(0.5); stream.scale.y = top.distanceTo(bot);
+  stream.lookAt(bot); stream.rotateX(Math.PI / 2); stream.visible = true; cupWater.visible = true;
+  tween(1.4, k => { cupWater.scale.y = Math.max(0.001, waterH(R_NOW) * ease(k)); }, () => {
+    stream.visible = false;
+    toast('倒好了。蹲低一點或靠近看，\n點量杯，選你讀到的雨量。');
+  });
+} });
+app.interact(cupHit, { name: 'cup', onSelect: () => {
+  if (!ready() || !needAt('rain', '雨量筒')) return;
+  if (S.rain === 'funnel' || S.rain === 'pour') { toast('量杯還是空的。先把雨量筒裡的水倒進來。'); return; }
+  if (S.rain !== 'read') return;
+  sfx.tap();
+  choose('量杯：水面在哪個刻度？\n（一小格是 1 mm）', [
+    { label: '10 mm', ok: false, onSelect: () => wrong('水面比 10 還高一點。從 10 往上數小格。', '雨量讀成 10') },
+    { label: '12 mm', ok: true, onSelect: () => { S.rec.rain = '12 mm（昨晚）'; S.rain = 'done'; sfx.write(); tagDone(tagRain); finishStation('rain', '昨晚下了 12 mm 的雨，記下來了。'); } },
+    { label: '15 mm', ok: false, onSelect: () => wrong('水面還沒到 15。看水面的位置，再數一次。', '雨量讀成 15') },
+  ], { h: 0.46, size: 36 });
+} });
+
+// 風向風速計
+app.interact(windHit, { name: 'windbox', onSelect: () => {
+  if (!ready() || S.done.wind || !needAt('wind', '風向桿')) return;
+  sfx.wind(); windScreen.setText('4.0 m/s');
+  choose('顯示盒：風速每秒 4 公尺。\n抬頭看風向標的紅色箭頭，再對照地上的方位。\n現在吹的是什麼風？', [
+    { label: '西南風', ok: true, onSelect: () => { S.rec.wind = '西南風 4 m/s'; sfx.write(); tagDone(tagWind); finishStation('wind', '對！箭頭指著風來的方向。\n西南風從海那邊帶來暖暖、濕濕的空氣。'); } },
+    { label: '東北風', ok: false, onSelect: () => wrong('箭頭指的是風「來的」方向。\n轉身看看觀測桌旁的風袋：它被吹向東北，所以風是從哪裡來的？', '風向說反') },
+  ], { h: 0.62, size: 34 });
+} });
+
+// 積雲（不用走過去，轉身抬頭就看得到）
+app.interact(cloudHit, { name: 'cloud', hover: false, onSelect: () => {
+  if (!ready() || S.done.cloud) return;
+  sfx.tap();
+  choose('南邊山上的那朵雲，長什麼樣子？\nA 一大片又薄又高、像白紗\nB 一團一團往上長，底部變灰', [
+    { label: 'A', ok: false, onSelect: () => wrong('再看一次：它是一層薄紗，還是一團一團往上疊？底部是什麼顏色？', '雲的樣子看錯') },
+    { label: 'B', ok: true, onSelect: () => { S.rec.cloud = '積雲長高、底部變灰'; sfx.write(); finishStation('cloud', '這是正在長高的積雲。\n它還在長，等一下再回頭看看。'); } },
+  ], { h: 0.62, size: 34 });
+} });
+
+// 站長：卡住時給提示
+app.interact(chiefHit, { name: 'chief', onSelect: () => {
+  if (!ready()) return;
+  sfx.tap(); nod();
+  const tip = allDone() ? (S.report === 'log' ? '都記好了？打開桌上的觀測日誌，寫今天的預報。' : '電話在響，接起來吧。') : nextHint() + '\n不知道怎麼做，就打開抬頭那顆「🎒 筆記」。';
+  talk(`阿嵐站長：「${tip}」`, '知道了', null, { h: 0.6, size: 34 });
+} });
+
+// 觀測日誌 → 預報
+let ringTimer = null;
+app.interact(logHit, { name: 'logbook', onSelect: () => {
+  if (!ready() || !needAt('desk', '觀測桌')) return;
+  if (!allDone()) { toast(`日誌還有空格。\n${nextHint()}`); sfx.tap(); return; }
+  if (S.report !== 'log') return;
+  sfx.tap();
+  const r = S.rec;
+  choose(`觀測日誌\n氣溫 ${r.temp}、濕度 ${r.hum}、昨晚雨量 ${r.rain.replace('（昨晚）', '')}\n${r.wind}、${r.cloud}\n根據這些證據，今天下午最可能是？\nA 整天大太陽，不會下雨\nB 下午可能有雷陣雨\nC 晚上會下雪`, [
+    { label: 'A', ok: false, onSelect: () => wrong('又熱又濕、雲還一直往上長，這些證據指向什麼？打開🎒筆記看看。', '預報整天晴') },
+    { label: 'B', ok: true, onSelect: () => {
+      S.report = 'phone'; sfx.write(); nod();
+      toast('預報寫好了：「午後可能有雷陣雨」。\n……電話響了！', 'good');
+      setTimeout(() => { if (!S.ended) sfx.ring(); }, 800);
+      clearInterval(ringTimer); ringTimer = setInterval(() => { if (S.report === 'phone' && !S.dlg) sfx.ring(); }, 3500);
+    } },
+    { label: 'C', ok: false, onSelect: () => wrong('現在是 28 °C 的夏天，下雪的機會幾乎沒有。再看一次紀錄。', '預報下雪') },
+  ], { h: 0.92, size: 32 });
+} });
+app.onUpdate((dt, t) => { phoneLight.material.color.setHex(S.report === 'phone' && Math.sin(t * 0.012) > 0 ? 0xff5040 : 0x555555); });
+app.interact(phoneHit, { name: 'phone', onSelect: () => {
+  if (!ready() || !needAt('desk', '觀測桌')) return;
+  if (S.report !== 'phone') { if (S.report === 'log') toast('先把預報寫好，再打電話。'); return; }
+  sfx.tap();
+  choose('山下小學的老師：「站長好，我們下午兩點要帶學生去溪邊觀察，需要改時間嗎？」\n你要怎麼回答？\nA「一定會下大雨！全部取消！」\nB「下午雷陣雨的機會很高，溪水可能突然變大。建議改到上午，或改在室內。」', [
+    { label: 'A', ok: false, onSelect: () => {
+      wrong('阿嵐站長小聲說：「預報是『機會』，不是保證。話說太滿，下次大家就不信了。把證據和建議講清楚，對方才好決定。」', '話說太滿');
+    } },
+    { label: 'B', ok: true, onSelect: () => { sfx.ok(); clearInterval(ringTimer); finish(); } },
+  ], { h: 1.0, size: 31 });
+} });
+
+// ---------- 傳送點 ----------
+const spotHitGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.6, 12);
+const SPOTS = { box: [0, -2.25, '百葉箱', 0], rain: [2.25, 0, '雨量筒', -Math.PI / 2], wind: [-1.95, 0, '風向桿', Math.PI / 2], desk: [0, 2.2, '觀測桌', Math.PI] };
+const spotGroups = [];
+for (const [k, [x, z, label, face]] of Object.entries(SPOTS)) {
+  const h = app.hotspot(x, z, { name: 'spot:' + k, label, face, onArrive: () => { S.at = k; sfx.tap(); arrive(k); } });
+  const hm = new THREE.Mesh(spotHitGeo, HIT); hm.position.y = 0.3; h.add(hm);
+  spotGroups.push(h);
+  if (h.userData.labelMesh) { h.userData.labelMesh.userData.base = label; tags.push(h.userData.labelMesh); }
+}
+function arrive(k) {
+  if (!S.started || S.ended) return;
+  const msg = {
+    box: S.done.box ? '百葉箱已經記好了。' : '這是百葉箱，白色、有百葉，太陽曬不到裡面，風吹得進去。\n點門把它打開。',
+    rain: S.done.rain ? '雨量已經記好了。' : '雨量筒收集昨晚落下的雨。\n先點上面的漏斗，把它拿下來。',
+    wind: S.done.wind ? '風已經記好了。' : '上面的風杯在轉，紅色箭頭是風向標。\n點柱子上的顯示盒。',
+    desk: allDone() ? '四項都記好了。點觀測日誌，寫今天的預報。' : `觀測日誌還有空格。\n${nextHint()}`,
+  }[k];
+  toast(msg);
+}
+app.teleport(0, 0); // 站在觀測場中間
+// 對話框開著時，場景裡的物件先不能點（避免手把射線穿過對話框點到後面的桌子、電話）
+const worldHits = [doorHit, thermoHit, hygroHit, funnelHit, gaugeHit, cupHit, windHit, cloudHit, chiefHit, logHit, phoneHit, ...spotGroups];
+app.onUpdate(() => { const en = !S.dlg; for (const h of worldHits) h.userData.vr.enabled = en; });
+
+bake(); // 把所有靜態零件合併成少數網格
+
+// ---------- 結局 ----------
+function finish() {
+  S.ended = true; toastP.visible = false; glow.visible = false;
+  tween(4, k => { skyDark = 0.75 * k; });
+  setTimeout(() => sfx.thunder(), 600);
+  const m = S.mistakes;
+  const tail = m.length ? `中途試錯 ${m.length} 次（${m.slice(0, 2).join('、')}${m.length > 2 ? '…' : ''}），每次都重新看過證據。` : '這次一次都沒出錯。';
+  const endG = solid(app.say(`下午兩點，南邊的山傳來雷聲。\n小學把溪邊觀察改到上午，大家都平安回到教室。\n今天你做了這些：\n百葉箱讀出 28 °C、濕度 85 %\n→ 雨量筒量出昨晚 12 mm\n→ 判斷出西南風、每秒 4 公尺\n→ 看出積雲正在長高\n→ 用證據寫預報，把建議說清楚\n${tail}`,
+    [{ label: '再當一天', onSelect: () => location.reload() }], { h: 1.1, size: 30, bg: SOLID }));
+  app.placeInFront(endG, 1.35, 0.12);
+}
+
+// ---------- 開場 ----------
+const INTRO_T = '山上氣象站的早晨', INTRO_X = '你是今天的見習氣象觀測員。\n轉身看看觀測場，讀百葉箱、雨量筒、風向風速計，再看看天上的雲。\n最後用你的紀錄，寫出今天的預報。';
+{ const vb = document.getElementById('enterVR'); const tip = vb && vb.parentElement && vb.parentElement.lastElementChild; if (tip && tip !== vb) tip.style.display = 'none'; }
+const introG = app.intro({
+  title: INTRO_T, text: INTRO_X, h: 0.7, size: 35,
+  onStart: () => {
+    S.started = true; ac(); sfx.ok();
+    talk('阿嵐站長：「早安，見習觀測員！\n每天早上八點，我們要把這四樣東西讀一遍、記下來。\n前、後、左、右都有，順序你決定。點地上的藍色圓圈就能走過去。」', '好，開始觀測', () => {
+      talk(`${noteText()}\n（之後抬頭看「☰ 選單」下面的「🎒 筆記」就能再打開）`, '收進背包', () => {
+        S.packReady = true; sfx.ok();
+        toast('先試試前面的百葉箱吧。\n點地上「百葉箱」的藍色圓圈。');
+      }, Object.assign({}, NOTE_P, { h: 1.52, size: 28 }));
+    }, { h: 0.74, size: 33 });
+  },
+});
+introG.children[0].setText(`${INTRO_T}\n${INTRO_X}`, { bg: SOLID }); solid(introG);
+
+// ---------- 測試積木 ----------
+window.__GAME = {
+  get ended() { return S.ended; },
+  nextTarget() {
+    if (!S.started) return 'dlg:開始';
+    if (S.ended) return null;
+    if (S.dlg) return S.dlg === 'choice' ? S.correct : S.dlg;
+    if (!S.done.box) { if (S.at !== 'box') return 'spot:box'; return { door: 'door', thermo: 'thermo', hygro: 'hygro', close: 'door' }[S.box]; }
+    if (!S.done.rain) { if (S.at !== 'rain') return 'spot:rain'; return { funnel: 'funnel', pour: 'gauge', read: 'cup' }[S.rain]; }
+    if (!S.done.wind) { if (S.at !== 'wind') return 'spot:wind'; return 'windbox'; }
+    if (!S.done.cloud) return 'cloud';
+    if (S.at !== 'desk') return 'spot:desk';
+    return S.report === 'log' ? 'logbook' : 'phone';
+  },
+};
+</script>
+</body>
+</html>
