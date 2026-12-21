@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>坡頂小車賽</title>
+<meta name="claude:search" content="俯視 2D 像素風的角色扮演小遊戲：在山上村子裡推著自製木頭小車，聽每個人對車子的意見，選擇追問、收下或頂回去，再決定要不要照著改，三點前報到參加下坡小車賽。地圖上有走近才出現的隱藏小路。類似 RPG 探索加對話選擇的社會情緒學習遊戲。">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#2b2a26;font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#2b2a26;overflow:hidden;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0}
+canvas#map{display:block;width:100%;height:100%;image-rendering:pixelated}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;align-items:flex-start}
+.chip{background:#fffaf0;border:2px solid #4a3b2a;border-radius:10px;padding:4px 9px;font-size:14px;font-weight:700;box-shadow:0 2px 0 #4a3b2a;pointer-events:auto}
+#clock{font-size:17px}
+#clock.late{background:#ffe0d6}
+#btnBook{cursor:pointer}
+#carChip span{margin-right:4px}
+#dlg{position:absolute;left:8px;right:8px;bottom:8px;max-width:760px;margin:0 auto;background:#fffaf0;border:3px solid #4a3b2a;border-radius:14px;padding:12px 14px 10px;box-shadow:0 4px 0 #4a3b2a;display:none;z-index:20}
+#dlg.top{bottom:auto;top:56px}
+#dlg.inner{background:#e6f0ff;border-color:#2f5597;box-shadow:0 4px 0 #2f5597}
+#dlgName{font-weight:800;font-size:15px;margin-bottom:4px;color:#7a3e12}
+#dlg.inner #dlgName{color:#2f5597}
+#dlgText{font-size:17px;line-height:1.6;min-height:28px;white-space:pre-wrap}
+#dlgNext{text-align:right;font-size:12px;color:#8a7a66;margin-top:2px}
+#opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#opts button,.btn{font:inherit;font-size:16px;text-align:left;padding:9px 12px;border-radius:10px;border:2px solid #4a3b2a;background:#fff;cursor:pointer;box-shadow:0 2px 0 #4a3b2a;color:#2b2a26}
+#opts button:active,.btn:active{transform:translateY(2px);box-shadow:none}
+#opts button .tag{font-size:12px;color:#8a5a2a;margin-left:6px}
+#pad{position:absolute;left:12px;bottom:12px;width:150px;height:150px;z-index:10;display:none}
+#pad button{position:absolute;width:50px;height:50px;border-radius:12px;border:2px solid #4a3b2a;background:rgba(255,250,240,.88);font-size:22px;box-shadow:0 2px 0 #4a3b2a;touch-action:none}
+#pU{left:50px;top:0}#pD{left:50px;top:100px}#pL{left:0;top:50px}#pR{left:100px;top:50px}
+#act{position:absolute;right:16px;bottom:30px;width:76px;height:76px;border-radius:50%;border:3px solid #4a3b2a;background:#ffd86b;font-size:17px;font-weight:800;z-index:10;display:none;box-shadow:0 3px 0 #4a3b2a;touch-action:none}
+body.touch #pad,body.touch #act{display:block}
+.modal{position:absolute;inset:0;background:rgba(30,25,20,.62);display:none;align-items:center;justify-content:center;z-index:40;padding:10px}
+.modal.on{display:flex}
+.card{background:#fffaf0;border:3px solid #4a3b2a;border-radius:16px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:16px 18px;box-shadow:0 5px 0 #4a3b2a}
+.card h2{margin:0 0 8px;font-size:22px}
+.card h3{margin:14px 0 6px;font-size:17px}
+.card p{font-size:16px;line-height:1.65;margin:6px 0}
+.small{font-size:13px;color:#6b5d4d}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0}
+th,td{border:1px solid #c9b79c;padding:5px 6px;vertical-align:top;text-align:left}
+th{background:#f3e6cf}
+.pill{display:inline-block;font-size:12px;border-radius:8px;padding:1px 6px;margin:1px 2px;border:1px solid #a88}
+.p-fix{background:#ffe3c2}.p-chk{background:#dbe9ff}.p-no{background:#eee}.p-ev{background:#d7f5d0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row .btn{text-align:center}
+#start .card{max-width:620px;text-align:center}
+#start h1{margin:4px 0 4px;font-size:30px}
+#start .sub{font-size:15px;color:#7a5a3a;margin-bottom:10px}
+#start .sig{font-size:13px;color:#6b5d4d;margin-top:14px}
+#start ul{text-align:left;font-size:15px;line-height:1.7;padding-left:20px}
+#toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#3b6b2f;color:#fff;padding:7px 14px;border-radius:10px;font-size:15px;font-weight:700;z-index:30;display:none;max-width:90%;text-align:center}
+@media (max-width:600px){#toast{top:96px}}
+#err{position:absolute;right:6px;bottom:6px;background:#b33;color:#fff;font-size:11px;padding:3px 6px;border-radius:6px;display:none;z-index:99}
+canvas.anim{width:100%;max-width:520px;display:block;margin:6px auto;border:2px solid #4a3b2a;border-radius:10px;background:#cfe7b0}
+.wb-item{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #c9b79c;border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff}
+.wb-item .btn{padding:6px 10px;font-size:14px;white-space:nowrap}
+.done{color:#3b6b2f;font-weight:700}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="map"></canvas>
+  <div id="hud">
+    <div class="chip" id="clock">13:00</div>
+    <div class="chip" id="carChip">🛠️ 小車</div>
+    <div class="chip" id="btnBook">📒 意見本 <span id="bookN">0</span></div>
+    <div class="chip" id="toolChip"></div>
+  </div>
+  <div id="toast"></div>
+  <div id="dlg"><div id="dlgName"></div><div id="dlgText"></div><div id="opts"></div><div id="dlgNext">▼ 點一下繼續</div></div>
+  <div id="pad"><button id="pU">▲</button><button id="pL">◀</button><button id="pR">▶</button><button id="pD">▼</button></div>
+  <button id="act">查看</button>
+  <div class="modal on" id="start"><div class="card">
+    <div style="font-size:44px">🛒🏁</div>
+    <h1>坡頂小車賽</h1>
+    <div class="sub">每句話裡，有沒有東西？</div>
+    <p style="text-align:left">寒假到外婆住的坡頂村。你花了三天，用木板和舊嬰兒車輪子做了一台小車，下午三點要參加村子的下坡小車賽。</p>
+    <p style="text-align:left">從現在到三點，有兩個小時。村裡每個人看到你的車，都會說一句話。</p>
+    <ul>
+      <li>走到人旁邊按「查看」（電腦按空白鍵）聊天。</li>
+      <li>每一句話，你都可以追問、收下，或頂回去；再決定要不要照著改。</li>
+      <li>到外婆家門口的工作檯改車，到西北邊的試跑坡試跑。</li>
+      <li>三點前到北邊報到處找林叔報到。</li>
+    </ul>
+    <p class="small">方向鍵／WASD 移動．空白鍵或 Enter 查看．手機用畫面上的按鈕</p>
+    <div class="row" style="justify-content:center"><button class="btn" id="btnStart" style="font-size:19px;padding:10px 28px">出發</button></div>
+    <div class="sig">本遊戲由Peiching開發，角色與情境均為虛構</div>
+  </div></div>
+  <div class="modal" id="modal"><div class="card" id="modalCard"></div></div>
+  <div id="err"></div>
+</div>
+<script>
+'use strict';
+// ===== 錯誤記錄積木 =====
+window.addEventListener('error',e=>{const el=document.getElementById('err');el.style.display='block';el.textContent='錯誤代碼 E'+(e.lineno||0)+'：'+String(e.message).slice(0,60);});
+
+// ===== 地圖 =====
+const W=42,H=30,TS=32;
+const M=[];for(let y=0;y<H;y++){M.push(new Array(W).fill('.'));}
+function rect(x0,y0,x1,y1,c){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)M[y][x]=c;}
+rect(0,0,W-1,0,'T');rect(0,H-1,W-1,H-1,'T');rect(0,0,0,H-1,'T');rect(W-1,0,W-1,H-1,'T');
+rect(24,1,40,2,'S');            // 正式賽道（北邊）
+rect(3,3,9,7,'K');              // 試跑坡
+rect(25,3,33,13,'B');           // 竹林
+rect(35,9,39,12,'H');           // 修車行
+rect(2,17,7,20,'H');            // 外婆家
+rect(9,15,14,20,'X');           // 柴堆
+rect(2,22,15,28,'C');           // 甘蔗田
+rect(24,15,38,24,'P');          // 稻田
+rect(22,27,26,28,'H');          // 雜貨店
+rect(1,14,40,14,'=');           // 主街
+rect(20,3,20,27,'=');           // 南北路
+rect(16,3,24,3,'=');            // 報到處前
+rect(6,8,6,13,'=');             // 往試跑坡
+rect(16,25,39,25,'=');          // 南路
+[[9,10],[12,8],[15,5],[17,9],[3,11],[11,11],[16,19],[18,22],[22,21],[34,27],[38,27],[29,27],[16,27],[36,6],[38,4],[2,9],[14,12]].forEach(([x,y])=>M[y][x]='T');
+// 隱藏組：dis＝一開始畫成什麼
+const HID={
+  1:{name:'田埂',dis:'P',tiles:[[30,15],[30,16],[30,17],[30,18],[30,19],[30,20],[30,21],[30,22],[30,23],[30,24]]},
+  2:{name:'甘蔗田',dis:'C',tiles:[[15,25],[14,25],[13,25],[12,25],[12,24],[12,23],[11,23],[10,23],[12,26],[12,27],[11,27]]},
+  3:{name:'柴堆後',dis:'X',tiles:[[11,15],[11,16],[11,17],[10,17],[10,18],[12,17],[13,17]]},
+  4:{name:'竹林',dis:'B',tiles:[[27,13],[27,12],[27,11],[27,10],[27,9],[27,8],[27,7],[27,6],[27,5],[27,4],[28,10],[29,10],[30,10]]}
+};
+const HG={};// "x,y" -> group
+for(const g in HID){for(const [x,y] of HID[g].tiles){M[y][x]=HID[g].dis;HG[x+','+y]=+g;}}
+const SOLID=new Set(['T','K','B','H','X','C','P','S']);
+// 隱藏事件格
+const HEV={
+  '30,20':'paddy','10,18':'rope','13,17':'chicks','11,27':'scarecrow','27,4':'deck','30,10':'shoot'
+};
+
+// ===== 物件與人物 =====
+const OBJ={
+  bench:{x:5,y:16,e:'🧰',name:'工作檯'},
+  slope:{x:6,y:7,e:'🚩',name:'試跑坡'},
+  tent:{x:20,y:2,e:'⛺',name:'報到處'},
+  sand:{x:7,y:16,e:'👝',name:'沙袋'}
+};
+const NPC={
+  ama:{x:2,y:16,e:'👵',name:'外婆'},
+  jie:{x:17,y:13,e:'👦',name:'阿傑'},
+  ayi:{x:12,y:13,e:'👩',name:'路過的阿姨'},
+  dou:{x:23,y:13,e:'🧒',name:'小豆'},
+  bo:{x:36,y:13,e:'👴',name:'修車行阿伯'},
+  qing:{x:7,y:9,e:'👧',name:'小晴'},
+  mei:{x:28,y:26,e:'👱‍♀️',name:'阿美'},
+  boss:{x:24,y:26,e:'🧑‍🍳',name:'雜貨店老闆娘'},
+  lin:{x:22,y:3,e:'🧔',name:'林叔'},
+  feng:{x:10,y:23,e:'🧑',name:'阿峰哥',hidden:true}
+};
+
+// ===== 意見本：每一句話 =====
+const ITEMS={
+  i1:{who:'外婆',tone:'好聽',line:'我孫做的車最漂亮了！一定第一名！',detail:'阿嬤看不懂車，是看你很認真。去問修車行的阿伯。',fix:null,truth:'沒說要改什麼'},
+  i2:{who:'阿傑',tone:'難聽',line:'你這台跟紙箱一樣，一定跑最後。',detail:'你推過來的時候一直往左邊歪啊。',fix:'axle',needDetail:true,truth:'有用（左前輪軸歪了）'},
+  i3:{who:'修車行阿伯',tone:'很直接',line:'輪軸歪了，蹲下來看左前輪。',detail:null,fix:'axle',truth:'有用'},
+  i4:{who:'修車行阿伯',tone:'很直接',line:'加一包沙會跑比較快。',detail:'放車尾。放車頭，下坡會栽頭。',fix:'sand',truth:'一半有用（要放車尾）'},
+  i5:{who:'小晴',tone:'普通',line:'車頭太重了，下坡會點頭。',detail:null,fix:'weight',truth:'有用'},
+  i6:{who:'小晴',tone:'普通',line:'漆成紅色比較快！',detail:'那是我自己喜歡紅色啦。',fix:'paint',truth:'個人喜好'},
+  i7:{who:'小豆',tone:'好聽',line:'加翅膀！加翅膀會飛起來！',detail:'因為很帥啊！',fix:'wings',truth:'個人喜好'},
+  i8:{who:'阿美',tone:'普通',line:'你的煞車繩鬆鬆的。',detail:'剛剛看你拉了一下，繩子垂下來，拉到底也碰不到輪子。',fix:'brake',truth:'有用'},
+  i9:{who:'路過的阿姨',tone:'難聽',line:'嘖，這台車看起來怪怪的。',detail:'我也說不上來，就……怪怪的。',fix:null,truth:'沒說要改什麼'},
+  i10:{who:'林叔',tone:'規則',line:'上場前要做煞車檢查：要停在白線前面。三點整開賽。',detail:'第二個彎往右，外側堆了稻草，往左偏的車會衝進去。',fix:null,truth:'比賽規則',rule:true}
+};
+const FIX={
+  axle:{name:'把左前輪軸扳正',min:8,tool:'wrench',toolName:'扳手（修車行阿伯有）'},
+  weight:{name:'把木頭座椅往後挪',min:5},
+  sand:{name:'加一包沙',min:3},
+  brake:{name:'換一條煞車繩、綁緊',min:5,tool:'rope',toolName:'繩子（雜貨店有）'},
+  paint:{name:'漆成紅色',min:10},
+  wings:{name:'加一對紙板翅膀',min:8}
+};
+
+// ===== 狀態 =====
+let S;
+function newState(){
+  return {t:0,x:5,y:15,dir:'down',steps:0,rev:new Set(),revGroups:new Set(),heard:{},talked:{},
+    fx:{axle:false,weight:false,sand:null,brake:false,paint:false,wings:false},
+    tools:{wrench:false,rope:false},ev:new Set(),
+    st:{ask:0,thanks:0,push:0,reask:0,repair:0,tests:0},
+    disc:new Set(),dead:new Set(),registered:false,ended:false,busy:false,trail:[{x:5,y:15}],checkFail:0,reflect:null,raceTime:null,result:null};
+}
+S=newState();
+const STEP_MIN=0.4,END_MIN=120;
+function timeStr(t){t=Math.min(t,END_MIN);const m=Math.floor(t);const hh=13+Math.floor(m/60),mm=m%60;return hh+':'+String(mm).padStart(2,'0');}
+
+// ===== 畫面 =====
+const cv=document.getElementById('map'),cx=cv.getContext('2d');
+let VW=0,VH=0;
+function resize(){const r=window.devicePixelRatio||1;VW=innerWidth;VH=innerHeight;cv.width=VW*r;cv.height=VH*r;cx.setTransform(r,0,0,r,0,0);draw();}
+window.addEventListener('resize',resize);
+const COL={'.':'#a8d08d','=':'#d9c39a','T':'#4f8a3c','K':'#c8a878','B':'#5d9a52','H':'#b5654a','X':'#8b6a45','C':'#8fbf5a','P':'#7fb8a8','S':'#d0b48a'};
+const EMOJI_FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+function isHiddenUnrev(x,y){const k=x+','+y;return HG[k]&&!S.rev.has(k);}
+function tileAt(x,y){if(x<0||y<0||x>=W||y>=H)return 'T';const k=x+','+y;if(HG[k]&&S.rev.has(k))return 'h';return M[y][x];}
+function draw(){
+  if(!S)return;
+  const camX=S.x*TS+TS/2-VW/2,camY=S.y*TS+TS/2-VH/2;
+  cx.fillStyle='#2b2a26';cx.fillRect(0,0,VW,VH);
+  const x0=Math.max(0,Math.floor(camX/TS)),y0=Math.max(0,Math.floor(camY/TS));
+  const x1=Math.min(W-1,Math.ceil((camX+VW)/TS)),y1=Math.min(H-1,Math.ceil((camY+VH)/TS));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const t=tileAt(x,y),px=x*TS-camX,py=y*TS-camY;
+    if(t==='h'){const g=HG[x+','+y];cx.fillStyle={1:'#b49a6a',2:'#cdb98a',3:'#a88a62',4:'#c9b68c'}[g];cx.fillRect(px,py,TS,TS);
+      cx.fillStyle='rgba(0,0,0,.08)';cx.fillRect(px+3,py+3,TS-6,TS-6);continue;}
+    cx.fillStyle=COL[t]||'#a8d08d';cx.fillRect(px,py,TS,TS);
+    cx.fillStyle='rgba(0,0,0,.10)';
+    if(t==='T'){cx.fillStyle='#3d6e2e';cx.beginPath();cx.arc(px+16,py+15,13,0,7);cx.fill();cx.fillStyle='#6b4a2a';cx.fillRect(px+13,py+24,6,7);}
+    else if(t==='B'){cx.fillStyle='#3f7a38';for(let i=0;i<3;i++)cx.fillRect(px+5+i*10,py+2,3,28);cx.fillStyle='#7cbf62';cx.fillRect(px+2,py+10,8,3);cx.fillRect(px+18,py+20,9,3);}
+    else if(t==='C'){cx.fillStyle='#5e8f33';for(let i=0;i<4;i++)cx.fillRect(px+3+i*8,py+1,3,30);}
+    else if(t==='P'){cx.fillStyle='#9fd0c0';cx.fillRect(px+2,py+6,TS-4,2);cx.fillRect(px+2,py+20,TS-4,2);cx.fillStyle='#4f9a4a';cx.fillRect(px+6,py+10,2,8);cx.fillRect(px+20,py+24,2,7);}
+    else if(t==='X'){cx.fillStyle='#6d5032';for(let i=0;i<3;i++){cx.beginPath();cx.arc(px+8+i*8,py+22,5,0,7);cx.fill();}cx.fillStyle='#a5814f';cx.fillRect(px+2,py+6,28,5);}
+    else if(t==='H'){cx.fillStyle='#8f4b36';cx.fillRect(px,py,TS,5);cx.fillStyle='#d9b38c';cx.fillRect(px+10,py+12,12,10);}
+    else if(t==='K'){cx.fillStyle='#b8966a';cx.fillRect(px,py+((x+y)%2)*16,TS,3);}
+    else if(t==='S'){cx.fillStyle='#fff';if(y===1)cx.fillRect(px,py+30,TS,2);cx.fillStyle='#e8d3ac';cx.fillRect(px+4,py+12,24,4);}
+    else if(t==='='){cx.fillStyle='rgba(120,90,50,.12)';cx.fillRect(px+((x*7+y*3)%20),py+((x*5+y)%24),4,3);}
+    else{cx.fillStyle='rgba(60,110,40,.18)';cx.fillRect(px+((x*11+y*5)%26),py+((x*3+y*7)%26),3,4);}
+  }
+  cx.textAlign='center';cx.textBaseline='middle';
+  // 物件
+  for(const k in OBJ){const o=OBJ[k];if(k==='sand'&&S.fx.sand)continue;const px=o.x*TS-camX,py=o.y*TS-camY;cx.globalAlpha=1;cx.fillStyle='#000';cx.font='24px '+EMOJI_FONT;cx.fillText(o.e,px+16,py+17);}
+  // 人物
+  for(const k in NPC){const n=NPC[k];if(n.hidden&&!S.rev.has(n.x+','+n.y))continue;const px=n.x*TS-camX,py=n.y*TS-camY;
+    cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(px+16,py+28,10,4,0,0,7);cx.fill();
+    cx.globalAlpha=1;cx.fillStyle='#000';cx.font='26px '+EMOJI_FONT;cx.fillText(n.e,px+16,py+15);
+    cx.font='bold 11px sans-serif';const nm=n.name;const w=cx.measureText(nm).width+8;cx.fillStyle='rgba(255,250,240,.9)';cx.fillRect(px+16-w/2,py-10,w,14);cx.fillStyle='#4a3b2a';cx.fillText(nm,px+16,py-3);
+    if(!S.talked[k]&&k!=='boss'&&k!=='feng'){cx.fillStyle='#e8551f';cx.font='bold 14px sans-serif';cx.fillText('💬',px+28,py+2);}
+  }
+  // 小車（跟在後面）
+  const tr=S.trail[0];if(tr&&!(tr.x===S.x&&tr.y===S.y)){const px=tr.x*TS-camX,py=tr.y*TS-camY;drawCar(px+16,py+18,0.8);}
+  // 玩家
+  const px=S.x*TS-camX,py=S.y*TS-camY;
+  cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(px+16,py+28,10,4,0,0,7);cx.fill();
+  cx.globalAlpha=1;cx.fillStyle='#000';cx.font='26px '+EMOJI_FONT;cx.fillText('🧑‍🔧',px+16,py+15);
+}
+function drawCar(x,y,s){
+  cx.save();cx.translate(x,y);cx.scale(s,s);
+  cx.fillStyle=S.fx.paint?'#d33b2c':'#c49a5c';cx.fillRect(-13,-7,26,12);
+  cx.fillStyle='#6d4c2b';cx.fillRect(S.fx.weight?2:-11,-11,9,6);
+  if(S.fx.wings){cx.fillStyle='#e9e2d0';cx.fillRect(-20,-3,7,4);cx.fillRect(13,-3,7,4);}
+  cx.fillStyle='#222';[[-11,7],[9,7],[-11,-8],[9,-8]].forEach(([a,b])=>{cx.beginPath();cx.arc(a,b,3.5,0,7);cx.fill();});
+  if(S.fx.sand){cx.fillStyle='#d8c08a';cx.fillRect(S.fx.sand==='back'?6:-12,-4,6,6);}
+  cx.restore();
+}
+
+// ===== HUD =====
+function hud(){
+  const c=document.getElementById('clock');c.textContent='🕐 '+timeStr(S.t)+'（三點截止）';c.classList.toggle('late',S.t>=100);
+  const done=Object.keys(S.fx).filter(k=>S.fx[k]).length;
+  document.getElementById('carChip').innerHTML='🛒 改了 '+done+' 處';
+  document.getElementById('bookN').textContent=Object.keys(S.heard).length;
+  const tl=[];if(S.tools.wrench)tl.push('🔧扳手');if(S.tools.rope)tl.push('🧵繩子');
+  const tc=document.getElementById('toolChip');tc.style.display=tl.length?'block':'none';tc.textContent=tl.join(' ');
+}
+let toastT=null;
+function toast(msg,ms){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',ms||2600);}
+
+// ===== 對話 =====
+const dlg=document.getElementById('dlg'),dName=document.getElementById('dlgName'),dText=document.getElementById('dlgText'),dOpts=document.getElementById('opts'),dNext=document.getElementById('dlgNext');
+let dlgResolve=null;const AUTO={on:false,q:[]};
+function placeDlg(){const py=S.y*TS-(S.y*TS+TS/2-VH/2);dlg.classList.toggle('top',py>VH*0.55);}
+function say(name,text,inner){
+  return new Promise(res=>{placeDlg();dlg.style.display='block';dlg.classList.toggle('inner',!!inner);dName.textContent=inner?'（你心裡）':name;dText.textContent=text;dOpts.innerHTML='';dNext.style.display='block';
+    if(AUTO.on){LOG.push((inner?'心裡':name)+'：'+text);setTimeout(()=>{dlg.style.display='none';res();},0);return;}
+    dlgResolve=()=>{dlgResolve=null;dlg.style.display='none';res();};});
+}
+const think=t=>say('',t,true);
+function choose(opts,prompt){
+  return new Promise(res=>{placeDlg();dlg.style.display='block';dlg.classList.remove('inner');dName.textContent=prompt?'':'你';dText.textContent=prompt||'你要怎麼回？';dNext.style.display='none';dOpts.innerHTML='';
+    if(AUTO.on){const i=AUTO.q.length?AUTO.q.shift():0;LOG.push('選：'+opts[i]);setTimeout(()=>{dlg.style.display='none';res(i);},0);return;}
+    opts.forEach((o,i)=>{const b=document.createElement('button');b.innerHTML=o;b.onclick=e=>{e.stopPropagation();dlg.style.display='none';res(i);};dOpts.appendChild(b);});});
+}
+dlg.addEventListener('click',()=>{if(dlgResolve)dlgResolve();});
+const LOG=[];
+
+// ===== 移動與隱藏小路 =====
+function walkable(x,y){if(x<0||y<0||x>=W||y>=H)return false;const k=x+','+y;
+  for(const n in NPC){const p=NPC[n];if(p.x===x&&p.y===y)return false;}
+  if(HG[k])return S.rev.has(k);
+  if(SOLID.has(M[y][x]))return false;
+  for(const o in OBJ){const p=OBJ[o];if(o==='sand'&&S.fx.sand)continue;if(p.x===x&&p.y===y)return false;}
+  return true;}
+function revealAround(){
+  let newly=false;
+  for(let pass=0;pass<2;pass++)
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const x=S.x+dx,y=S.y+dy,k=x+','+y;if(!HG[k]||S.rev.has(k))continue;
+    const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[x+a,y+b]);
+    const ok=nb.some(([a,b])=>{const kk=a+','+b;if(HG[kk])return S.rev.has(kk)||(a===S.x&&b===S.y);return !SOLID.has(M[b]?.[a]??'T')&&(dx===0||dy===0);});
+    if(ok){S.rev.add(k);newly=true;const g=HG[k];if(!S.revGroups.has(g)){S.revGroups.add(g);toast('咦？這裡有路！');}}
+  }
+  return newly;
+}
+function move(dx,dy){
+  if(S.busy||S.ended)return;
+  S.dir=dx>0?'right':dx<0?'left':dy>0?'down':'up';
+  const nx=S.x+dx,ny=S.y+dy;if(!walkable(nx,ny)){draw();return;}
+  S.trail.unshift({x:S.x,y:S.y});S.trail.length=3;
+  S.x=nx;S.y=ny;S.steps++;S.t+=STEP_MIN;revealAround();hud();draw();
+  const ev=HEV[nx+','+ny];if(ev)hiddenEvent(ev);
+  checkTime();
+}
+function addTime(m){S.t+=m;hud();}
+function checkTime(){if(S.t>=END_MIN&&!S.ended&&!S.registered){S.t=END_MIN;hud();endGame('B');return true;}return false;}
+
+// ===== 互動 =====
+function facing(){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[S.dir];return [S.x+d[0],S.y+d[1]];}
+function findAdj(){
+  const [fx,fy]=facing();const cands=[];
+  for(const k in NPC){const n=NPC[k];if(n.hidden&&!S.rev.has(n.x+','+n.y))continue;const d=Math.abs(n.x-S.x)+Math.abs(n.y-S.y);if(d===1)cands.push({t:'npc',k,f:n.x===fx&&n.y===fy});}
+  for(const k in OBJ){const o=OBJ[k];if(k==='sand'&&S.fx.sand)continue;const d=Math.abs(o.x-S.x)+Math.abs(o.y-S.y);if(d===1)cands.push({t:'obj',k,f:o.x===fx&&o.y===fy});}
+  cands.sort((a,b)=>b.f-a.f);return cands[0];
+}
+async function interact(){
+  if(S.busy||S.ended)return;const c=findAdj();if(!c){toast('旁邊沒有可以查看的東西');return;}
+  S.busy=true;try{
+    if(c.t==='npc')await TALK[c.k]();else await USE[c.k]();
+  }finally{S.busy=false;}hud();draw();
+  if(!S.ended)checkTime();
+}
+
+// 一句話的完整流程：聽 → 心裡 → 回應 → 記進意見本
+async function feedback(npc,ids,opt){
+  // opt: {inner, ask:[問句], askReply, thanks, push:[頂回去句], pushReply}
+  addTime(1);
+  for(const id of ids){S.heard[id]={how:null,asked:false,pushed:false,order:Object.keys(S.heard).length};}
+  if(opt.inner)await think(opt.inner);
+  const r=await choose(['🔍 「'+opt.ask+'」','🙂 「'+opt.thanks+'」','😤 「'+opt.push+'」']);
+  if(r===0){S.st.ask++;await say(NPC[npc].name,opt.askReply);ids.forEach(id=>{if(ITEMS[id].detail)S.heard[id].asked=true;});if(opt.afterAsk)await opt.afterAsk();}
+  else if(r===1){S.st.thanks++;if(opt.thanksReply)await say(NPC[npc].name,opt.thanksReply);}
+  else{S.st.push++;ids.forEach(id=>S.heard[id].pushed=true);await say(NPC[npc].name,opt.pushReply);}
+  S.talked[npc]=r===0?'ask':r===1?'thanks':'push';
+  for(const id of ids)if(!ITEMS[id].rule)await classify(id);
+}
+async function classify(id){
+  const it=ITEMS[id],h=S.heard[id];
+  const text=h.asked&&it.detail?('「'+it.line+'」\n追問後：「'+it.detail+'」'):'「'+it.line+'」';
+  const r=await choose(['🛠️ 要照著改','🔎 先查查看','✋ 不採用'],'把'+it.who+'這句記進意見本：\n'+text);
+  h.how=['fix','check','no'][r];
+  if(h.how==='fix'&&(!it.fix||(it.needDetail&&!h.asked))){await think(it.fix?'可是……要改哪裡？他只說了「跑最後」。':'可是……這句話沒說要改什麼耶。');}
+  else if(h.how==='fix'){toast('工作檯多了一個可以改的地方');}
+  hud();
+}
+function fixUnlocked(f){for(const id in S.heard){const it=ITEMS[id],h=S.heard[id];if(it.fix===f&&h.how==='fix'&&(!it.needDetail||h.asked))return true;}return S.ev.has(f);}
+
+const TALK={
+  async ama(){
+    if(!S.talked.ama){await say('外婆','哇，我孫做的車最漂亮了！一定第一名！');
+      await feedback('ama',['i1'],{inner:'（被誇好開心。不過……一定第一名？她又沒看過別人的車。）',ask:'阿嬤，你覺得哪裡最好？',askReply:'阿嬤哪看得懂車，我是看你很認真。你去問修車行的阿伯，他修了四十年腳踏車。',thanks:'謝謝阿嬤！',thanksReply:'去吧去吧，要改什麼就來工作檯。',push:'阿嬤你又沒看過比賽。',pushReply:'好好好，阿嬤不懂啦。'});return;}
+    await say('外婆','工作檯在阿嬤旁邊，要改什麼就來這裡改。沙袋在門口，要用自己拿。');
+  },
+  async jie(){
+    const h=S.heard.i2;
+    if(!h){await say('阿傑','哈！你這台跟紙箱一樣，一定跑最後。');
+      await feedback('jie',['i2'],{inner:'（耳朵一下子熱起來了。）',ask:'……你為什麼這樣覺得？',askReply:'你剛剛推過來的時候，一直往左邊歪啊，我看了都想笑。',thanks:'喔。',thanksReply:'哼。',push:'你的車也沒多好！',pushReply:'哼，隨便你。'});return;}
+    if(!h.asked){
+      if(h.pushed){const r=await choose(['「剛剛我不該那樣講。你說跑最後，是看到哪裡？」','（算了，走開）']);
+        if(r===0){S.st.repair++;S.st.reask++;await say('阿傑','……好啦。你推過來的時候一直往左歪。我沒亂講。');h.asked=true;await classify('i2');}else await say('阿傑','幹嘛？');return;}
+      const r=await choose(['「剛剛你說跑最後，是看到哪裡？」','（算了）']);
+      if(r===0){S.st.reask++;await say('阿傑','你推過來的時候一直往左邊歪啊，你自己沒發現喔？');h.asked=true;await classify('i2');}else await say('阿傑','幹嘛？');return;}
+    await say('阿傑','三點見。我不會讓你的。');
+  },
+  async ayi(){
+    if(!S.heard.i9){await say('路過的阿姨','嘖，這台車看起來怪怪的。');
+      await feedback('ayi',['i9'],{inner:'（怪怪的？哪裡怪？）',ask:'哪裡怪怪的？',askReply:'我也說不上來，就……怪怪的。',thanks:'喔，好。',thanksReply:'加油喔。',push:'你又不懂車。',pushReply:'好啦，我隨便說說。'});return;}
+    await say('路過的阿姨','我要去買醬油了。');
+  },
+  async dou(){
+    if(!S.heard.i7){await say('小豆','哇！是賽車！加翅膀！加翅膀會飛起來！');
+      await feedback('dou',['i7'],{inner:'（翅膀……好像很帥？）',ask:'翅膀為什麼會讓它比較快？',askReply:'因為很帥啊！',thanks:'謝謝你的點子！',thanksReply:'嘿嘿！',push:'翅膀很幼稚耶。',pushReply:'……喔。'});return;}
+    await say('小豆','我長大也要做一台！');
+  },
+  async bo(){
+    if(!S.heard.i3){await say('修車行阿伯','（蹲下來看了三秒）輪軸歪了，你蹲下來看左前輪。還有，加一包沙會跑比較快。扳手借你，用完拿來還。');
+      S.tools.wrench=true;toast('拿到 🔧 扳手');hud();
+      await feedback('bo',['i3','i4'],{inner:'（他講話好直接，有點兇……）',ask:'沙要放在哪裡？',askReply:'放車尾。放車頭的話，下坡會栽頭。',thanks:'好，謝謝阿伯。',thanksReply:'嗯。',push:'我爸說輪子沒問題啦。',pushReply:'那你自己蹲下來看就知道。扳手還是借你。'});return;}
+    if(!S.heard.i4.asked){const r=await choose(['「阿伯，剛剛說的沙，要放哪裡？」','（沒事）']);if(r===0){S.st.reask++;await say('修車行阿伯','放車尾。放車頭，下坡會栽頭。');S.heard.i4.asked=true;}return;}
+    await say('修車行阿伯','改好了再推來給我看。');
+  },
+  async qing(){
+    if(!S.heard.i5){await say('小晴','你的車頭太重了，下坡會點頭，我去年就這樣。還有，漆成紅色比較快！');
+      await feedback('qing',['i5','i6'],{inner:'（她是去年冠軍耶。她說的都要聽嗎？）',ask:'紅色為什麼比較快？',askReply:'哈哈，那是我自己喜歡紅色啦。車頭那個是真的。',thanks:'謝謝！',thanksReply:'試跑坡就在後面，可以先跑一次看看。',push:'你只是怕我贏你吧。',pushReply:'隨便你，我說的是真的。'});return;}
+    if(!S.heard.i6.asked){const r=await choose(['「剛剛說紅色比較快，為什麼？」','（沒事）']);if(r===0){S.st.reask++;await say('小晴','那是我自己喜歡紅色啦，哈哈。');S.heard.i6.asked=true;}return;}
+    await say('小晴','試跑坡就在我後面，跑一次就知道車子會怎樣。');
+  },
+  async mei(){
+    if(!S.heard.i8){await say('阿美','欸，你的煞車繩鬆鬆的。');
+      await feedback('mei',['i8'],{inner:'（她也要比賽……會不會是故意騙我的？）',ask:'你怎麼看出來的？',askReply:'剛剛看你拉了一下，繩子都垂下來，拉到底也碰不到輪子。不信你拉拉看。',thanks:'喔，謝謝。',thanksReply:'不客氣。',push:'你是不是想害我？',pushReply:'蛤？我只是看到而已。'});return;}
+    await say('阿美','雜貨店有賣繩子喔。');
+  },
+  async boss(){
+    if(!S.tools.rope){await say('雜貨店老闆娘','要做小車喔？繩子拿去，這捆算阿姨請你。');S.tools.rope=true;toast('拿到 🧵 繩子');addTime(1);hud();return;}
+    await say('雜貨店老闆娘','比賽我會去看喔！');
+  },
+  async lin(){
+    if(!S.heard.i10){await say('林叔','要報到喔？先說規則：上場前要做煞車檢查，從檢查坡放下來，要停在白線前面。三點整開賽。');
+      await feedback('lin',['i10'],{inner:'（規則跟意見不一樣，這個一定要照做。）',ask:'比賽的路長怎樣？',askReply:'直直下去，第二個彎往右。外側堆了稻草，往左偏的車會衝進去。',thanks:'知道了。',thanksReply:'準備好再來找我。',push:'規則好麻煩。',pushReply:'規則就是規則。'});S.heard.i10.how='rule';}
+    const r=await choose(['🏁 我準備好了，報到！','還沒，我再弄一下'],'現在 '+timeStr(S.t)+'。要報到嗎？報到後就不能再改車了。');
+    if(r===1)return;
+    await brakeCheck();
+  },
+  async feng(){
+    if(S.disc.has('afeng')){await say('阿峰哥','去比賽吧。聽到不好聽的話，先問一句「哪裡？」。');return;}
+    await say('阿峰哥','咦，有人找到這裡？我在這裡削甘蔗吃，順便躲比賽。');
+    await say('阿峰哥','去年有個大叔跟我說「你的輪子會掉」。我以為他在笑我做得爛，頭也沒回就走了。');
+    await say('阿峰哥','結果第二個彎，左後輪真的飛出去。後來我才想到，他說的是輪子，不是說我。');
+    S.disc.add('afeng');addTime(2);
+    await showCard('📖 小知識：意見有時讓人變好，有時沒有',
+      '<p>以色列希伯來大學的 Avraham Kluger 和美國羅格斯大學的 Angelo DeNisi，在 1996 年整理了 131 篇研究、607 個結果（發表在 <i>Psychological Bulletin</i> 第 119 卷）。</p><p>平均來說，別人給的意見會讓表現變好。可是有超過三分之一的情況，表現反而變差。</p><p>他們的推論是：意見讓人把注意力放在「這件事怎麼做」時，比較有幫助；注意力一跑到「我是不是很差」，效果就下降。</p><p class="small">所以聽到一句刺耳的話，可以先問：他說的是車，還是說我？</p>');
+  }
+};
+
+const USE={
+  async bench(){await openBench();},
+  async sand(){await say('','門口的沙袋。要加沙，到工作檯選。');},
+  async slope(){
+    const r=await choose(['🚩 推上去試跑一次（6 分鐘）','先不要'],'試跑坡：從上面放下來，看車子怎麼跑。');
+    if(r===1)return;
+    S.st.tests++;addTime(6);
+    const res=symptoms();
+    await showAnim('test',res);
+    res.forEach(s=>{if(s.ev)S.ev.add(s.ev);});
+    if(res.some(s=>s.ev))toast('試跑看到的問題，工作檯可以改了');
+  },
+  async tent(){await TALK.lin();}
+};
+function symptoms(){
+  const out=[];
+  if(!S.fx.axle)out.push({t:'一放手，車子就往左偏，到坡底偏了快一公尺。',ev:'axle'});
+  if(!S.fx.weight||S.fx.sand==='front')out.push({t:'下坡時車頭往下點，抖了兩下。',ev:S.fx.sand==='front'&&S.fx.weight?'sandpos':'weight'});
+  if(!S.fx.brake)out.push({t:'拉了煞車，過了白線還停不下來。',ev:'brake'});
+  if(S.fx.paint||S.fx.wings)out.push({t:'顏色和翅膀，跑起來看不出差別。'});
+  if(!out.length)out.push({t:'直直下去，在白線前停住了！'});
+  return out;
+}
+
+// ===== 工作檯 =====
+function openBench(){
+  return new Promise(res=>{
+    const render=()=>{
+      let h='<h2>🧰 工作檯</h2><p class="small">現在 '+timeStr(S.t)+'。只會出現你決定「要改」的，或試跑時看到的問題。</p>';
+      const list=['axle','weight','sand','brake','paint','wings'].filter(f=>fixUnlocked(f)||(f==='sand'&&S.ev.has('sandpos')));
+      if(!list.length)h+='<p>目前還沒有決定要改的地方。去聽聽大家怎麼說，或先去試跑坡跑一次。</p>';
+      list.forEach(f=>{const F=FIX[f];let st='',btn='';
+        if(f==='sand'){
+          if(S.fx.sand)st='<span class="done">✔ 沙放在'+(S.fx.sand==='back'?'車尾':'車頭')+'</span>';
+          const hint=S.heard.i4&&S.heard.i4.asked?'（阿伯說：放車尾）':'';
+          btn='<button class="btn" data-f="sand:front">放車頭</button> <button class="btn" data-f="sand:back">放車尾</button>';
+          h+='<div class="wb-item"><div><b>'+F.name+'</b>（'+F.min+' 分鐘）'+hint+'<br>'+st+'</div><div>'+btn+'</div></div>';return;}
+        if(S.fx[f])st='<span class="done">✔ 改好了</span>';
+        else if(F.tool&&!S.tools[F.tool])st='<span class="small">需要'+F.toolName+'</span>';
+        else btn='<button class="btn" data-f="'+f+'">動手改</button>';
+        h+='<div class="wb-item"><div><b>'+F.name+'</b>（'+F.min+' 分鐘）<br>'+st+'</div><div>'+btn+'</div></div>';});
+      h+='<div class="row"><button class="btn" id="wbClose">離開工作檯</button></div>';
+      openModal(h);
+      document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{doFix(b.dataset.f);render();});
+      document.getElementById('wbClose').onclick=()=>{closeModal();res();};
+      if(AUTO.on){const plan=AUTO.bench||[];AUTO.bench=[];plan.forEach(f=>doFix(f));closeModal();res();}
+    };render();});
+}
+function doFix(f){
+  if(f.startsWith('sand:')){const pos=f.split(':')[1];if(S.fx.sand===pos)return;if(!S.fx.sand)addTime(FIX.sand.min);else addTime(2);S.fx.sand=pos;hud();draw();return;}
+  if(!fixUnlocked(f)||S.fx[f])return;const F=FIX[f];if(F.tool&&!S.tools[F.tool])return;
+  S.fx[f]=true;addTime(F.min);hud();draw();
+}
+
+// ===== 意見本 =====
+const HOW={fix:['要改','p-fix'],check:['先查查','p-chk'],no:['不採用','p-no'],rule:['規則','p-ev']};
+function evTag(id){const f=ITEMS[id].fix;if(f&&S.ev.has(f))return ' <span class="pill p-ev">試跑看到了</span>';if(f==='sand'&&S.ev.has('sandpos'))return ' <span class="pill p-ev">試跑：車頭還是會點</span>';if((f==='paint'||f==='wings')&&S.st.tests&&S.fx[f])return ' <span class="pill p-no">試跑看不出差別</span>';return '';}
+function openBook(){
+  if(S.busy&&!document.getElementById('modal').classList.contains('on'))return;
+  const render=()=>{
+    const ids=Object.keys(S.heard).sort((a,b)=>S.heard[a].order-S.heard[b].order);
+    let h='<h2>📒 意見本</h2><p class="small">按右邊的按鈕可以改變你的決定。</p>';
+    if(!ids.length)h+='<p>還沒有人說過什麼。</p>';
+    h+='<table><tr><th>誰</th><th>他說</th><th>你的決定</th></tr>';
+    ids.forEach(id=>{const it=ITEMS[id],hh=S.heard[id];const how=HOW[hh.how]||['—',''];
+      let said='「'+it.line+'」'+(hh.asked&&it.detail?'<br><span class="small">追問後：「'+it.detail+'」</span>':'');
+      let ctl=it.rule?'<span class="pill p-ev">規則</span>':'<span class="pill '+how[1]+'">'+how[0]+'</span>'+evTag(id)+'<br>'+['fix','check','no'].map(k=>'<button class="btn" style="padding:3px 7px;font-size:12px;margin:2px" data-id="'+id+'" data-h="'+k+'">'+HOW[k][0]+'</button>').join('');
+      h+='<tr><td>'+it.who+'</td><td>'+said+'</td><td>'+ctl+'</td></tr>';});
+    h+='</table><div class="row"><button class="btn" id="bkClose">關上</button></div>';
+    openModal(h);
+    document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{S.heard[b.dataset.id].how=b.dataset.h;hud();render();});
+    document.getElementById('bkClose').onclick=()=>closeModal();
+  };render();
+}
+document.getElementById('btnBook').onclick=()=>{if(!S.busy&&!S.ended)openBook();};
+
+// ===== 視窗 =====
+const modal=document.getElementById('modal'),mCard=document.getElementById('modalCard');
+function openModal(h){mCard.innerHTML=h;modal.classList.add('on');mCard.scrollTop=0;}
+function closeModal(){modal.classList.remove('on');}
+function showCard(title,body){return new Promise(res=>{openModal('<h2>'+title+'</h2>'+body+'<div class="row"><button class="btn" id="cdOk">收進口袋</button></div>');document.getElementById('cdOk').onclick=()=>{closeModal();res();};if(AUTO.on){closeModal();res();}});}
+
+// ===== 試跑／檢查／比賽動畫 =====
+function showAnim(kind,data){
+  return new Promise(res=>{
+    const title={test:'🚩 試跑',check:'🧪 煞車檢查',race:'🏁 正式比賽'}[kind];
+    openModal('<h2>'+title+'</h2><canvas class="anim" id="anim" width="520" height="300"></canvas><div id="animTxt"></div><div class="row"><button class="btn" id="anOk" style="display:none">好</button></div>');
+    const c=document.getElementById('anim'),g=c.getContext('2d');
+    const drift=S.fx.axle?0:1,nose=(!S.fx.weight||S.fx.sand==='front'),brakeOk=S.fx.brake;
+    let f=0;const N=kind==='race'?150:110;
+    const crash=kind==='race'&&drift;
+    function path(p){ // p 0..1，回傳 x,y（車往下開；車的左手邊＝畫面右邊）
+      if(kind!=='race'){const y=30+p*230;const x=260+drift*p*p*120;return [x,y];}
+      if(p<.4)return [410+(drift?p*40:0),20+p/.4*140];
+      if(crash){const q=(p-.4)/.6;return [426+q*50,160+q*70];}
+      if(p<.8){const a=(p-.4)/.4*Math.PI/2;return [410-150*(1-Math.cos(a)),160+100*Math.sin(a)];}
+      const q=(p-.8)/.2;return [260-q*220,260];
+    }
+    function bg(){
+      g.fillStyle='#cfe7b0';g.fillRect(0,0,520,300);g.fillStyle='#8a7a66';g.font='14px sans-serif';
+      if(kind!=='race'){g.fillStyle='#d9c39a';g.fillRect(200,10,120,280);g.fillStyle='#fff';g.fillRect(200,262,120,4);g.fillStyle='#8a7a66';g.fillText('白線',150,268);}
+      else{g.strokeStyle='#d9c39a';g.lineWidth=56;g.beginPath();g.moveTo(410,0);g.lineTo(410,160);g.ellipse(260,160,150,100,0,0,Math.PI/2);g.lineTo(20,260);g.stroke();
+        g.fillStyle='#e6c36a';for(let i=0;i<6;i++){g.fillRect(452+i*5,150+i*16,18,14);}g.fillStyle='#6b5d4d';g.fillText('稻草堆',455,135);
+        g.fillStyle='#fff';g.fillRect(40,232,4,56);g.fillStyle='#6b5d4d';g.fillText('終點',30,226);g.fillText('起點',380,16);}
+    }
+    function step(){
+      bg();const p=Math.min(1,f/N);let [x,y]=path(p);
+      if(nose&&p>.3&&p<.6)y+=Math.sin(f)*3;
+      if(kind!=='race'&&!brakeOk&&p>.9)y+=(p-.9)*200;
+      if(kind!=='race'&&brakeOk)y=Math.min(y,250);
+      g.save();g.translate(x,y);g.fillStyle=S.fx.paint?'#d33b2c':'#c49a5c';g.fillRect(-12,-8,24,16);g.fillStyle='#222';[[-12,-8],[12,-8],[-12,8],[12,8]].forEach(([a,b])=>{g.beginPath();g.arc(a,b,4,0,7);g.fill();});g.restore();
+      f++;if(f<=N&&!AUTO.on)requestAnimationFrame(step);else done();
+    }
+    function done(){
+      const t=document.getElementById('animTxt');
+      if(kind==='test')t.innerHTML='<p><b>你看到：</b></p>'+data.map(s=>'<p>・'+s.t+'</p>').join('');
+      else t.innerHTML=data;
+      const b=document.getElementById('anOk');b.style.display='inline-block';b.onclick=()=>{closeModal();res();};
+      if(AUTO.on){closeModal();res();}
+    }
+    if(AUTO.on){f=N;step();}else step();
+  });
+}
+async function brakeCheck(){
+  addTime(3);
+  if(!S.fx.brake){
+    S.checkFail++;S.ev.add('brake');
+    await showAnim('check','<p>拉了煞車，車子滑過白線才停下來。</p><p>林叔：「煞車不行，這樣不能上場。去修好再來，三點前都可以。」</p>');
+    return;
+  }
+  S.registered=true;S.regAt=S.t;
+  await showAnim('check','<p>拉煞車，車子停在白線前面。</p><p>林叔：「好，過了！三點整開賽，去起點等。」</p>');
+  S.t=Math.max(S.t,END_MIN);hud();
+  await race();
+}
+const RIVALS=[['小晴',54.2],['阿傑',56.8],['阿美',58.9],['大頭',61.5],['米粒',63.0]];
+async function race(){
+  let tm=60;if(!S.fx.weight)tm+=6;if(S.fx.sand==='back')tm-=3;if(S.fx.sand==='front')tm+=4;if(S.fx.wings)tm+=3;
+  tm=Math.round(tm*10)/10;
+  if(!S.fx.axle){
+    S.result='C';
+    await showAnim('race','<p>出發！前面直直的，車子一路往左偏。到第二個彎，你用力往右扳，車頭還是「咚」地鑽進稻草堆。</p>');
+    endGame('C');return;
+  }
+  S.raceTime=tm;
+  const all=RIVALS.concat([['你',tm]]).sort((a,b)=>a[1]-b[1]);
+  await showAnim('race','<p>出發！車子直直下去，第二個彎往右轉過去，衝過終點。</p><table><tr><th>順序</th><th>誰</th><th>秒數</th></tr>'+all.map((r,i)=>'<tr'+(r[0]==='你'?' style="background:#fff1c2;font-weight:700"':'')+'><td>'+(i+1)+'</td><td>'+r[0]+'</td><td>'+r[1].toFixed(1)+'</td></tr>').join('')+'</table>');
+  endGame('A');
+}
+
+// ===== 隱藏事件 =====
+async function hiddenEvent(ev){
+  if(S.busy)return;
+  if(ev==='paddy'){if(!S.disc.has('paddy')){S.disc.add('paddy');toast('🌾 田埂小路：從南路直接通到修車行那一邊！',3200);}return;}
+  if(ev==='rope'){if(S.disc.has('rope'))return;S.disc.add('rope');S.busy=true;
+    await say('','柴堆後面的小棚子，牆上掛著一捆舊麻繩。'+(S.tools.rope?'你已經有繩子了，多一捆先帶著。':'剛好可以拿來當煞車繩！'));S.tools.rope=true;S.busy=false;hud();return;}
+  const DEAD={chicks:'母雞帶著一窩小雞，瞪了你一眼。這裡是死路。',scarecrow:'走到底只有一個稻草人，帽子歪了一邊。死路。',shoot:'一根竹筍從土裡冒出頭，前面沒有路了。'};
+  if(DEAD[ev]){if(!S.dead.has(ev)){S.dead.add(ev);toast(DEAD[ev],3000);}return;}
+  if(ev==='deck'){if(S.disc.has('deck'))return;S.disc.add('deck');S.busy=true;addTime(1);
+    await say('','竹林盡頭有一塊大石頭，站上去可以看到整條比賽的坡道。');
+    await say('','直直下去，第二個彎往右。彎道外側（左邊）堆了一排稻草。');
+    await think(S.fx.axle?'（車子已經扳正了，應該能轉過去。）':'（如果車子會往左偏，就會衝進那排稻草……）');
+    S.busy=false;}
+}
+
+// ===== 結局 =====
+function endGame(kind){
+  if(S.ended)return;S.ended=true;S.result=kind;
+  const T={A:['🏁 衝過終點','車子直直下坡，轉過第二個彎，衝過終點線。'],B:['⏰ 報到截止','三點的鐘響了。林叔收起報到表，你的車還停在路邊。'],C:['🌾 稻草堆裡的車','車子在第二個彎鑽進了稻草堆。你爬出來，頭上都是稻草。']}[kind];
+  const ids=Object.keys(S.heard).filter(id=>!ITEMS[id].rule).sort((a,b)=>S.heard[a].order-S.heard[b].order);
+  let h='<h2>'+T[0]+'</h2><p>'+T[1]+'</p>';
+  if(kind==='A')h+='<p>你的秒數：<b>'+S.raceTime.toFixed(1)+' 秒</b>。</p>';
+  if(kind==='C')h+='<p>車子一直往左偏。今天提到這件事的有：'+whoMentioned('axle')+'。</p>';
+  if(kind==='B'&&S.checkFail)h+='<p>你去報到過 '+S.checkFail+' 次，煞車檢查沒過。</p>';
+  h+='<h3>今天聽到的每一句話</h3><table><tr><th>誰</th><th>怎麼說的</th><th>你</th><th>你的決定</th><th>後來知道</th></tr>';
+  ids.forEach(id=>{const it=ITEMS[id],hh=S.heard[id];
+    const you=hh.pushed&&!hh.asked?'頂回去':hh.asked?'追問了':'收下';
+    h+='<tr><td>'+it.who+'</td><td>'+it.tone+'<br><span class="small">「'+it.line+'」</span></td><td>'+you+'</td><td>'+(HOW[hh.how]||['沒決定'])[0]+'</td><td>'+it.truth+'</td></tr>';});
+  if(!ids.length)h+='<tr><td colspan="5">今天沒有跟任何人聊到車。</td></tr>';
+  h+='</table>';
+  const rude=ids.filter(id=>ITEMS[id].tone==='難聽'),nice=ids.filter(id=>ITEMS[id].tone==='好聽');
+  const useful=a=>a.filter(id=>ITEMS[id].truth.startsWith('有用')).length;
+  h+='<p>難聽的話 '+rude.length+' 句，裡面有用的 '+useful(rude)+' 句；好聽的話 '+nice.length+' 句，裡面有用的 '+useful(nice)+' 句。</p>';
+  h+='<p>追問 '+S.st.ask+' 次、回頭再問 '+S.st.reask+' 次、頂回去 '+S.st.push+' 次、試跑 '+S.st.tests+' 次。</p>';
+  h+='<p>🔍 意外發現 '+S.disc.size+'/4、走到的死路 '+S.dead.size+'/3</p>';
+  h+='<h3>👵 外婆說</h3>'+amaWords().map(s=>'<p>'+s+'</p>').join('');
+  h+='<h3>想一想：今天哪一句最難聽進去？</h3><div id="rf" class="row" style="flex-direction:column"></div><div id="rfA"></div>';
+  h+='<div class="row"><button class="btn" id="again">從頭再玩一次</button></div><p class="small" style="text-align:center">本遊戲由Peiching開發，角色與情境均為虛構</p>';
+  openModal(h);
+  const RF=[['很衝的那種（像阿傑）','話很衝的時候，耳朵會先關起來。可以先吸一口氣，問一句「是哪裡？」，再決定要不要理他。'],
+    ['好聽但沒說什麼的（像外婆）','好聽的話讓人開心，但不一定告訴你哪裡要改。開心收下，再去找能說出「哪裡」的人。'],
+    ['兩個人說得不一樣的（像阿伯和小晴）','意見打架的時候，可以自己去試一次。試跑坡看到的，比誰說得大聲更準。'],
+    ['對手說的（像阿美）','怕被騙很正常。不用馬上相信，也不用馬上丟掉，拉拉看繩子就知道了。']];
+  const rf=document.getElementById('rf');RF.forEach((r,i)=>{const b=document.createElement('button');b.className='btn';b.textContent=r[0];b.onclick=()=>{S.reflect=i;document.getElementById('rfA').innerHTML='<p>'+r[1]+'</p>';};rf.appendChild(b);});
+  document.getElementById('again').onclick=()=>restart();
+}
+function whoMentioned(f){const n=[];for(const id in ITEMS){if(ITEMS[id].fix===f&&S.heard[id]&&(!ITEMS[id].needDetail||S.heard[id].asked))n.push(ITEMS[id].who);}if(S.ev.has(f))n.push('試跑坡');if(S.disc.has('deck'))n.push('竹林的大石頭');return n.length?n.join('、'):'沒有人（你沒聽到）';}
+function amaWords(){
+  const w=[];
+  if(S.st.push>0&&S.st.repair>0)w.push('你頂了阿傑一句，後來又回去問他。回頭再問，要不少勇氣吧？');
+  else if(S.st.push>=2)w.push('你今天頂回去 '+S.st.push+' 次。那幾句話裡，有沒有哪一句其實說到了車子？');
+  if(S.st.ask+S.st.reask>=3)w.push('你問了好多次「哪裡？」。問完之後，那些話有沒有變得比較好用？');
+  if(S.st.tests>0)w.push('你推去試跑了 '+S.st.tests+' 次。自己看到的，跟別人說的，哪個比較讓你放心？');
+  else w.push('今天沒去試跑坡。如果有跑一次，你猜會看到什麼？');
+  if(S.fx.paint||S.fx.wings)w.push('紅色、翅膀是你想要的樣子嗎？是的話，那也很好。');
+  return w.slice(0,3);
+}
+function restart(){closeModal();S=newState();hud();revealAround();resize();}
+
+// ===== 控制 =====
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+let lastMove=0;
+window.addEventListener('keydown',e=>{
+  if(document.getElementById('start').classList.contains('on'))return;
+  if(modal.classList.contains('on'))return;
+  if(dlg.style.display==='block'){if((e.key===' '||e.key==='Enter')&&dlgResolve){e.preventDefault();dlgResolve();}return;}
+  if(KEYS[e.key]){e.preventDefault();const n=performance.now();if(n-lastMove<90)return;lastMove=n;move(...KEYS[e.key]);}
+  else if(e.key===' '||e.key==='Enter'){e.preventDefault();interact();}
+});
+let holdT=null;
+function hold(dx,dy){const go=()=>{if(dlg.style.display!=='block'&&!modal.classList.contains('on'))move(dx,dy);};go();clearInterval(holdT);holdT=setInterval(go,160);}
+[['pU',0,-1],['pD',0,1],['pL',-1,0],['pR',1,0]].forEach(([id,dx,dy])=>{const b=document.getElementById(id);
+  b.addEventListener('touchstart',e=>{e.preventDefault();hold(dx,dy);},{passive:false});b.addEventListener('mousedown',e=>{e.preventDefault();hold(dx,dy);});});
+['touchend','touchcancel','mouseup','mouseleave'].forEach(ev=>document.addEventListener(ev,()=>clearInterval(holdT)));
+document.getElementById('act').addEventListener('touchstart',e=>{e.preventDefault();if(dlgResolve)dlgResolve();else interact();},{passive:false});
+document.getElementById('act').addEventListener('click',()=>{if(dlgResolve)dlgResolve();else interact();});
+if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.add('touch');
+document.getElementById('btnStart').onclick=()=>{document.getElementById('start').classList.remove('on');};
+
+// ===== 測試接口 =====
+function bfs(tx,ty){const q=[[S.x,S.y]],prev={},k0=S.x+','+S.y;prev[k0]=null;
+  while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty)break;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(k in prev)continue;if(!planWalk(nx,ny))continue;prev[k]=[x,y];q.push([nx,ny]);}}
+  const path=[];let k=tx+','+ty;if(!(k in prev))return null;while(prev[k]){path.unshift(k.split(',').map(Number));const p=prev[k];k=p[0]+','+p[1];}return path;}
+function walkableIgnoringHidden(x,y){return walkable(x,y);}
+function planWalk(x,y){if(walkable(x,y))return true;const k=x+','+y;if(!HG[k]||!window.__GAME.planHidden)return false;for(const n in NPC){const p=NPC[n];if(p.x===x&&p.y===y)return false;}return true;}
+window.__GAME={
+  get S(){return S;},M,HID,HG,ITEMS,LOG,AUTO,
+  async walkTo(x,y){
+    for(let guard=0;guard<600;guard++){while(S.busy)await new Promise(r=>setTimeout(r,1));if(S.x===x&&S.y===y)return true;if(S.ended)return false;const p=bfs(x,y);if(!p||!p.length)return false;const [nx,ny]=p[0];move(nx-S.x,ny-S.y);await Promise.resolve();}return false;},
+  async talk(k){const n=NPC[k]||OBJ[k];const spots=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[n.x+a,n.y+b]).filter(([a,b])=>walkable(a,b));
+    let ok=false;spots.sort((p,q)=>Math.abs(p[0]-S.x)+Math.abs(p[1]-S.y)-Math.abs(q[0]-S.x)-Math.abs(q[1]-S.y));for(const [a,b] of spots){if(await this.walkTo(a,b)){ok=true;break;}}if(!ok)throw new Error('到不了 '+k);
+    S.dir=n.x>S.x?'right':n.x<S.x?'left':n.y>S.y?'down':'up';while(S.busy)await new Promise(r=>setTimeout(r,1));await interact();while(S.busy)await new Promise(r=>setTimeout(r,1));},
+  setAuto(q,bench){AUTO.on=true;AUTO.q=q||[];AUTO.bench=bench||[];},
+  reset(){restart();},
+  move,interact,timeStr
+};
+hud();revealAround();resize();
+</script>
+</body>
+</html>
