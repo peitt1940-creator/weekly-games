@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>泡泡攤開張前</title>
+<meta name="claude:search" content="給 2～4 人的合作排程遊戲：一台工作台加每人一張角色卡，在嘉年華開門前把科學泡泡攤位擺好。玩家要說出卡上的工作時間與只有自己知道的狀況，在 12 格時間表上分工排程。明亮的時間表格子與表情符號圖示，類似甘特圖的教室桌遊。">
+<style>
+:root{--bg:#fff8ef;--ink:#2c2a33;--soft:#6b6676;--line:#e8dccb;--pri:#ff7a59;--pri2:#e85d3d;--blue:#4c8dff;--green:#2fb67c;--yellow:#ffd257;--card:#fff;--gray:#d9d4cc}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y;-webkit-text-size-adjust:100%}
+button,.chip,.cell,.key,.num{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{max-width:1100px;margin:0 auto;padding:14px 14px 60px}
+h1{font-size:30px;margin:6px 0}
+h2{font-size:21px;margin:8px 0}
+h3{font-size:17px;margin:10px 0 6px}
+p{line-height:1.65;margin:6px 0}
+.small{font-size:13px;color:var(--soft)}
+.box{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.btn{display:inline-block;border:0;border-radius:14px;padding:12px 18px;font-size:17px;font-weight:700;background:var(--pri);color:#fff;cursor:pointer;margin:4px;font-family:inherit}
+.btn:active{transform:translateY(1px);background:var(--pri2)}
+.btn.sec{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.btn.blue{background:var(--blue)}
+.btn.green{background:var(--green)}
+.btn[disabled]{opacity:.4}
+.big{font-size:20px;padding:16px 24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.center{text-align:center}
+.hero{text-align:center;padding:24px 8px}
+.hero .bub{font-size:64px}
+.sign{margin-top:18px;font-size:13px;color:var(--soft)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.timer{font-weight:800;font-size:20px;padding:6px 12px;border-radius:12px;background:#fff;border:2px solid var(--line)}
+.timer.over{background:#ffe1da;border-color:var(--pri);color:var(--pri2)}
+.pool{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:14px;padding:8px 10px;font-size:15px;cursor:pointer;min-width:120px;text-align:left;font-family:inherit;color:var(--ink)}
+.chip b{font-size:16px}
+.chip .s{display:block;font-size:12px;color:var(--soft);margin-top:2px}
+.chip.req{border-color:#ffc2b2}
+.chip.as{background:#eef4ff;border-color:#b8cffd}
+.chip.done{background:#e7f8ef;border-color:#9fe0bf}
+.tag{font-size:11px;border-radius:6px;padding:1px 5px;margin-left:4px;background:#ffe9e2;color:var(--pri2)}
+.tag.b{background:#eef0ff;color:#5560c9}
+.lanes{overflow-x:auto;touch-action:pan-x pan-y;padding-bottom:4px}
+.grid{display:grid;grid-template-columns:118px repeat(12,minmax(44px,1fr));gap:3px;min-width:700px}
+.hd{font-size:12px;color:var(--soft);text-align:center;padding:2px 0}
+.hd.now{color:var(--pri2);font-weight:800}
+.who{font-size:14px;font-weight:700;display:flex;flex-direction:column;justify-content:center;padding:2px 4px;background:#fff;border-radius:10px;border:2px solid var(--line)}
+.who .addr{margin-top:3px;font-size:12px;border:1px dashed #bbb;border-radius:8px;background:#fafafa;padding:2px 4px;cursor:pointer;font-family:inherit}
+.cell{height:52px;border-radius:8px;background:#f3eee6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;line-height:1.1;cursor:default;position:relative;overflow:hidden}
+.cell small{font-size:10px;color:#333;white-space:nowrap}
+.cell.phase{outline:2px solid #ffd2c4}
+.cell.past{opacity:.55}
+.cell.work{background:#cfe2ff}
+.cell.work.st{border-left:4px solid var(--blue)}
+.cell.plan{background:#e3ecff;cursor:pointer}
+.cell.rest,.cell.idle{background:#e3f6ea}
+.cell.wait{background:#fff0c2}
+.cell.away{background:#e6e0f7}
+.cell.tired{background:#ffd9d0}
+.cell.talk{background:#e2e2e2}
+.cell.flash{animation:fl .5s}
+@keyframes fl{0%{transform:scale(.8)}100%{transform:scale(1)}}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--soft);margin-top:6px}
+.legend span i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+.pred{font-weight:700;margin:8px 0}
+.pred.bad{color:var(--pri2)}
+.pred.ok{color:var(--green)}
+.mask{position:fixed;inset:0;background:rgba(30,25,40,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modal{background:#fff;border-radius:18px;padding:18px;max-width:460px;width:100%;max-height:92vh;overflow:auto;touch-action:pan-y}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.key{font-size:24px;font-weight:800;padding:14px 0;border-radius:12px;border:2px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
+.codebox{font-size:40px;font-weight:900;letter-spacing:12px;text-align:center;border:3px solid var(--line);border-radius:14px;padding:6px;margin:8px 0;min-height:64px}
+.msg{min-height:22px;color:var(--pri2);font-weight:700;text-align:center}
+.nums{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.num{font-size:22px;font-weight:800;min-width:110px;padding:14px;border-radius:14px;border:3px solid var(--line);background:#fff;font-family:inherit;color:var(--ink)}
+.num.on{border-color:var(--blue);background:#eef4ff}
+.qrwrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:center}
+.qr{background:#fff;padding:8px;border-radius:12px;border:2px solid var(--line);width:236px;height:236px;display:flex;align-items:center;justify-content:center}
+.qr svg{width:220px;height:220px}
+.url{font-size:13px;word-break:break-all;background:#f6f2ea;padding:6px 8px;border-radius:8px;-webkit-user-select:text;user-select:text}
+.roomno{font-size:44px;font-weight:900;letter-spacing:6px;color:var(--pri2)}
+.task{display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed var(--line);padding:9px 2px;gap:8px}
+.task .c{font-size:28px;font-weight:900;letter-spacing:4px;color:var(--blue);min-width:70px;text-align:right}
+.task .no{font-size:14px;color:var(--soft)}
+.secret{background:#fff4d6;border:2px dashed #f2c14e;border-radius:14px;padding:12px}
+.stars{font-size:22px;line-height:1.9}
+.bar{height:16px;background:var(--blue);border-radius:6px}
+.scroll{touch-action:pan-y}
+ul{padding-left:22px;line-height:1.7}
+@media (max-width:560px){h1{font-size:25px}.chip{min-width:46%}.num{min-width:84px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script>
+// QR 產生器由 loadQR() 從 jsdelivr／unpkg 載入（qrcode-generator 1.4.4，MIT）
+</script>
+<script>
+// ===== 核心規則（工作台與測試共用）=====
+var SLOTS=12, PHASE=4;
+var TASKS=[
+ {id:'desk',n:'搬桌子',e:'🪑',pair:true,deps:[],req:true},
+ {id:'cloth',n:'鋪桌布',e:'🟦',deps:['desk'],req:true},
+ {id:'title',n:'寫標題字',e:'✏️',deps:[],req:true},
+ {id:'poster',n:'畫海報',e:'🖼️',deps:['title'],req:true},
+ {id:'soap',n:'調泡泡水',e:'🧴',deps:[],req:true},
+ {id:'ring',n:'彎泡泡圈',e:'⭕',deps:[],req:true},
+ {id:'test',n:'試吹泡泡',e:'🫧',deps:['soap','ring'],req:true},
+ {id:'quiz',n:'寫闖關題目卡',e:'📝',deps:[],req:true},
+ {id:'setup',n:'擺好攤位',e:'🎪',deps:['cloth','poster','test','quiz'],req:true},
+ {id:'stamp',n:'做集章卡',e:'🎫',deps:[],req:false},
+ {id:'balloon',n:'掛氣球',e:'🎈',deps:['desk'],req:false}
+];
+function T(id){for(var i=0;i<TASKS.length;i++)if(TASKS[i].id===id)return TASKS[i];return null}
+function TI(id){for(var i=0;i<TASKS.length;i++)if(TASKS[i].id===id)return i;return -1}
+// 角色：d＝每件工作要幾格（0＝不會做）；desk 是兩人一起抬，固定 2 格
+var ROLES={
+ fast:{e:'⚡',n:'動作快',d:{desk:2,cloth:1,title:2,poster:4,soap:2,ring:2,test:2,quiz:2,setup:2,stamp:2,balloon:2},tired:3,wish:'free',
+   secret:'你做什麼都滿快的，大家很容易把工作都丟給你。可是你連續做 3 格以後，第 4 格一定要休息，不然會累到停下來。',
+   wishText:'你其實想在 8:45 以前有 1 格空檔，去看看隔壁班的攤位。可是你不好意思自己開口。'},
+ draw:{e:'🎨',n:'會畫畫',d:{desk:2,cloth:2,title:1,poster:3,soap:4,ring:0,test:3,quiz:3,setup:2,stamp:1,balloon:2},wish:'test',
+   secret:'你不會用鉗子，所以沒辦法彎泡泡圈。',wishText:'你很想學怎麼示範吹泡泡（試吹泡泡），就算你做得比較慢。'},
+ hand:{e:'🔧',n:'手很巧',d:{desk:2,cloth:1,title:4,poster:6,soap:2,ring:1,test:1,quiz:3,setup:1,stamp:3,balloon:1},away:[4,5],wish:'quiz',
+   secret:'你是廣播站志工，8:20～8:30 一定要去廣播站，這 2 格不在攤位，手上的工作會停下來。',wishText:'你很想寫一張闖關題目卡，就算你寫字比較慢。'},
+ talk:{e:'🗣️',n:'很會說',d:{desk:2,cloth:2,title:3,poster:4,soap:3,ring:3,test:2,quiz:1,setup:2,stamp:2,balloon:3},wish:'balloon',
+   secret:'你最會想題目，寫闖關題目卡只要 1 格。',wishText:'你很想親手掛氣球，就算你個子小、掛得比較慢。'},
+ drawhand:{e:'🎨',n:'會畫也會做',d:{desk:2,cloth:1,title:1,poster:3,soap:2,ring:2,test:2,quiz:3,setup:1,stamp:1,balloon:0},wish:'test',
+   secret:'氣球太高你搆不到，這次沒辦法掛氣球。',wishText:'你很想學怎麼示範吹泡泡（試吹泡泡）。'}
+};
+var LINEUP={2:['fast','drawhand'],3:['fast','draw','hand'],4:['fast','draw','hand','talk']};
+function tasksFor(n){return TASKS.filter(function(t){return !(n===2&&t.id==='balloon')})}
+function roleOf(n,num){return ROLES[LINEUP[n][num-1]]}
+function slotTime(s){var m=s*5;return '8:'+(m<10?'0':'')+m}
+function endTime(s){if(s>=12)return '9:00';return slotTime(s)}
+// 代碼：第 1 碼＝格數，第 2 碼＝檢查碼（依房間碼、號碼、工作算出）
+function check(room,num,tid,dur){return (room*7+num*13+TI(tid)*31+dur*3+Math.floor(room/7))%10}
+function codeOf(room,n,num,tid){var r=roleOf(n,num);var d=r.d[tid];if(!d)return null;return ''+d+check(room,num,tid,d)}
+function readCode(room,n,num,tid,code){code=String(code||'');if(code.length!==2)return 0;var d=+code[0];var r=roleOf(n,num);if(!d||r.d[tid]!==d)return 0;return check(room,num,tid,d)===+code[1]?d:0}
+
+// 模擬：st 會被改動；actual=true 套用所有隱藏規則，否則只套用已經被發現的規則
+function cur(st,p){var q=st.queues[p];for(var i=0;i<q.length;i++){var it=st.items[q[i]];if(!it.done)return it}return null}
+function depsDone(st,it,s){var t=T(it.t);for(var i=0;i<t.deps.length;i++){var f=st.fin[t.deps[i]];if(f==null||f>s)return false}return true}
+function sim(st,from,to,actual){
+ var cells=[],ev=[];for(var p=0;p<st.n;p++)cells.push([]);
+ for(var s=from;s<to;s++){
+  if(st.talk===s){for(p=0;p<st.n;p++){cells[p].push({k:'talk'});st.consec[p]=0}ev.push({s:s,k:'talk'});continue}
+  var avail=[],handled={},row=[];
+  for(p=0;p<st.n;p++){var r=roleOf(st.n,p+1);var aw=r.away&&r.away.indexOf(s)>=0&&(actual||st.known.away);avail.push(!aw);
+   if(aw){var c=cur(st,p);row[p]={k:'away'};st.consec[p]=0;
+     if(c&&c.t==='rest'){c.done=true;c.fin=s+1}
+     else if(c&&c.prog>0&&!c.done){if(actual){st.flags.interrupt=1;ev.push({s:s,k:'interrupt',p:p,t:c.t})}}
+     if(actual&&!st.known.away){ev.push({s:s,k:'away',p:p})}
+     handled[p]=1}}
+  for(p=0;p<st.n;p++){if(handled[p])continue;
+   var it=cur(st,p);r=roleOf(st.n,p+1);
+   if(!it){row[p]={k:'idle'};st.consec[p]=0;continue}
+   if(it.t==='rest'){it.done=true;it.fin=s+1;row[p]={k:'rest'};st.consec[p]=0;continue}
+   if(!(it.prog>0||depsDone(st,it,s))){row[p]={k:'wait',t:it.t};st.consec[p]=0;continue}
+   var tiredOn=r.tired&&(actual||st.known.tired);
+   if(tiredOn&&st.consec[p]>=r.tired){row[p]={k:'tired',t:it.t};st.consec[p]=0;if(actual){st.flags.tired=1;ev.push({s:s,k:'tired',p:p})}handled[p]=1;continue}
+   var mates=[p];
+   if(T(it.t).pair){var q=it.who[0]===p?it.who[1]:it.who[0];var rq=roleOf(st.n,q+1);
+     var qTired=rq.tired&&(actual||st.known.tired)&&st.consec[q]>=rq.tired;
+     if(!avail[q]||handled[q]||cur(st,q)!==it||qTired){row[p]={k:'wait',t:it.t,pair:1};st.consec[p]=0;continue}
+     mates=[p,q]}
+   it.prog++;var start=it.prog===1;
+   mates.forEach(function(m){row[m]={k:'work',t:it.t,start:start,end:it.prog>=it.dur};st.consec[m]++;handled[m]=1;st.work[m]++});
+   if(it.prog>=it.dur){it.done=true;it.fin=s+1;st.fin[it.t]=s+1;if(actual)ev.push({s:s,k:'done',t:it.t,who:mates})}
+  }
+  for(p=0;p<st.n;p++){cells[p].push(row[p]);
+   if(actual&&row[p].k!=='work'&&row[p].k!=='tired'&&row[p].k!=='wait'&&row[p].k!=='talk'&&s<9)st.free[p]=(st.free[p]||0)+1}
+ }
+ if(actual){if(ev.some(function(e){return e.k==='away'}))st.known.away=1;if(ev.some(function(e){return e.k==='tired'}))st.known.tired=1}
+ return {cells:cells,ev:ev};
+}
+function newState(room,n){return {room:room,n:n,now:0,items:{},queues:Array.from({length:n},function(){return[]}),fin:{},consec:Array(n).fill(0),work:Array(n).fill(0),free:Array(n).fill(0),did:Array.from({length:n},function(){return[]}),known:{},flags:{},talk:-1,uid:1,hist:Array.from({length:n},function(){return[]})}}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function assigned(st,tid){for(var k in st.items){if(st.items[k].t===tid)return st.items[k]}return null}
+function addTask(st,tid,who){var t=T(tid);var u=st.uid++;st.items[u]={u:u,t:tid,who:who,dur:roleOf(st.n,who[0]+1).d[tid],prog:0,done:false};who.forEach(function(p){st.queues[p].push(u)});return u}
+function addRest(st,p){var u=st.uid++;st.items[u]={u:u,t:'rest',who:[p],dur:1,prog:0,done:false};st.queues[p].push(u);return u}
+function removeItem(st,u){var it=st.items[u];if(!it||it.prog>0||it.done)return false;it.who.forEach(function(p){st.queues[p]=st.queues[p].filter(function(x){return x!=u})});delete st.items[u];return true}
+function moveUp(st,p,u){var q=st.queues[p];var i=q.indexOf(+u);if(i<=0)return false;var prev=st.items[q[i-1]];if(prev.done||prev.prog>0)return false;q[i]=q[i-1];q[i-1]=+u;return true}
+function runPhase(st){var to=Math.min(SLOTS,st.now+PHASE);var res=sim(st,st.now,to,true);
+ for(var p=0;p<st.n;p++){st.hist[p]=st.hist[p].concat(res.cells[p]);res.cells[p].forEach(function(c){if(c.k==='work'&&c.start&&st.did[p].indexOf(c.t)<0)st.did[p].push(c.t)})}
+ st.now=to;st.talk=-1;return res}
+function plan(st){var c=clone(st);var res=sim(c,st.now,SLOTS,false);return {cells:res.cells,fin:c.fin,state:c}}
+function wishOK(st,p){var r=roleOf(st.n,p+1);if(r.wish==='free')return (st.free[p]||0)>0;return st.did[p].indexOf(r.wish)>=0}
+function stars(st){var ts=tasksFor(st.n);var req=ts.filter(function(t){return t.req}).every(function(t){return st.fin[t.id]!=null&&st.fin[t.id]<=SLOTS});
+ var bonus=ts.filter(function(t){return !t.req}).every(function(t){return st.fin[t.id]!=null});
+ var wish=true;for(var p=0;p<st.n;p++)if(!wishOK(st,p))wish=false;
+ var care=!st.flags.tired&&!st.flags.interrupt;
+ return {open:req,wish:wish,bonus:bonus,care:care,count:(req?1:0)+(wish?1:0)+(bonus?1:0)+(care?1:0)}}
+if(typeof module!=='undefined')module.exports={TASKS:TASKS,ROLES:ROLES,LINEUP:LINEUP,tasksFor:tasksFor,roleOf:roleOf,codeOf:codeOf,readCode:readCode,newState:newState,addTask:addTask,addRest:addRest,removeItem:removeItem,moveUp:moveUp,runPhase:runPhase,plan:plan,stars:stars,clone:clone,assigned:assigned,T:T,sim:sim};
+
+</script>
+<script>
+// ===== 介面 =====
+var PAGES_URL='https://peitt1940-creator.github.io/weekly-games/bubble-booth/';
+var KEY_B='bb-board',KEY_C='bb-card';
+function $(id){return document.getElementById(id)}
+function ss(k,v){try{if(v===undefined){var x=sessionStorage.getItem(k);return x?JSON.parse(x):null}if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+var B=null; // 工作台狀態
+var UI={screen:'home'};
+var params=new URLSearchParams(location.search);
+function joinURL(room){var base=/github\.io$/.test(location.hostname)?location.origin+location.pathname:PAGES_URL;return base+'?room='+room}
+function loadQR(cb){if(window.qrcode)return cb();var urls=['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
+ (function next(i){if(i>=urls.length)return cb();var s=document.createElement('script');s.src=urls[i];s.onload=function(){cb()};s.onerror=function(){next(i+1)};document.head.appendChild(s)})(0)}
+function qrSVG(text){try{var q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag(5,2)}catch(e){return ''}}
+function qrBlock(room){var u=joinURL(room);var id='qr'+Math.random().toString(36).slice(2,7);
+ setTimeout(function(){loadQR(function(){var el=$(id);if(!el)return;var svg=window.qrcode?qrSVG(u):'';el.innerHTML=svg||'<div class="small center">QR code 產生失敗<br>請改用下面的網址</div>'})},0);
+ return '<div class="qrwrap"><div class="qr" id="'+id+'"><span class="small">QR code 產生中…</span></div><div><div class="small">房間碼</div><div class="roomno">'+room+'</div><div class="small">掃不到的話，打開這個網址：</div><div class="url">'+u+'</div></div></div>'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function modal(html){$('modal').innerHTML=html?'<div class="mask"><div class="modal">'+html+'</div></div>':''}
+function save(){ss(KEY_B,{B:B,UI:{screen:UI.screen}})}
+function roleName(n,num){var r=roleOf(n,num);return num+'號 '+r.e+r.n}
+
+// ---------- 首頁 ----------
+function home(){UI.screen='home';$('app').innerHTML='<div class="hero"><div class="bub">🫧🎪</div><h1>泡泡攤開張前</h1>'+
+ '<p>9:00 嘉年華就要開門了，你們班的「會跳舞的泡泡」攤位還什麼都沒擺。<br>每個人擅長的事不一樣，有些事只有自己知道。來得及嗎？</p>'+
+ '<p class="small">2～4 人一組・約 15 分鐘・一台工作台＋每人一台自己的卡</p>'+
+ '<div style="margin-top:16px"><button class="btn big" onclick="setup()">🖥️ 我是工作台</button><button class="btn big blue" onclick="cardJoin()">📱 我是組員，拿我的卡</button></div>'+
+ '<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div></div>'}
+
+// ---------- 工作台：開房 ----------
+function setup(){UI.screen='setup';UI.n=UI.n||4;UI.timerOn=UI.timerOn!==false;
+ $('app').innerHTML='<h2>🖥️ 工作台：這組有幾個人？</h2><div class="nums">'+[2,3,4].map(function(n){return '<button class="num'+(UI.n===n?' on':'')+'" onclick="UI.n='+n+';setup()">'+n+' 人</button>'}).join('')+'</div>'+
+ '<div class="box"><label style="font-size:17px"><input type="checkbox" '+(UI.timerOn?'checked':'')+' onchange="UI.timerOn=this.checked"> 討論要計時（第 1 段 4 分鐘，之後每段 3 分鐘）</label><p class="small">計時是遊戲的一部分：討論超過時間，嘉年華的時間也會被用掉一格。給三年級或第一次玩的組，可以先關掉。</p></div>'+
+ '<button class="btn big" onclick="makeRoom()">建立房間</button> <button class="btn sec" onclick="home()">回首頁</button>'}
+function makeRoom(){var room=(100+Math.floor(Math.random()*900))*10+UI.n;B=newState(room,UI.n);B.timerOn=UI.timerOn;lobby()}
+function lobby(){UI.screen='lobby';save();
+ $('app').innerHTML='<h2>📷 請每個人掃描加入</h2><div class="box">'+qrBlock(B.room)+'</div>'+
+ '<div class="box"><p>1. 用自己的平板或手機掃描 QR code（或打開網址、輸入房間碼）。</p><p>2. 選自己的號碼：這組有 '+B.n+' 個人，就是 1～'+B.n+' 號，一人一個，不要重複。</p><p>3. 你的卡只有你看得到。上面寫著你做每件事要多久，還有一些只有你知道的事。</p></div>'+
+ '<button class="btn big" onclick="story()">大家都拿到卡了，開始</button>'}
+function story(){UI.screen='story';save();
+ $('app').innerHTML='<div class="scroll"><h2>🎪 今天的任務</h2><div class="box">'+
+ '<p>嘉年華 <b>9:00</b> 開門。現在 8:00，你們要在 9:00 以前把泡泡攤擺好。</p>'+
+ '<p>工作台上把一小時切成 <b>12 格</b>，一格是 5 分鐘。每 20 分鐘算一段，一共三段。</p>'+
+ '<h3>怎麼排工作</h3><ul><li>點一件工作，選誰來做。</li><li>工作台不知道每個人做這件事要多久，要請那個人看自己的卡，<b>唸出代碼</b>才排得進去。</li><li>每個人的工作會照順序一件接一件做。有些工作要等別的做完才能開始（例如海報要等標題字寫好）。</li><li>點格子上排好的工作，可以往前移或拿掉。也可以幫人排「空檔」。</li><li>排好就按「開始做這 20 分鐘」，看看實際發生什麼事。</li></ul>'+
+ (B.timerOn?'<p>⏰ 每一段討論有時間限制，超過了，下一段的第一格大家都還在討論，什麼都沒做。</p>':'')+
+ '<h3>四顆星</h3><div class="stars">⭐ 9:00 準時開張（9 件必做的工作都完成）<br>⭐ 每個人都做到自己想試的事<br>⭐ 加碼佈置也完成（'+(B.n===2?'集章卡':'集章卡、氣球')+'）<br>⭐ 每個人的狀況都有被顧到</div>'+
+ '<p class="small">後面兩顆星的條件藏在大家的卡上。</p></div>'+
+ '<button class="btn big" onclick="startPlan()">開始排第 1 段</button></div>'}
+
+// ---------- 工作台：排工作 ----------
+var tick=null;
+function startPlan(){B.phaseStart=Date.now();plan_()}
+function limit(){return B.now===0?240:180}
+function remain(){return limit()-Math.floor((Date.now()-(B.phaseStart||Date.now()))/1000)}
+function timerHTML(){if(!B.timerOn)return '';var r=remain();var over=r<0;var a=Math.abs(r);return '<span class="timer'+(over?' over':'')+'" id="tm">'+(over?'⏰ 超時 ':'⏳ ')+Math.floor(a/60)+':'+('0'+a%60).slice(-2)+'</span>'}
+function startTick(){clearInterval(tick);if(!B.timerOn)return;tick=setInterval(function(){var el=$('tm');if(!el||UI.screen!=='plan'){return}el.outerHTML=timerHTML()},1000)}
+function plan_(){UI.screen='plan';save();startTick();
+ var pl=plan(B);var ts=tasksFor(B.n);var ph=B.now/PHASE+1;
+ var h='<div class="top"><h2>第 '+ph+' 段：'+slotTime(B.now)+'～'+endTime(B.now+PHASE)+'</h2><div class="row">'+timerHTML()+'<button class="btn sec" onclick="showQR()">📷 加入 QR</button><button class="btn sec" onclick="showGoal()">⭐ 目標</button></div></div>';
+ h+='<div class="box"><h3>工作清單 <span class="small">點一件工作來排</span></h3><div class="pool">';
+ ts.forEach(function(t){var it=assigned(B,t.id);var cls='chip'+(t.req?' req':'')+(B.fin[t.id]!=null&&B.fin[t.id]<=B.now?' done':it?' as':'');
+  var st=B.fin[t.id]!=null&&B.fin[t.id]<=B.now?'✅ '+endTime(B.fin[t.id])+' 完成':it?'排給 '+it.who.map(function(p){return (p+1)+'號'}).join('＋'):'還沒排';
+  var dep=t.deps.length?'要先：'+t.deps.map(function(d){return T(d).n}).join('、'):'';
+  h+='<button class="'+cls+'" onclick="pickTask(\''+t.id+'\')"><b>'+t.e+' '+t.n+'</b>'+(t.req?'<span class="tag">必做</span>':'<span class="tag b">加碼</span>')+(t.pair?'<span class="tag b">要兩人</span>':'')+'<span class="s">'+st+(dep?'・'+dep:'')+'</span></button>'});
+ h+='</div></div>';
+ h+='<div class="box"><h3>時間表 <span class="small">藍色＝排好的工作，點一下可以調整</span></h3><div class="lanes">'+gridHTML(pl.cells,true)+'</div>'+legend()+'</div>';
+ // 預測
+ var missing=ts.filter(function(t){return t.req&&!assigned(B,t.id)});var f=pl.fin.setup;
+ var pr;if(missing.length)pr='<div class="pred bad">❗ 還沒排：'+missing.map(function(t){return t.n}).join('、')+'</div>';
+ else if(f!=null&&f<=SLOTS)pr='<div class="pred ok">照現在的排法：攤位 '+endTime(f)+' 擺好</div>';
+ else pr='<div class="pred bad">❗ 照現在的排法，9:00 前擺不好攤位</div>';
+ if(B.timerOn&&remain()<0)pr+='<div class="pred bad">⏰ 討論超時了，現在按開始，'+slotTime(B.now)+' 這一格大家都在討論</div>';
+ h+=pr+'<button class="btn big green" onclick="go()">▶ 開始做這 20 分鐘</button>';
+ $('app').innerHTML=h}
+function legend(){return '<div class="legend"><span><i style="background:#cfe2ff"></i>做工作</span><span><i style="background:#e3f6ea"></i>空檔</span><span><i style="background:#fff0c2"></i>等別人</span><span><i style="background:#e6e0f7"></i>不在攤位</span><span><i style="background:#ffd9d0"></i>累到停下</span><span><i style="background:#e2e2e2"></i>還在討論</span></div>'}
+function cellHTML(c,s,p,future){var k=c?c.k:'idle';var cls='cell '+k;var inner='';
+ if(k==='work'){var t=T(c.t);inner=t.e+(c.start?'<small>'+t.n+'</small>':'');if(c.start)cls+=' st';if(future){cls+=' plan';}}
+ else if(k==='rest'||k==='idle'){inner=k==='rest'?'☕<small>空檔</small>':''}
+ else if(k==='wait'){inner='⏳<small>等'+(c.pair?'搭檔':'')+'</small>'}
+ else if(k==='away')inner='📢<small>不在</small>';else if(k==='tired')inner='😵<small>累了</small>';else if(k==='talk')inner='💬<small>討論</small>';
+ if(!future)cls+=' past';if(s>=B.now&&s<B.now+PHASE&&future)cls+=' phase';
+ var click=future&&(k==='work'||k==='rest'||k==='wait')?' onclick="cellTap('+p+','+s+')"':'';
+ return '<div class="'+cls+'" id="c'+p+'_'+s+'"'+click+'>'+inner+'</div>'}
+function gridHTML(future,withAdd){var h='<div class="grid"><div></div>';for(var s=0;s<SLOTS;s++)h+='<div class="hd'+(s===B.now?' now':'')+'">'+slotTime(s)+'</div>';
+ for(var p=0;p<B.n;p++){var r=roleOf(B.n,p+1);h+='<div class="who">'+(p+1)+'號 '+r.e+'<span class="small">'+r.n+'</span>'+(withAdd&&B.now<SLOTS?'<button class="addr" onclick="addRestUI('+p+')">＋空檔</button>':'')+'</div>';
+  for(s=0;s<SLOTS;s++){if(s<B.now)h+=cellHTML(B.hist[p][s],s,p,false);else h+=cellHTML(future?future[p][s-B.now]:null,s,p,true)}}
+ return h+'</div>'}
+// 找出某格對應的排程項目
+function itemAt(p,s){var c=clone(B);var cells=[];var owner=null;
+ // 逐格模擬，記下第 s 格 p 正在做的項目
+ for(var x=B.now;x<=s;x++){var before=cur(c,p);var res=sim(c,x,x+1,false);if(x===s){var k=res.cells[p][0].k;if(k==='rest'||k==='work'||k==='wait')owner=before}}
+ return owner}
+function cellTap(p,s){var it=itemAt(p,s);if(!it)return;var name=it.t==='rest'?'☕ 空檔':T(it.t).e+' '+T(it.t).n;var started=it.prog>0;
+ modal('<h3>'+(p+1)+'號的「'+name+'」</h3>'+(started?'<p>這件已經開始做了，不能拿掉或移動。</p>':'<p>要怎麼調整？</p>')+
+ '<div class="row">'+(started?'':'<button class="btn blue" onclick="doUp('+p+','+it.u+')">⬆ 往前移一件</button><button class="btn" onclick="doRemove('+it.u+')">拿掉</button>')+'<button class="btn sec" onclick="modal()">取消</button></div>')}
+function doUp(p,u){if(!moveUp(B,p,u)){modal('<p>已經是第一件了，或前面那件已經開始做。</p><button class="btn sec" onclick="modal()">好</button>');return}modal();plan_()}
+function doRemove(u){removeItem(B,u);modal();plan_()}
+function addRestUI(p){addRest(B,p);plan_()}
+function showGoal(){modal('<h3>⭐ 四顆星</h3><div class="stars">⭐ 9:00 準時開張<br>⭐ 每個人都做到自己想試的事<br>⭐ 加碼佈置也完成<br>⭐ 每個人的狀況都有被顧到</div><p class="small">後兩顆的條件寫在大家的卡上，要說出來工作台才會知道。</p><button class="btn sec" onclick="modal()">關閉</button>')}
+function showQR(){modal('<h3>📷 加入或重新加入</h3>'+qrBlock(B.room)+'<p class="small">換裝置或分頁被關掉的人，掃描後選回原本的號碼就好。</p><button class="btn sec" onclick="modal()">關閉</button>')}
+
+// 排工作：選人＋輸入代碼
+var PK=null;
+function pickTask(id){var t=T(id);var it=assigned(B,id);
+ if(B.fin[id]!=null&&B.fin[id]<=B.now){modal('<h3>'+t.e+' '+t.n+'</h3><p>已經完成了 ✅</p><button class="btn sec" onclick="modal()">好</button>');return}
+ if(it){modal('<h3>'+t.e+' '+t.n+'</h3><p>已經排給 '+it.who.map(function(p){return (p+1)+'號'}).join('＋')+'。'+(it.prog>0?'已經開始做了，不能換人。':'要換人的話，先拿掉再重新排。')+'</p><div class="row">'+(it.prog>0?'':'<button class="btn" onclick="doRemove('+it.u+')">拿掉</button>')+'<button class="btn sec" onclick="modal()">取消</button></div>');return}
+ PK={t:id,who:[],step:0,code:''};pickWho()}
+function pickWho(){var t=T(PK.t);var need=t.pair?2:1;
+ var h='<h3>誰來做「'+t.e+' '+t.n+'」？</h3>'+(t.pair?'<p>這件要兩個人一起，選兩個人。</p>':'')+'<div class="nums">';
+ for(var p=0;p<B.n;p++)h+='<button class="num'+(PK.who.indexOf(p)>=0?' on':'')+'" onclick="toggleWho('+p+')">'+(p+1)+'號 '+roleOf(B.n,p+1).e+'</button>';
+ h+='</div><div class="row"><button class="btn" '+(PK.who.length===need?'':'disabled')+' onclick="PK.step=0;askCode()">下一步：輸入代碼</button><button class="btn sec" onclick="modal()">取消</button></div>';modal(h)}
+function toggleWho(p){var need=T(PK.t).pair?2:1;var i=PK.who.indexOf(p);if(i>=0)PK.who.splice(i,1);else{if(PK.who.length>=need)PK.who.shift();PK.who.push(p)}pickWho()}
+function askCode(msg){var t=T(PK.t);var p=PK.who[PK.step];
+ modal('<h3>請 '+(p+1)+'號看自己的卡</h3><p>在卡上找「'+t.e+' '+t.n+'」，把代碼唸出來，輸入在這裡。卡上寫「不會做」的話，按取消，換人做。</p><div class="codebox">'+(PK.code||'&nbsp;')+'</div><div class="msg">'+(msg||'')+'</div>'+
+ '<div class="keypad">'+[1,2,3,4,5,6,7,8,9].map(function(d){return '<button class="key" onclick="keyIn('+d+')">'+d+'</button>'}).join('')+'<button class="key" onclick="PK.code=\'\';askCode()">清除</button><button class="key" onclick="keyIn(0)">0</button><button class="key" style="background:#e7f8ef" onclick="codeOK()">確定</button></div><div class="row" style="margin-top:10px"><button class="btn sec" onclick="modal()">取消</button></div>')}
+function keyIn(d){if(PK.code.length<2)PK.code+=d;askCode()}
+function codeOK(){var p=PK.who[PK.step];var d=readCode(B.room,B.n,p+1,PK.t,PK.code);PK.code='';
+ if(!d){askCode('代碼不對，請 '+(p+1)+'號再看一次卡片');return}
+ PK.step++;if(PK.step<PK.who.length){askCode('✅ 收到，換下一位');return}
+ addTask(B,PK.t,PK.who.slice());modal();plan_()}
+
+// ---------- 開始做（動畫）----------
+function go(){if(B.timerOn&&remain()<0)B.talk=B.now;clearInterval(tick);
+ var from=B.now;var res=runPhase(B);UI.screen='run';save();
+ var h='<h2>▶ '+slotTime(from)+'～'+endTime(B.now)+' 進行中…</h2><div class="box"><div class="lanes" id="g">'+gridHTMLAnim(from)+'</div>'+legend()+'</div><div id="rep"></div>';$('app').innerHTML=h;
+ var s=from;var timer=setInterval(function(){for(var p=0;p<B.n;p++){var el=$('c'+p+'_'+s);if(el){el.outerHTML=cellHTML(B.hist[p][s],s,p,false).replace('class="cell','class="cell flash')}}s++;if(s>=B.now){clearInterval(timer);setTimeout(function(){report(from,res)},350)}},420)}
+function gridHTMLAnim(from){var h='<div class="grid"><div></div>';for(var s=0;s<SLOTS;s++)h+='<div class="hd">'+slotTime(s)+'</div>';
+ for(var p=0;p<B.n;p++){var r=roleOf(B.n,p+1);h+='<div class="who">'+(p+1)+'號 '+r.e+'<span class="small">'+r.n+'</span></div>';
+  for(s=0;s<SLOTS;s++){if(s<from)h+=cellHTML(B.hist[p][s],s,p,false);else h+='<div class="cell" id="c'+p+'_'+s+'"></div>'}}return h+'</div>'}
+function evText(e){var who=function(p){return (p+1)+'號'};
+ if(e.k==='talk')return '💬 '+slotTime(e.s)+' 討論超過時間，這一格大家都還在討論。';
+ if(e.k==='away')return '📢 '+slotTime(e.s)+' '+who(e.p)+'被叫去廣播站了！'+slotTime(4)+'～'+slotTime(6)+' 不在攤位。';
+ if(e.k==='interrupt')return '⚠️ '+who(e.p)+'手上的「'+T(e.t).n+'」做到一半停下來了。';
+ if(e.k==='tired')return '😵 '+slotTime(e.s)+' '+who(e.p)+'連續做太久，累到停下來休息。';
+ if(e.k==='done')return '✅ '+endTime(e.s+1)+' 「'+T(e.t).e+' '+T(e.t).n+'」完成（'+e.who.map(who).join('＋')+'）';return ''}
+function report(from,res){var seen={};var lines=res.ev.filter(function(e){if(e.k==='interrupt'){var key='i'+e.p+e.t;if(seen[key])return false;seen[key]=1}if(e.k==='away'){if(seen['a'+e.p])return false;seen['a'+e.p]=1}return true}).map(evText);
+ if(!lines.length)lines=['這 20 分鐘沒有完成任何工作。'];
+ var last=B.now>=SLOTS;
+ $('rep').innerHTML='<div class="box"><h3>這 20 分鐘發生了什麼</h3><ul>'+lines.map(function(l){return '<li>'+l+'</li>'}).join('')+'</ul>'+
+ (B.known.away||B.known.tired?'<p class="small">工作台已經知道這些狀況，之後的時間表會自動算進去。</p>':'')+
+ (last?'<button class="btn big" onclick="ending()">9:00 了！看結果</button>':'<button class="btn big" onclick="startPlan()">排第 '+(B.now/PHASE+1)+' 段</button>')+'</div>';save();
+ $('rep').scrollIntoView({behavior:'smooth'})}
+
+// ---------- 結局 ----------
+function ending(){UI.screen='end';save();var st=stars(B);var ts=tasksFor(B.n);
+ var head=st.open?(st.count===4?'🎉 9:00 準時開張，四顆星全拿！':'🎪 9:00 準時開張了！'):'😅 9:00 了，攤位還沒擺好……';
+ var story=st.open?'第一批客人走進來，泡泡圈一揮，整串泡泡飄到走廊上。':'客人在攤位前等了一下，你們手忙腳亂地把最後的東西擺上桌，9:10 才開始玩。';
+ var h='<h1>'+head+'</h1><p>'+story+'</p><div class="box stars">'+
+ (st.open?'⭐':'☆')+' 準時開張'+(st.open?'':'（還沒完成：'+ts.filter(function(t){return t.req&&!(B.fin[t.id]<=SLOTS)}).map(function(t){return t.n}).join('、')+'）')+'<br>'+
+ (st.wish?'⭐':'☆')+' 每個人都做到想試的事<br>'+(st.bonus?'⭐':'☆')+' 加碼佈置完成<br>'+(st.care?'⭐':'☆')+' 每個人的狀況都有被顧到</div>';
+ h+='<div class="box"><h3>每個人卡上的祕密</h3>';
+ for(var p=0;p<B.n;p++){var r=roleOf(B.n,p+1);var ok=wishOK(B,p);h+='<div class="secret" style="margin:8px 0"><b>'+roleName(B.n,p+1)+'</b><p>'+r.secret+'</p><p>'+r.wishText+' '+(ok?'✅ 做到了':'❌ 這次沒做到')+'</p></div>'}
+ h+='</div><div class="box"><h3>一小時的時間表</h3><div class="lanes">'+gridHTML(null,false)+'</div>'+legend()+'</div>';
+ var mx=Math.max.apply(null,B.work.concat([1]));
+ h+='<div class="box"><h3>每個人做了幾格（一格 5 分鐘）</h3>';for(p=0;p<B.n;p++){h+='<div class="row" style="margin:6px 0"><span style="width:110px">'+roleName(B.n,p+1)+'</span><div class="bar" style="width:'+Math.max(4,B.work[p]/mx*60)+'%"></div><span>'+B.work[p]+' 格</span></div>'}
+ h+='<p class="small">兩個人一起抬桌子，兩個人都各算 2 格。</p></div>';
+ h+='<div class="box"><h3>想一想、說說看</h3><ol style="line-height:1.8"><li>誰做的格數最多？做得快的人，就應該做最多嗎？</li><li>卡上那件「只有你知道的事」，你是什麼時候說出來的？為什麼選那個時候？</li><li>有人想試的事剛好是他做得比較慢的事。你們怎麼決定要不要讓他做？</li><li>下次分組做報告，你會先問大家什麼？</li></ol></div>';
+ h+='<button class="btn big" onclick="again()">換一個房間再玩</button> <button class="btn sec" onclick="ss(KEY_B,null);B=null;home()">回首頁</button><div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>';
+ $('app').innerHTML=h;window.scrollTo(0,0)}
+function again(){UI.n=B.n;UI.timerOn=B.timerOn;ss(KEY_B,null);makeRoom()}
+
+// ---------- 組員的卡 ----------
+var CD=null;var TK='';
+function cardJoin(room){UI.screen='join';CD=ss(KEY_C);if(CD&&CD.num){card();return}
+ var r=room||(params.get('room')||'');
+ var h='<h2>📱 拿我的卡</h2><div class="box"><p>房間碼（工作台畫面上的 4 位數）</p><div class="codebox" id="rc">'+(r||'&nbsp;')+'</div>';
+ if(/^\d{4}$/.test(r)&&+r[3]>=2&&+r[3]<=4){var n=+r[3];h+='<p>這組有 '+n+' 個人。你是幾號？（一人一個號碼，不要重複）</p><div class="nums">';for(var i=1;i<=n;i++)h+='<button class="num" onclick="chooseNum('+r+','+i+')">'+i+' 號</button>';h+='</div>'}
+ else{h+='<div class="keypad">'+[1,2,3,4,5,6,7,8,9].map(function(d){return '<button class="key" onclick="roomKey(\''+r+'\','+d+')">'+d+'</button>'}).join('')+'<button class="key" onclick="cardJoin(\'\')">清除</button><button class="key" onclick="roomKey(\''+r+'\',0)">0</button><span></span></div>'+(r.length===4?'<div class="msg">房間碼不對，最後一碼要是 2、3 或 4</div>':'')}
+ h+='</div><button class="btn sec" onclick="home()">回首頁</button>';$('app').innerHTML=h}
+function roomKey(r,d){if(r.length<4)r+=d;cardJoin(r)}
+function chooseNum(room,num){CD={room:room,num:num};ss(KEY_C,CD);card()}
+function card(){UI.screen='card';var n=+String(CD.room)[3];var r=roleOf(n,CD.num);
+ var h='<div class="top"><h2>'+r.e+' '+CD.num+'號・'+r.n+'</h2><span class="small">房間 '+CD.room+'</span></div>'+
+ '<div class="box"><h3>我做這些事要多久</h3><p class="small">工作台要排你的工作時，把代碼唸給操作的人。一格是 5 分鐘。</p>';
+ tasksFor(n).forEach(function(t){var c=codeOf(CD.room,n,CD.num,t.id);var d=r.d[t.id];
+  h+='<div class="task"><div><b>'+t.e+' '+t.n+'</b><br><span class="small">'+(d?d+' 格（'+d*5+' 分鐘）'+(t.pair?'・要兩個人一起抬':''):'')+'</span></div>'+(c?'<div class="c">'+c+'</div>':'<div class="no">我不會做</div>')+'</div>'});
+ h+='</div><div class="box"><h3>只有我知道的事</h3>'+(UI.showSecret?'<div class="secret"><p>'+r.secret+'</p><p>'+r.wishText+'</p></div><p class="small">要不要說出來、什麼時候說，你自己決定。不說的話，工作台不會知道。</p><button class="btn sec" onclick="UI.showSecret=0;card()">收起來</button>':'<button class="btn blue" onclick="UI.showSecret=1;card()">打開看（別讓別人看到）</button>')+'</div>'+
+ '<button class="btn sec" onclick="askReset()">換號碼（要老師碼）</button>'+
+ '<div class="sign">本遊戲由Peiching開發，角色與情境均為虛構</div>';$('app').innerHTML=h}
+function askReset(){TK='';resetPad()}
+function resetPad(msg){modal('<h3>輸入老師碼</h3><div class="codebox">'+(TK.replace(/./g,'●')||'&nbsp;')+'</div><div class="msg">'+(msg||'')+'</div><div class="keypad">'+[1,2,3,4,5,6,7,8,9].map(function(d){return '<button class="key" onclick="TK+=\''+d+'\';resetPad()">'+d+'</button>'}).join('')+'<button class="key" onclick="TK=\'\';resetPad()">清除</button><button class="key" onclick="TK+=\'0\';resetPad()">0</button><button class="key" style="background:#e7f8ef" onclick="doReset()">確定</button></div><button class="btn sec" style="margin-top:10px" onclick="modal()">取消</button>')}
+function doReset(){if(TK!=='1010'){TK='';resetPad('老師碼不對');return}var room=CD.room;ss(KEY_C,null);CD=null;modal();cardJoin(String(room))}
+
+// ---------- 老師預覽 ----------
+function teacher(r){var h='<h2>👩‍🏫 老師預覽</h2><div class="box"><p>輸入房間碼，看這組每張卡。</p><div class="codebox">'+(r||'&nbsp;')+'</div>';
+ if(/^\d{4}$/.test(r)&&+r[3]>=2&&+r[3]<=4){h+='</div>';var n=+r[3];for(var i=1;i<=n;i++){var ro=roleOf(n,i);h+='<div class="box"><h3>'+ro.e+' '+i+'號・'+ro.n+'</h3>';tasksFor(n).forEach(function(t){var c=codeOf(+r,n,i,t.id);h+='<div class="task"><span>'+t.e+' '+t.n+'</span><span>'+(c?ro.d[t.id]+' 格・代碼 <b>'+c+'</b>':'不會做')+'</span></div>'});h+='<div class="secret"><p>'+ro.secret+'</p><p>'+ro.wishText+'</p></div></div>'}
+  h+='<button class="btn sec" onclick="teacher(\'\')">換房間</button>'}
+ else h+='<div class="keypad">'+[1,2,3,4,5,6,7,8,9,0].map(function(d){return '<button class="key" onclick="teacher(\''+(r.length<4?r+d:r)+'\')">'+d+'</button>'}).join('')+'<button class="key" onclick="teacher(\'\')">清除</button></div></div>';
+ $('app').innerHTML=h}
+
+// ---------- 啟動 ----------
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+document.addEventListener('selectstart',function(e){if(!(e.target.closest&&e.target.closest('.url')))e.preventDefault()});
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
+document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
+(function boot(){
+ if(params.get('teacher')==='1'){teacher('');return}
+ if(params.get('room')){cardJoin(params.get('room'));return}
+ var c=ss(KEY_C);if(c&&c.num){CD=c;card();return}
+ var b=ss(KEY_B);if(b&&b.B){B=b.B;var sc=b.UI.screen;if(sc==='lobby')return lobby();if(sc==='story')return story();if(sc==='plan')return plan_();if(sc==='run'){if(B.now>=SLOTS)return ending();B.phaseStart=Date.now();return plan_()}if(sc==='end')return ending()}
+ home()})();
+window.__GAME={get B(){return B},get UI(){return UI},codeOf:codeOf,stars:function(){return stars(B)}};
+</script>
+</body>
+</html>
