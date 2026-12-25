@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>霧精靈躲哪隻？</title>
+<style>
+:root{--bg:#1f2a44;--panel:#f7f4ec;--ink:#2b2b3a;--accent:#7c5cff;--ok:#2f9e6a;--warn:#e0694f;--mist:#c9d6ea}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:radial-gradient(circle at 30% 0%,#3a4b78,#1f2a44 60%);color:var(--ink);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,.card,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;font-family:inherit}
+.scroll{touch-action:pan-y}
+#app{max-width:1100px;margin:0 auto;padding:10px}
+.screen{display:none}.screen.on{display:block}
+.box{background:var(--panel);border-radius:16px;padding:16px;box-shadow:0 6px 20px #0004}
+h1{margin:.2em 0;font-size:1.9em;color:#fff;text-align:center;letter-spacing:2px}
+h2{margin:.2em 0 .5em;font-size:1.3em}
+.sub{color:#dfe6f5;text-align:center;margin:.2em 0 1em}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-size:1em;font-weight:700;cursor:pointer;background:#e4e0f5;color:#3a2f7a;margin:3px}
+.btn.main{background:var(--accent);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:active:not(:disabled){transform:scale(.96)}
+.sign{color:#c8d2e8;font-size:.85em;text-align:center;margin-top:12px}
+/* level select */
+#levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
+.lv{background:#fff;border-radius:14px;padding:12px;border:3px solid transparent;cursor:pointer;text-align:left}
+.lv.lock{opacity:.45;cursor:default}
+.lv b{display:block;font-size:1.05em}
+.lv small{color:#666}
+.stars{color:#f2b705;letter-spacing:2px}
+/* play */
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#fff;margin-bottom:8px}
+#top .t{font-weight:700;font-size:1.15em;flex:1;min-width:160px}
+#budget span{display:inline-block;font-size:1.2em;margin:0 1px;transition:.3s}
+#budget span.used{filter:grayscale(1);opacity:.3}
+#left{background:#fff3;padding:4px 10px;border-radius:20px}
+#play{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+@media (max-width:760px){#play{grid-template-columns:1fr}}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;background:#2c3a5e;border-radius:16px;padding:8px;position:relative}
+@media (max-width:420px){#board{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}}
+.card{background:#fdfbf5;border-radius:12px;padding:3px 2px 4px;text-align:center;cursor:pointer;position:relative;transition:transform .35s,opacity .35s,filter .35s;border:3px solid transparent}
+.card svg{width:100%;height:auto;display:block}
+.card .nm{font-size:.8em;font-weight:700}
+.card.out{opacity:.22;filter:grayscale(1);transform:scale(.88) rotate(-3deg)}
+.card.out::after{content:"✖";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2em;color:#a33}
+.card.mark{border-color:#ff9f1c}
+.card.mark::before{content:"📌";position:absolute;top:-6px;left:-4px;font-size:1em}
+.card.peek{border-color:#7c5cff;box-shadow:0 0 0 3px #7c5cff55}
+.card.found{border-color:#2f9e6a;transform:scale(1.08);box-shadow:0 0 18px #7ff0b9}
+#side{display:flex;flex-direction:column;gap:8px}
+.grp{margin:4px 0}
+.grp .gl{font-size:.8em;color:#777;margin-right:4px}
+.chip{display:inline-block;border:2px solid #cfc8ef;background:#fff;border-radius:18px;padding:5px 10px;margin:3px 2px;font-size:.92em;cursor:pointer}
+.chip.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip.sel2{background:#ff9f1c;color:#fff;border-color:#ff9f1c}
+.chip.asked{text-decoration:line-through;color:#999}
+#qtext{background:#fff;border-radius:12px;padding:10px;min-height:44px;font-size:1.1em;font-weight:700;border:2px dashed #b9b1e6}
+#joinRow{display:none;margin-top:4px}
+#joinRow.on{display:block}
+#msg{background:#fff8dc;border-radius:12px;padding:10px;min-height:48px;line-height:1.5}
+#msg.bad{background:#ffe4dc}
+#msg.good{background:#dcf7e8}
+#log{font-size:.88em;max-height:150px;overflow:auto;background:#fff;border-radius:12px;padding:8px}
+#log div{border-bottom:1px dashed #ddd;padding:3px 0}
+#sprite{position:absolute;right:10px;top:-34px;font-size:2em;transition:transform .4s}
+#bubble{position:absolute;right:52px;top:-38px;background:#fff;border-radius:14px;padding:6px 12px;font-weight:700;opacity:0;transition:.3s;white-space:nowrap}
+#bubble.on{opacity:1}
+.tools{display:flex;flex-wrap:wrap;gap:4px}
+/* overlay */
+#ov{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:9;padding:12px}
+#ov.on{display:flex}
+#ovBox{max-width:560px;width:100%;max-height:92vh;overflow:auto}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0}
+.chain .n{background:var(--accent);color:#fff;border-radius:50%;width:2em;height:2em;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.chain .q{font-size:.85em;background:#eee;border-radius:8px;padding:3px 6px}
+table{border-collapse:collapse;width:100%;font-size:.92em}
+td,th{border:1px solid #ccc;padding:5px;text-align:center}
+.opt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.note{font-size:.88em;color:#555;background:#eef;border-radius:10px;padding:8px;margin-top:8px}
+@keyframes poof{0%{transform:scale(1)}50%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1)}}
+.poof{animation:poof .5s}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- 開始畫面 -->
+<section id="sStart" class="screen on">
+  <h1>🌫️ 霧精靈躲哪隻？</h1>
+  <p class="sub">雲島觀察站｜只能問「是不是」的捉迷藏</p>
+  <div class="box scroll">
+    <p>雲島上住著一群泡泡獸。愛惡作劇的<b>霧精靈</b>會變成其中一隻躲起來。</p>
+    <p>你是觀察員，只能問霧精靈「是」或「不是」的問題。牠不會說謊，每答一題，對不上的泡泡獸就會被劃掉。</p>
+    <p>問題的數量有限。剩下最後一隻時，就抓到牠了。</p>
+    <p style="text-align:center"><button class="btn main" id="goLevels">開始觀察 ▶</button></p>
+    <details class="note"><summary>給老師</summary>
+      <p>對象國小三到六年級，約 10 分鐘，5 關，單一裝置。</p>
+      <p>第 2 關起霧精靈其實還沒決定躲哪隻，會挑讓玩家剩比較多隻的答案（但跟之前的答案都對得上）。玩家要找「把剩下的分成一半」的問題才一定抓得到，這就是二分搜尋。</p>
+      <p>可接：自然「二分檢索表」、數學「對半與 2 的次方」、探究「怎樣才是好問題」。第 4 關加入「而且／或者」組合問題，可接邏輯連接詞。</p>
+      <p>每關最少題數都由程式窮舉驗證。資料只存在這個分頁，重新整理就清空。</p>
+    </details>
+  </div>
+  <p class="sign">本遊戲由Peiching開發，角色與情境均為虛構</p>
+</section>
+
+<!-- 關卡選單 -->
+<section id="sLevels" class="screen">
+  <h1>🗺️ 雲島觀察路線</h1>
+  <div id="levels"></div>
+  <p style="text-align:center"><button class="btn" id="toEnd" style="display:none">📒 看觀察紀錄</button></p>
+</section>
+
+<!-- 遊戲 -->
+<section id="sPlay" class="screen">
+  <div id="top">
+    <button class="btn" id="back">◀ 路線</button>
+    <div class="t" id="lvTitle"></div>
+    <div id="budget"></div>
+    <div id="left"></div>
+  </div>
+  <div id="play">
+    <div style="position:relative;margin-top:36px">
+      <div id="sprite">🌫️</div><div id="bubble"></div>
+      <div id="board"></div>
+      <div class="tools" style="margin-top:6px">
+        <button class="btn" id="clearMark">清除 📌</button>
+        <span style="color:#cdd6ee;font-size:.82em;align-self:center">點泡泡獸可以放📌，幫自己數數</span>
+      </div>
+    </div>
+    <div id="side">
+      <div class="box" style="padding:10px">
+        <div id="chips"></div>
+        <div id="joinRow"><span class="gl" style="font-size:.85em;color:#777">再加一個條件：</span>
+          <button class="chip" data-j="and">＋ 而且</button><button class="chip" data-j="or">＋ 或者</button>
+        </div>
+        <div id="qtext">先點一個問題</div>
+        <div class="tools" style="margin-top:6px">
+          <button class="btn main" id="ask" disabled>❓ 問！</button>
+          <button class="btn" id="peek">👀 分組預覽</button>
+          <button class="btn" id="hint">💡 提示</button>
+          <button class="btn" id="retry">↺ 重來</button>
+        </div>
+      </div>
+      <div id="msg"></div>
+      <div id="log" class="scroll"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 結局 -->
+<section id="sEnd" class="screen">
+  <h1>📒 觀察紀錄</h1>
+  <div class="box scroll" id="endBox"></div>
+</section>
+
+</div>
+<div id="ov"><div class="box scroll" id="ovBox"></div></div>
+
+<script>
+(()=>{
+'use strict';
+// ===== 資料 =====
+// 泡泡獸：[顏色0紅1藍2綠3黃, 翅膀, 角, 條紋, 眼睛數, 腳數, 夜行]
+const SETS=[[[2,0,1,0,1,4,1],[1,0,0,1,1,2,1],[1,0,1,1,2,0,0],[2,1,1,0,2,6,1],[3,0,1,1,3,6,0],[1,1,0,0,1,4,0],[2,1,1,0,2,0,1],[3,0,0,0,3,2,1]],[[1,0,0,0,2,0,1],[2,0,0,0,2,6,0],[0,0,0,0,2,2,1],[2,1,1,1,2,4,1],[0,1,0,1,2,2,1],[0,1,0,1,3,6,1],[2,0,1,0,1,2,1],[1,1,1,1,3,0,0]],[[2,1,0,0,1,2,1],[3,0,0,1,1,4,1],[1,1,0,0,2,2,0],[3,1,0,0,2,4,0],[0,1,0,1,1,4,1],[3,0,1,1,3,2,1],[1,0,0,1,1,2,1],[2,1,1,0,3,4,0],[0,1,1,1,2,2,1],[3,1,0,1,3,0,0],[0,1,0,0,1,0,0],[2,1,0,1,2,4,0]],[[1,0,0,1,1,0,0],[0,0,0,1,3,0,0],[1,0,1,1,3,4,1],[0,0,0,1,2,2,0],[2,1,0,0,3,0,0],[1,1,0,1,2,0,1],[3,0,0,0,2,0,0],[1,0,1,1,3,6,0],[0,0,1,0,1,0,0],[1,0,0,0,2,0,1],[2,0,1,0,2,4,0],[1,0,1,0,2,6,1],[0,0,0,1,1,0,0],[2,1,1,0,1,6,1],[1,0,1,1,2,6,1],[0,1,0,1,3,6,1]],[[0,0,0,0,1,2,0],[1,0,1,1,3,4,0],[2,0,1,1,1,0,0],[0,0,1,0,1,0,0],[2,1,1,1,1,0,1],[3,0,0,1,2,2,0],[1,0,1,0,2,6,0],[0,0,1,0,2,0,0],[0,1,0,0,3,2,0],[3,0,1,1,3,0,1],[3,1,1,1,2,6,0],[1,0,1,1,3,2,1],[0,1,0,0,3,0,0],[2,1,0,0,2,6,1],[1,1,0,1,1,4,1],[3,1,1,0,2,0,1],[3,1,1,0,1,0,1],[0,0,1,1,1,6,1],[0,0,1,1,2,0,0],[0,0,1,1,2,0,1]]];
+const NAMES=['阿噗','咕咕','毛球','豆豆','小蘑','啾啾','圓圓','嘟嘟','波波','皮皮','栗子','米米','糰子','呼呼','蹦蹦','丸丸','嘰嘰','酷酷','胖胖','泡芙'];
+const COLORS=['#ef6b6b','#5b8def','#5cc07a','#f2c94c'];
+const QS=[
+ {id:'c0',g:'顏色',t:'紅色',s:'是紅色的',f:c=>c[0]==0},
+ {id:'c1',g:'顏色',t:'藍色',s:'是藍色的',f:c=>c[0]==1},
+ {id:'c2',g:'顏色',t:'綠色',s:'是綠色的',f:c=>c[0]==2},
+ {id:'c3',g:'顏色',t:'黃色',s:'是黃色的',f:c=>c[0]==3},
+ {id:'w',g:'身體',t:'有翅膀',s:'有翅膀',f:c=>!!c[1]},
+ {id:'h',g:'身體',t:'有角',s:'有角',f:c=>!!c[2]},
+ {id:'s',g:'身體',t:'有條紋',s:'身上有條紋',f:c=>!!c[3]},
+ {id:'e1',g:'眼睛',t:'一隻眼',s:'只有一隻眼睛',f:c=>c[4]==1},
+ {id:'e3',g:'眼睛',t:'三隻眼',s:'有三隻眼睛',f:c=>c[4]==3},
+ {id:'l0',g:'腳',t:'沒有腳',s:'沒有腳（用飄的）',f:c=>c[5]==0},
+ {id:'lg2',g:'腳',t:'超過兩隻腳',s:'腳超過兩隻',f:c=>c[5]>2},
+ {id:'n',g:'習性',t:'晚上出來🌙',s:'晚上才出來',f:c=>!!c[6]},
+];
+const LEVELS=[
+ {name:'老實的霧精靈',sly:false,combo:false,best:3,intro:'這隻霧精靈很老實，一開始就選好躲在哪一隻了。8 隻泡泡獸、4 次發問，抓到牠吧！',
+  find:'一題能劃掉幾隻，要看「是」和「不是」各有幾隻。一題把 8 隻分成 4 和 4，不管答案是什麼，都一定少一半。',
+  think:'有一題一隻都劃不掉，你遇到了嗎？為什麼會這樣？'},
+ {name:'會偷改答案？',sly:true,combo:false,best:3,guess:true,intro:'霧精靈換了一隻狡猾的！牠其實<b>還沒決定</b>要躲哪隻。每次你問，牠就挑讓你剩比較多隻的那個答案。不過牠從不說謊：答案一定跟之前說過的全部對得上。',
+  find:'對付狡猾的霧精靈，運氣沒有用。只有每題都把剩下的分成一半：8 → 4 → 2 → 1，剛好 3 題。',
+  think:'如果泡泡獸有 16 隻，最少要問幾題？32 隻呢？'},
+ {name:'十二隻泡泡獸',sly:true,combo:false,best:4,intro:'12 隻泡泡獸，霧精靈一樣狡猾。這次很少問題剛好分成一半，問之前先用📌數一數。',
+  find:'12 不能一直對半分：12 → 6 → 3，3 隻再分成 2 和 1，最壞還要 2 題。所以最少 4 題。',
+  think:'12 隻要 4 題，16 隻也是 4 題。那 9 隻到 16 隻都要問幾題？'},
+ {name:'一題問兩件事',sly:true,combo:true,best:4,intro:'16 隻泡泡獸，只問單一條件，最少要 5 題。這關可以用「而且」「或者」把兩個條件接起來，試試看 4 題抓到牠。',
+  find:'「而且」要兩個條件都符合，會變少；「或者」只要符合一個，會變多。用它們把分組湊成一半，就能少問一題。',
+  think:'「有翅膀，而且有角」和「有翅膀，或者有角」，哪一個答「是」的會比較多？為什麼？'},
+ {name:'霧最濃的夜晚',sly:true,combo:true,best:5,intro:'最後一關，20 隻泡泡獸。霧很濃，霧精靈也最狡猾。用你學會的方法抓到牠！',
+  find:'20 隻要 5 題：2 的 4 次方是 16，不夠；2 的 5 次方是 32，夠了。每多問一題，能分辨的數量就多一倍。',
+  think:'你自己出 8 隻泡泡獸的題目給同學，要怎麼設計才能讓狡猾霧精靈剛好 3 題被抓？'},
+];
+// ===== 狀態 =====
+const G={lv:0,cand:[],budget:0,used:0,asked:[],chain:[],hidden:-1,sel:null,sel2:null,join:null,hintUsed:false,peekUsed:false,done:false,unlocked:1,results:[],marks:new Set(),guess:null};
+const $=id=>document.getElementById(id);
+const pc=x=>{let c=0;while(x){x&=x-1;c++}return c};
+// ===== 畫泡泡獸 =====
+function draw(c){
+  const col=COLORS[c[0]];let s='<svg viewBox="0 0 100 92">';
+  const legs=c[5];const by=legs?46:42;
+  if(!legs)s+='<ellipse cx="50" cy="86" rx="20" ry="4" fill="#0002"/>';
+  if(c[1])s+=`<ellipse cx="20" cy="${by-6}" rx="16" ry="10" fill="#cfe8ff" stroke="#8ab" transform="rotate(-25 20 ${by-6})"/><ellipse cx="80" cy="${by-6}" rx="16" ry="10" fill="#cfe8ff" stroke="#8ab" transform="rotate(25 80 ${by-6})"/>`;
+  if(legs){const xs=legs==2?[40,60]:legs==4?[32,44,56,68]:[28,37,46,55,64,73];xs.forEach(x=>s+=`<line x1="${x}" y1="${by+24}" x2="${x}" y2="${by+36}" stroke="#444" stroke-width="3.5" stroke-linecap="round"/>`)}
+  if(c[2])s+=`<path d="M36 ${by-22} L30 ${by-38} L44 ${by-26}Z M64 ${by-22} L70 ${by-38} L56 ${by-26}Z" fill="#fff4c2" stroke="#a88"/>`;
+  s+=`<ellipse cx="50" cy="${by}" rx="28" ry="27" fill="${col}" stroke="#0003" stroke-width="2"/>`;
+  if(c[3])[-12,0,12].forEach(d=>s+=`<path d="M26 ${by+d+4} Q50 ${by+d-4} 74 ${by+d+4}" stroke="#0002" stroke-width="5" fill="none"/>`);
+  const ex=c[4]==1?[50]:c[4]==2?[40,60]:[36,50,64];
+  ex.forEach(x=>s+=`<circle cx="${x}" cy="${by-6}" r="7" fill="#fff" stroke="#333" stroke-width="1.2"/><circle cx="${x+1}" cy="${by-5}" r="3" fill="#222"/>`);
+  s+=`<path d="M43 ${by+10} Q50 ${by+15} 57 ${by+10}" stroke="#333" stroke-width="2" fill="none"/>`;
+  s+=c[6]?'<text x="88" y="16" font-size="15" text-anchor="middle">🌙</text>':'<text x="88" y="16" font-size="15" text-anchor="middle">☀️</text>';
+  return s+'</svg>';
+}
+// ===== 問題、求解 =====
+function qMask(q,set){let m=0;set.forEach((c,i)=>{if(q(c))m|=1<<i});return m}
+function curPred(){
+  if(!G.sel)return null;const a=QS.find(q=>q.id==G.sel);
+  if(G.join&&G.sel2){const b=QS.find(q=>q.id==G.sel2);
+    return{f:G.join=='and'?c=>a.f(c)&&b.f(c):c=>a.f(c)||b.f(c),text:`${a.s}，${G.join=='and'?'而且':'或者'}${b.s}嗎？`,short:`${a.t}${G.join=='and'?'＆':'／'}${b.t}`}}
+  return{f:a.f,text:a.s+'嗎？',short:a.t};
+}
+let memo=new Map(),allQ=[];
+function buildQ(){const set=SETS[G.lv];const base=QS.map(q=>({m:qMask(q.f,set),text:q.s+'嗎？'}));allQ=base.slice();
+  if(LEVELS[G.lv].combo){for(let i=0;i<QS.length;i++)for(let j=i+1;j<QS.length;j++){allQ.push({m:base[i].m&base[j].m,text:`${QS[i].s}，而且${QS[j].s}嗎？`});allQ.push({m:base[i].m|base[j].m,text:`${QS[i].s}，或者${QS[j].s}嗎？`})}}
+  memo=new Map();}
+function f(S){const n=pc(S);if(n<=1)return 0;if(memo.has(S))return memo.get(S);const lb=Math.ceil(Math.log2(n));let best=99;const cs=[];
+  for(const q of allQ){const y=S&q.m,no=S&~q.m;if(!y||!no)continue;cs.push([Math.max(pc(y),pc(no)),y,no])}
+  cs.sort((a,b)=>a[0]-b[0]);for(const[mx,y,no]of cs){if(1+Math.ceil(Math.log2(mx))>=best)break;const v=1+Math.max(f(y),f(no));if(v<best)best=v;if(best==lb)break}
+  memo.set(S,best);return best}
+const candMask=()=>G.cand.reduce((m,i)=>m|1<<i,0);
+// ===== 畫面切換 =====
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==id));window.scrollTo(0,0)}
+function stars(n){return '★'.repeat(n)+'☆'.repeat(3-n)}
+function renderLevels(){const el=$('levels');el.innerHTML='';
+  LEVELS.forEach((L,i)=>{const r=G.results[i];const d=document.createElement('button');d.className='lv'+(i>=G.unlocked?' lock':'');
+    d.innerHTML=`<b>第 ${i+1} 關｜${L.name}</b><small>${SETS[i].length} 隻泡泡獸・${L.sly?'狡猾':'老實'}霧精靈</small><div class="stars">${r?stars(r.stars):(i<G.unlocked?'☆☆☆':'🔒')}</div>`;
+    d.onclick=()=>{if(i<G.unlocked)openLevel(i)};el.appendChild(d)});
+  $('toEnd').style.display=G.results.filter(Boolean).length==LEVELS.length?'':'none';}
+function overlay(html){$('ovBox').innerHTML=html;$('ov').classList.add('on')}
+function closeOv(){$('ov').classList.remove('on')}
+function openLevel(i){const L=LEVELS[i];
+  let h=`<h2>第 ${i+1} 關｜${L.name}</h2><p>${L.intro}</p><p>泡泡獸 ${SETS[i].length} 隻，可以問 ${L.best+1} 題。</p>`;
+  if(L.guess){h+=`<p><b>先猜一猜：</b>8 隻泡泡獸，對上狡猾霧精靈，最少要問幾題才<b>一定</b>抓得到？</p><div class="opt">${[2,3,4,8].map(n=>`<button class="btn" data-g="${n}">${n} 題</button>`).join('')}</div>`}
+  else h+=`<p style="text-align:center"><button class="btn main" id="startLv">開始 ▶</button></p>`;
+  overlay(h);
+  if(L.guess)$('ovBox').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{G.guess=+b.dataset.g;closeOv();startLevel(i)});
+  else $('startLv').onclick=()=>{closeOv();startLevel(i)};}
+function startLevel(i){Object.assign(G,{lv:i,cand:SETS[i].map((_,k)=>k),budget:LEVELS[i].best+1,used:0,asked:[],chain:[SETS[i].length],sel:null,sel2:null,join:null,hintUsed:false,peekUsed:false,done:false,marks:new Set()});
+  G.hidden=LEVELS[i].sly?-1:Math.floor(Math.random()*SETS[i].length);
+  buildQ();show('sPlay');$('lvTitle').textContent=`第 ${i+1} 關｜${LEVELS[i].name}`;
+  $('log').innerHTML='';say(LEVELS[i].sly?'霧精靈躲好了……也許還沒？🤭 先點一個問題。':'霧精靈躲好了！先點一個問題。');
+  $('joinRow').classList.toggle('on',LEVELS[i].combo);
+  $('peek').textContent=i==0?'👀 分組預覽（免費）':'👀 分組預覽';
+  renderBoard();renderChips();renderTop();}
+function renderTop(){$('budget').innerHTML=Array.from({length:G.budget},(_,k)=>`<span class="${k<G.used?'used':''}">🔍</span>`).join('');
+  $('left').textContent=`剩 ${G.cand.length} 隻`;}
+function renderBoard(peekMask){const set=SETS[G.lv];const b=$('board');b.innerHTML='';
+  set.forEach((c,i)=>{const d=document.createElement('div');const alive=G.cand.includes(i);
+    d.className='card'+(alive?'':' out')+(G.marks.has(i)&&alive?' mark':'')+(peekMask!=null&&alive&&(peekMask>>i&1)?' peek':'')+(G.done&&alive?' found':'');
+    d.innerHTML=draw(c)+`<div class="nm">${NAMES[i]}</div>`;d.dataset.i=i;b.appendChild(d)});}
+function renderChips(){const el=$('chips');const groups={};QS.forEach(q=>(groups[q.g]=groups[q.g]||[]).push(q));
+  el.innerHTML=Object.entries(groups).map(([g,qs])=>`<div class="grp"><span class="gl">${g}</span>${qs.map(q=>`<button class="chip${G.sel==q.id?' sel':''}${G.sel2==q.id?' sel2':''}" data-q="${q.id}">${q.t}</button>`).join('')}</div>`).join('');
+  document.querySelectorAll('[data-j]').forEach(b=>b.classList.toggle('sel',G.join==b.dataset.j));
+  const p=curPred();$('qtext').textContent=p?(G.join&&!G.sel2?`${QS.find(q=>q.id==G.sel).s}，${G.join=='and'?'而且':'或者'}……（再點一個條件）`:p.text):'先點一個問題';
+  $('ask').disabled=!p||G.done||(G.join&&!G.sel2)||G.used>=G.budget;}
+function say(t,cls){const m=$('msg');m.innerHTML=t;m.className=cls||''}
+function bubble(t){const b=$('bubble');b.textContent=t;b.classList.add('on');$('sprite').classList.remove('poof');void $('sprite').offsetWidth;$('sprite').classList.add('poof');clearTimeout(bubble.t);bubble.t=setTimeout(()=>b.classList.remove('on'),1800)}
+// ===== 互動 =====
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||G.done)return;const id=b.dataset.q;
+  if(G.join&&G.sel&&id!==G.sel){G.sel2=(G.sel2==id?null:id)}
+  else if(G.sel==id){G.sel=null;G.sel2=null;G.join=null}
+  else{G.sel=id;G.sel2=null;if(G.join)G.join=null}
+  renderChips();renderBoard();});
+document.querySelectorAll('[data-j]').forEach(b=>b.addEventListener('click',()=>{if(!G.sel||G.done){say('先點第一個條件，再按「而且」或「或者」。');return}
+  G.join=G.join==b.dataset.j?null:b.dataset.j;G.sel2=null;renderChips();}));
+$('board').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;const i=+c.dataset.i;if(!G.cand.includes(i))return;
+  G.marks.has(i)?G.marks.delete(i):G.marks.add(i);renderBoard();const n=[...G.marks].filter(k=>G.cand.includes(k)).length;say(`📌 你標了 ${n} 隻，沒標的還有 ${G.cand.length-n} 隻。`)});
+$('clearMark').onclick=()=>{G.marks.clear();renderBoard()};
+$('peek').onclick=()=>{const p=curPred();if(!p){say('先選好問題，才能預覽分組。');return}
+  const m=qMask(p.f,SETS[G.lv]);const S=candMask();const y=pc(S&m),n=pc(S&~m);if(G.lv>0)G.peekUsed=true;
+  renderBoard(m);say(`👀 紫框的 ${y} 隻會答「是」，其他 ${n} 隻會答「不是」。${G.lv>0?'（用了預覽，這關少一顆星）':''}`)};
+$('hint').onclick=()=>{if(G.done)return;const S=candMask();let best=null;
+  for(const q of allQ){const y=S&q.m,no=S&~q.m;if(!y||!no)continue;const v=1+Math.max(f(y),f(no));const bal=Math.abs(pc(y)-pc(no));if(!best||v<best.v||(v==best.v&&bal<best.bal))best={v,bal,q,y:pc(y),n:pc(no)}}
+  if(!best){say('只剩一隻了！');return}G.hintUsed=true;
+  say(`💡 試試問：「${best.q.text}」它會把 ${pc(S)} 隻分成 ${best.y} 隻和 ${best.n} 隻。（用了提示，這關少一顆星）`)};
+$('retry').onclick=()=>startLevel(G.lv);
+$('back').onclick=()=>{renderLevels();show('sLevels')};
+$('goLevels').onclick=()=>{renderLevels();show('sLevels')};
+$('toEnd').onclick=()=>showEnd();
+$('ask').onclick=()=>{const p=curPred();if(!p||G.done||G.used>=G.budget)return;
+  const set=SETS[G.lv];const S=candMask();const m=qMask(p.f,set);const Y=S&m,N=S&~m;let yes;
+  if(G.hidden>=0)yes=!!(m>>G.hidden&1);
+  else{const a=pc(Y),b=pc(N);if(a!=b)yes=a>b;else{const fa=f(Y),fb=f(N);yes=fa!=fb?fa>fb:Math.random()<.5}}
+  const before=G.cand.length;G.used++;
+  G.cand=G.cand.filter(i=>yes?(m>>i&1):!(m>>i&1));const after=G.cand.length;
+  G.asked.push({text:p.text,yes,before,after});G.chain.push(after);
+  bubble(yes?'是！':'不是～');
+  $('log').insertAdjacentHTML('afterbegin',`<div>Q${G.used}｜${p.text} → <b>${yes?'是':'不是'}</b>｜${before} → ${after} 隻</div>`);
+  G.sel=null;G.sel2=null;G.join=null;
+  renderBoard();renderChips();renderTop();
+  const left=G.budget-G.used;
+  if(after==1){win();return}
+  let t=`霧精靈說「${yes?'是':'不是'}」。`;
+  if(after==before)t+=` 這題一隻都沒劃掉！${pc(Y)==0||pc(N)==0?'因為剩下的泡泡獸答案全都一樣。':''}`;
+  else t+=` 劃掉 ${before-after} 隻，剩 ${after} 隻。`;
+  if(G.lv>0&&before>1&&after>Math.ceil(before/2)&&after!=before)t+=' 霧精靈挑了比較多隻的那邊。';
+  if(left==0){say(t+`<br>問題用完了，霧精靈還藏在 ${after} 隻裡面。按「↺ 重來」再試一次。`,'bad');$('ask').disabled=true;return}
+  const need=f(candMask());
+  if(need>left)say(t+`<br>⚠️ 剩 ${after} 隻、只剩 ${left} 題。${G.hidden>=0?'要靠運氣了。':'不管怎麼問，狡猾霧精靈都躲得掉了，可以按「↺ 重來」。'}`,'bad');
+  else say(t+` 還有 ${left} 題。`);
+};
+function win(){G.done=true;const L=LEVELS[G.lv];const idx=G.cand[0];
+  let st=1;if(G.used<=L.best)st++;if(!G.hintUsed&&!G.peekUsed)st++;
+  const prev=G.results[G.lv];const rec={used:G.used,stars:st,chain:G.chain.slice(),asked:G.asked.slice(),hint:G.hintUsed||G.peekUsed};
+  if(!prev||st>=prev.stars)G.results[G.lv]=rec;if(G.unlocked<=G.lv+1)G.unlocked=Math.min(LEVELS.length,G.lv+2);
+  renderBoard();renderChips();say(`🎉 抓到了！霧精靈就是<b>${NAMES[idx]}</b>！`,'good');bubble('被你找到了…');
+  setTimeout(()=>{let h=`<h2>🎉 抓到了！就是${NAMES[idx]}</h2><div style="width:110px;margin:0 auto">${draw(SETS[G.lv][idx])}</div>
+   <p class="stars" style="font-size:1.6em;text-align:center">${stars(st)}</p>
+   <p style="font-size:.9em">★ 抓到霧精靈　★ ${L.best} 題內抓到（你用了 ${G.used} 題）　★ 沒用提示和預覽${G.lv==0?'（第一關預覽免費）':''}</p>
+   <p><b>你的問題路線</b></p>${chainHTML(rec)}`;
+   if(L.guess&&G.guess!=null)h+=`<p class="note">你一開始猜 ${G.guess} 題，答案是 <b>3 題</b>。${G.guess==3?'猜對了！':''}</p>`;
+   h+=`<p class="note">🔎 <b>發現：</b>${L.find}</p><p class="note">💭 <b>想一想：</b>${L.think}</p>
+   <p style="text-align:center">${G.lv<LEVELS.length-1?'<button class="btn main" id="nx">下一關 ▶</button>':'<button class="btn main" id="nx">看觀察紀錄 📒</button>'}<button class="btn" id="again">再玩一次</button></p>`;
+   overlay(h);$('nx').onclick=()=>{closeOv();if(G.lv<LEVELS.length-1)openLevel(G.lv+1);else showEnd()};$('again').onclick=()=>{closeOv();startLevel(G.lv)};},900);}
+function chainHTML(r){let h='<div class="chain"><span class="n">'+r.chain[0]+'</span>';
+  r.asked.forEach(a=>{h+=`<span class="q">${a.text.replace('嗎？','？')} ${a.yes?'是':'不是'}</span>→<span class="n">${a.after}</span>`});return h+'</div>'}
+function showEnd(){const rows=LEVELS.map((L,i)=>{const r=G.results[i];return `<tr><td>${i+1}. ${L.name}</td><td>${SETS[i].length}</td><td>${r?r.used:'-'}</td><td>${L.best}</td><td class="stars">${r?stars(r.stars):'-'}</td></tr>`}).join('');
+  const total=G.results.reduce((s,r)=>s+(r?r.stars:0),0);
+  $('endBox').innerHTML=`<p>你在雲島抓到了 ${G.results.filter(Boolean).length} 次霧精靈，共 ${total} 顆星。</p>
+  <table><tr><th>關卡</th><th>泡泡獸</th><th>你用了</th><th>最少</th><th>星星</th></tr>${rows}</table>
+  <p><b>泡泡獸數量和最少題數</b></p><table><tr><th>泡泡獸</th><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td></tr><tr><th>最少題數</th><td>1</td><td>2</td><td>3</td><td>4</td><td>?</td></tr></table>
+  <p class="note"><b>討論：</b><br>1. 32 隻泡泡獸要問幾題？1000 隻呢？說說你怎麼算的。<br>2. 第一關的老實霧精靈，有時候你運氣好可以少問幾題。「運氣好」和「方法好」差在哪裡？<br>3. 幫第 1 關的 8 隻泡泡獸做一張「檢索表」：每一層問一個問題，最後每一隻都分得出來。自然課的動植物檢索表也是這樣做的。</p>
+  <p style="text-align:center"><button class="btn main" id="endBack">回路線</button></p>
+  <p class="sign" style="color:#777">本遊戲由Peiching開發，角色與情境均為虛構</p>`;
+  $('endBack').onclick=()=>{renderLevels();show('sLevels')};closeOv();show('sEnd');}
+// 防長按、選字、雙指縮放
+['contextmenu','selectstart','dragstart'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300)e.preventDefault();lastT=n},{passive:false});
+// 測試掛鉤
+window.__GAME={G,LEVELS,SETS,QS,start:startLevel,f,candMask,allQ:()=>allQ,
+  pick(a,join,b){G.sel=a;G.join=join||null;G.sel2=b||null;renderChips()},ask:()=>$('ask').onclick()};
+})();
+</script>
+</body>
+</html>
