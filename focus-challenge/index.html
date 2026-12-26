@@ -317,16 +317,24 @@ body.staging{overflow:hidden;background:#0c262c}
 .phone.ring svg rect:nth-child(2){fill:#7ee0a0}
 @media (prefers-reduced-motion:reduce){.cloud{animation:none}}
 
-/* ===== v2.4：版面換位置 ===== */
-#fgame.staged.lay-side .fside{order:-1}
-#fgame.staged.lay-side.land .froom{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
-#fgame.staged.lay-side.port .froom{grid-template-rows:minmax(0,1fr) minmax(0,1.6fr)}
-#fgame.staged.lay-phone .phone{order:-1}
-#fgame.staged.lay-phone.land .fside{grid-template-rows:auto minmax(0,1fr)}
-#fgame.staged.lay-phone.port .fside{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
-#fgame.staged.lay-btn .fmain{grid-template-rows:auto minmax(0,1fr) 132px}
-#fgame.staged.lay-btn .sortbtns{order:1}
-#fgame.staged.lay-btn .beltwrap{order:2}
+
+/* ===== v2.5：規則上、按鈕下，窗外和手機排在中間（實際的列順序由 applyLayout 寫進 .froom） ===== */
+#fgame.staged .froom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-areas:"wall phone" "win win" "belt belt" "btn btn";grid-template-rows:auto minmax(0,1fr) 116px 84px}
+#fgame.staged .fmain,#fgame.staged .fside{display:contents}
+#fgame.staged .fmain .wall{grid-area:wall;min-height:0}
+#fgame.staged .phone{grid-area:phone;min-height:0;padding:6px 10px;gap:10px}
+#fgame.staged .phone svg{width:46px;height:46px}
+#fgame.staged .phone .pmsg{font-size:16px;margin:2px 0 4px}
+#fgame.staged .phone .zone-label{display:none}
+#fgame.staged .window{grid-area:win;min-height:0;height:auto}
+#fgame.staged .beltwrap{grid-area:belt;min-height:0}
+#fgame.staged .belt{height:auto}
+#fgame.staged .belt .box{top:50%;margin-top:-41px}
+#fgame.staged .sortbtns{grid-area:btn;min-height:0}
+.ftoy{top:50%;margin-top:-36px;width:72px;height:72px;left:0;z-index:3}
+.ftoy svg{width:100%;height:100%;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+.banner{z-index:4}
+.fcat{width:110px;height:82px}
 </style>
 </head>
 <body>
@@ -424,8 +432,7 @@ body.staging{overflow:hidden;background:#0c262c}
       <div class="sortbtns"><button id="sl">◀ 左邊抽屜</button><button id="sr">右邊抽屜 ▶</button></div>
     </div>
     <div class="fside">
-      <div class="banner" id="banner" hidden role="button" tabindex="0"></div>
-      <div class="window" id="win"><svg class="scenery" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4f0"/><stop offset="1" stop-color="#c9ecff"/></linearGradient></defs><rect width="300" height="200" fill="url(#sky)"/><circle cx="246" cy="40" r="22" fill="#ffd23f"/><circle cx="246" cy="40" r="30" fill="#ffd23f" opacity=".25"/><g class="cloud c1" fill="#fff"><ellipse cx="60" cy="38" rx="26" ry="12"/><ellipse cx="80" cy="32" rx="18" ry="12"/><ellipse cx="44" cy="34" rx="14" ry="9"/></g><g class="cloud c2" fill="#fff" opacity=".9"><ellipse cx="170" cy="62" rx="22" ry="9"/><ellipse cx="186" cy="56" rx="14" ry="9"/></g><path d="M0 140 Q60 100 120 132 T240 120 T300 128 V200 H0z" fill="#6cc25a"/><path d="M0 160 Q80 132 160 156 T300 150 V200 H0z" fill="#4ea845"/><rect x="196" y="112" width="40" height="30" fill="#f4e1c1"/><path d="M190 114 L216 92 L242 114z" fill="#d9534f"/><rect x="211" y="124" width="10" height="18" fill="#8b5a3c"/><g fill="#2f7d32"><circle cx="40" cy="128" r="14"/><circle cx="268" cy="134" r="12"/></g><rect x="38" y="138" width="4" height="14" fill="#7a4a1e"/><rect x="266" y="142" width="4" height="12" fill="#7a4a1e"/><g fill="#e5484d"><circle cx="110" cy="166" r="3"/><circle cx="130" cy="172" r="3"/><circle cx="150" cy="164" r="3"/></g></svg><span class="zone-label">窗外</span></div>
+      <div class="window" id="win"><div class="banner" id="banner" hidden role="button" tabindex="0"></div><svg class="scenery" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4f0"/><stop offset="1" stop-color="#c9ecff"/></linearGradient></defs><rect width="300" height="200" fill="url(#sky)"/><circle cx="246" cy="40" r="22" fill="#ffd23f"/><circle cx="246" cy="40" r="30" fill="#ffd23f" opacity=".25"/><g class="cloud c1" fill="#fff"><ellipse cx="60" cy="38" rx="26" ry="12"/><ellipse cx="80" cy="32" rx="18" ry="12"/><ellipse cx="44" cy="34" rx="14" ry="9"/></g><g class="cloud c2" fill="#fff" opacity=".9"><ellipse cx="170" cy="62" rx="22" ry="9"/><ellipse cx="186" cy="56" rx="14" ry="9"/></g><path d="M0 140 Q60 100 120 132 T240 120 T300 128 V200 H0z" fill="#6cc25a"/><path d="M0 160 Q80 132 160 156 T300 150 V200 H0z" fill="#4ea845"/><rect x="196" y="112" width="40" height="30" fill="#f4e1c1"/><path d="M190 114 L216 92 L242 114z" fill="#d9534f"/><rect x="211" y="124" width="10" height="18" fill="#8b5a3c"/><g fill="#2f7d32"><circle cx="40" cy="128" r="14"/><circle cx="268" cy="134" r="12"/></g><rect x="38" y="138" width="4" height="14" fill="#7a4a1e"/><rect x="266" y="142" width="4" height="12" fill="#7a4a1e"/><g fill="#e5484d"><circle cx="110" cy="166" r="3"/><circle cx="130" cy="172" r="3"/><circle cx="150" cy="164" r="3"/></g></svg><span class="zone-label">窗外</span></div>
       <div class="panel phone" id="phone">
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="4" width="32" height="56" rx="7" fill="#2b3a40"/><rect x="20" y="11" width="24" height="38" rx="2" fill="#9fd6f0"/><circle cx="32" cy="54" r="2.5" fill="#9aa"/></svg>
         <div><div class="zone-label" style="margin:0">手機</div><div class="idle">安靜中</div><div class="pmsg" id="pmsg"></div><button class="btn small pick" id="fpick">查看</button></div>
@@ -753,7 +760,8 @@ var FCore = (function () {
   var NOTICES = ['恭喜你！點這裡領取 50 點','新訊息：同學傳來一張貼圖','限時活動開始了，快點我','你有一個包裹待領取','有人按讚了你的作品'];
   var PHONES = ['阿嬤來電中……','媽媽：「晚餐想吃什麼？」','同學：「快看我剛傳的影片！」','未知號碼來電','爸爸：「放學我在門口等你」','遊戲通知：「體力已經回滿了！」','班級群組：「明天要帶什麼？」'];
   var GRACE = 1.5; // 規則剛換的 1.5 秒內，照舊規則分也算對
-  var LAYKEYS = ['sideFirst','phoneFirst','btnTop'];
+  var LAYKEYS = ['phoneLeft','winLow','btnTop']; // 手機移到左邊、窗外移到輸送帶下面、按鈕移到輸送帶上面
+  var TOYN = {1:3,2:4,3:5}, TOYS = ['bear','duck','robot'];
 
   function rng(seed){var a=(seed>>>0)||1;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   function rf(r,a,b){return a+r()*(b-a);}
@@ -838,13 +846,16 @@ var FCore = (function () {
       if(ty==='bubbles')d.n=ri(r,3,5);if(ty==='phone')d.text=pick(r,PHONES);
     });
     ruleEv.forEach(function(e){dist.push({t:e.t,type:e.type,dur:DUR[e.type]});});
+    // 輸送帶上的干擾玩偶：放在兩個箱子中間，跟箱子一起走，點了算分心
+    var slots=shuffle(r,boxes.slice(2,-2).map(function(b,i){return i+2;})).slice(0,TOYN[level]);
+    slots.forEach(function(i){dist.push({t:+((boxes[i].t+boxes[i+1].t)/2).toFixed(2),type:'toy',dur:P.travel,kind:pick(r,TOYS)});});
     dist.sort(function(a,b){return a.t-b.t;});
     // 規則通知的文字：照當下規則寫「對調」，真的會換、假的不會
     var flip=false;
     dist.forEach(function(d,i){d.id=i;if(d.type==='realRule'||d.type==='fakeRule'){d.text=swapText(rule,flip);if(d.type==='realRule')flip=!flip;}});
     // 版面換位置：每局最多 2 次
     var layTs=spacedTimes(r,P.layouts,25,LEN-15,20,mathT.concat(ruleTs));
-    var cur={sideFirst:false,phoneFirst:false,btnTop:false};
+    var cur={phoneLeft:false,winLow:false,btnTop:false};
     var layouts=layTs.map(function(lt){
       var n=ri(r,1,2),keys=shuffle(r,LAYKEYS).slice(0,n),next={};
       LAYKEYS.forEach(function(k){next[k]=cur[k];});keys.forEach(function(k){next[k]=!next[k];});
@@ -856,7 +867,7 @@ var FCore = (function () {
   function Sim(R){
     this.R=R;this.P=R.P;this.t=0;this.belt=[];this.lit=[];this.active=[];this.log=[];
     this.si=0;this.li=0;this.di=0;this.mi=0;this.yi=0;this.mathOpen=false;this.mathEnds=[];this.tapped={};
-    this.flip=false;this.flipT=-99;this.lay={sideFirst:false,phoneFirst:false,btnTop:false};
+    this.flip=false;this.flipT=-99;this.lay={phoneLeft:false,winLow:false,btnTop:false};
   }
   Sim.prototype.prog=function(b){return Math.min(1,Math.max(0,(this.t-b.t)/this.P.travel));};
   Sim.prototype.view=function(){return ruleView(this.R.rule,this.flip);};
@@ -926,7 +937,7 @@ var FCore = (function () {
       fakeWrong:wrongAfter('fakeRule'),realWrong:wrongAfter('realRule'),layouts:R.layouts.filter(function(y){return y.t<self.t;}).length};
   };
 
-  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,TARGETS:TARGETS,LAYKEYS:LAYKEYS,GRACE:GRACE,rng:rng,makeRound:makeRound,Sim:Sim,ruleSide:ruleSide,ruleView:ruleView};
+  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,TARGETS:TARGETS,LAYKEYS:LAYKEYS,TOYN:TOYN,GRACE:GRACE,rng:rng,makeRound:makeRound,Sim:Sim,ruleSide:ruleSide,ruleView:ruleView};
 })();
 </script>
 
@@ -989,7 +1000,7 @@ function fit(){
 let pendingStart=null;
 function requestStart(fn){au();if(innerHeight>innerWidth*1.05){pendingStart=fn;$('#rotate').hidden=false;}else fn();}
 function runPending(){const f=pendingStart;pendingStart=null;$('#rotate').hidden=true;if(f)f();}
-function onResize(){if(pendingStart&&innerWidth>=innerHeight)runPending();fit();if(typeof F!=='undefined'&&F&&!F.ended&&$('#fgame').hidden===false)renderBelt();}
+function onResize(){if(pendingStart&&innerWidth>=innerHeight)runPending();fit();if(typeof F!=='undefined'&&F&&!F.ended&&$('#fgame').hidden===false){applyLayout(F.sim.lay);renderBelt();}}
 addEventListener('resize',onResize);addEventListener('orientationchange',()=>setTimeout(onResize,300));
 if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 
@@ -997,7 +1008,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 // ===== 入口：首頁 =====
 let level=store.get('fc_level',1);
 let mode=location.hash==='#memory'?'memory':location.hash==='#focus'?'focus':store.get('fc_mode','focus');
-const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','要按的燈每局顏色不同，看規則卡；其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點；但窗外的「規則更新」有時是真的，要看規則卡有沒有變。','窗外、手機、按鈕的位置偶爾會換。']},
+const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','要按的燈每局顏色不同，看規則卡；其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點；但窗外的「規則更新」有時是真的，要看規則卡有沒有變。','窗外、手機、按鈕的位置偶爾會換；輸送帶上的玩偶不用分，點了也算分心。']},
   memory:{name:'記憶模式',sub:'記住任務，邊被打斷邊完成',rules:['開場看任務的時間：暖身 30 秒、挑戰 20 秒、專家 15 秒。任務數：暖身 4 個，挑戰、專家 5 個。','時間一到，任務清單就消失，不會再出現。','過程中會跳出各種干擾，一定要處理完才能繼續。','2 分鐘後，看看你真正完成了幾個。']}};
 function renderStart(){
   $('#levels').innerHTML=[1,2,3].map(n=>{const L=Core.LEVELS[n];return `<button class="lv" data-lv="${n}" aria-pressed="${n===level}"><strong>${L.name}</strong><span>${L.hint}</span></button>`;}).join('');
@@ -1252,10 +1263,15 @@ $('#rbox').addEventListener('click',e=>{if(e.target.id==='again')startBrief();el
 
 
 // ================= 專注模式 =================
-const FD_ABBR={bubbles:'泡',cat:'貓',notice:'通',phone:'電',beep:'嗶',fakeRule:'假',realRule:'規',layout:'換',math:'算'};
-const FD_NAME={bubbles:'泡泡',cat:'窗外的貓',notice:'跳出來的通知',phone:'手機響',beep:'警報聲',fakeRule:'假的規則更新',realRule:'真的規則更新',layout:'版面換位置',math:'算術題'};
+const FD_ABBR={toy:'偶',bubbles:'泡',cat:'貓',notice:'通',phone:'電',beep:'嗶',fakeRule:'假',realRule:'規',layout:'換',math:'算'};
+const FD_NAME={toy:'輸送帶上的玩偶',bubbles:'泡泡',cat:'窗外的貓',notice:'跳出來的通知',phone:'手機響',beep:'警報聲',fakeRule:'假的規則更新',realRule:'真的規則更新',layout:'版面換位置',math:'算術題'};
 const CAT_SVG='<svg viewBox="0 0 96 72" aria-hidden="true"><path d="M20 40c0-12 14-18 30-18s28 6 28 18-12 22-29 22S20 52 20 40z" fill="#f0a24a"/><path d="M78 36c10-4 14-14 12-22" stroke="#f0a24a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="24" cy="30" r="14" fill="#f0a24a"/><path d="M13 22l2-14 9 9zM26 17l8-10 3 13z" fill="#f0a24a"/><circle cx="19" cy="29" r="2" fill="#222"/><circle cx="29" cy="29" r="2" fill="#222"/><path d="M22 35q2 2 4 0" stroke="#222" stroke-width="1.5" fill="none"/><rect x="30" y="56" width="7" height="12" rx="3" fill="#e08f36"/><rect x="58" y="56" width="7" height="12" rx="3" fill="#e08f36"/></svg>';
 let F=null,fraf=0,fRingIv=0;
+const TOY_SVG={
+  bear:'<svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="18" cy="18" r="10" fill="#a0673a"/><circle cx="54" cy="18" r="10" fill="#a0673a"/><circle cx="36" cy="38" r="26" fill="#b97a45"/><ellipse cx="36" cy="46" rx="12" ry="9" fill="#e8c39a"/><circle cx="27" cy="33" r="3.5" fill="#222"/><circle cx="45" cy="33" r="3.5" fill="#222"/><circle cx="36" cy="43" r="4" fill="#222"/><path d="M30 50q6 5 12 0" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>',
+  duck:'<svg viewBox="0 0 72 72" aria-hidden="true"><ellipse cx="38" cy="50" rx="26" ry="16" fill="#ffd23f"/><circle cx="30" cy="28" r="15" fill="#ffd23f"/><path d="M14 28l-10 4 10 4z" fill="#f08a24"/><circle cx="26" cy="24" r="3" fill="#222"/><path d="M44 46q10-8 16 2" stroke="#e6b800" stroke-width="3" fill="none"/></svg>',
+  robot:'<svg viewBox="0 0 72 72" aria-hidden="true"><rect x="34" y="4" width="4" height="10" fill="#6b7a80"/><circle cx="36" cy="5" r="4" fill="#e5484d"/><rect x="12" y="14" width="48" height="34" rx="8" fill="#9fb1b8"/><circle cx="26" cy="30" r="6" fill="#fff"/><circle cx="46" cy="30" r="6" fill="#fff"/><circle cx="26" cy="30" r="3" fill="#17424d"/><circle cx="46" cy="30" r="3" fill="#17424d"/><rect x="18" y="52" width="36" height="16" rx="4" fill="#7d9098"/></svg>'
+};
 
 function renderRulebar(){
   const R=F.R,P=R.P,V=F.sim.view();
@@ -1269,7 +1285,20 @@ function renderFLamps(){
 function fBoxEl(b){const c=FCore.BOXC[b.color];const d=document.createElement('div');d.className='box';d.style.setProperty('--c',c.c);d.dataset.id=b.id;
   d.innerHTML=`<b>${b.num}</b><small>${c.n}色</small>`;return d;}
 
-function applyLayout(lay){const g=$('#fgame');g.classList.toggle('lay-side',!!lay.sideFirst);g.classList.toggle('lay-phone',!!lay.phoneFirst);g.classList.toggle('lay-btn',!!lay.btnTop);}
+function applyLayout(lay){
+  lay=lay||{};const g=$('#fgame');
+  g.classList.toggle('lay-phone',!!lay.phoneLeft);g.classList.toggle('lay-win',!!lay.winLow);g.classList.toggle('lay-btn',!!lay.btnTop);
+  // 預設由上到下：燈牆＋手機、窗外、輸送帶、分類按鈕（規則卡固定在最上面）
+  let rows=lay.winLow?['top','belt','win','btn']:['top','win','belt','btn'];
+  if(lay.btnTop){const i=rows.indexOf('btn'),j=rows.indexOf('belt');rows[i]='belt';rows[j]='btn';}
+  const port=g.classList.contains('port');
+  const A={top:lay.phoneLeft?'"phone wall"':'"wall phone"',win:'"win win"',belt:'"belt belt"',btn:'"btn btn"'};
+  const S={top:'auto',win:'minmax(0,1fr)',belt:port?'136px':'116px',btn:port?'110px':'84px'};
+  const fr=$('#fgame .froom');
+  fr.style.gridTemplateAreas=rows.map(r=>A[r]).join(' ');
+  fr.style.gridTemplateRows=rows.map(r=>S[r]).join(' ');
+  fr.style.gridTemplateColumns=lay.phoneLeft?'minmax(0,1fr) minmax(0,2fr)':'minmax(0,2fr) minmax(0,1fr)';
+}
 function startFocus(){
   au();cancelAnimationFrame(fraf);
   const R=FCore.makeRound(level,(Date.now()^(Math.random()*1e9))>>>0);
@@ -1278,7 +1307,7 @@ function startFocus(){
   $('#flvtag').textContent=R.P.name+'難度・專注模式';
   renderRulebar();renderFLamps();
   $('#belt').innerHTML='';$$('#win .fx').forEach(x=>x.remove());$('#win').classList.remove('busy');$('#banner').hidden=true;$('#phone').classList.remove('ring');
-  show('fgame');
+  show('fgame');applyLayout(F.sim.lay);
   F.last=performance.now();fraf=requestAnimationFrame(floop);
 }
 function floop(now){
@@ -1309,6 +1338,8 @@ function renderBelt(){
   const belt=$('#belt'),W=belt.clientWidth||600,front=F.sim.front();
   F.sim.belt.forEach(b=>{const el=F.els[b.id];if(!el)return;const bw=el.offsetWidth||82,p=F.sim.prog(b);
     el.style.transform=`translateX(${Math.round((1-p)*(W-bw-8)+4)}px)`;el.classList.toggle('front',front===b);});
+  F.sim.active.forEach(d=>{if(d.type!=='toy')return;const el=(F.dEls[d.id]||[])[0];if(!el)return;const bw=el.offsetWidth||72,p=Math.min(1,Math.max(0,(F.gt-d.t)/F.R.P.travel));
+    el.style.transform=`translateX(${Math.round((1-p)*(W-bw-8)+4)}px)`;});
 }
 function fSort(side){
   if(!F||F.ended||F.paused)return;
@@ -1322,6 +1353,10 @@ $('#flamps').addEventListener('click',e=>{const b=e.target.closest('.lamp');if(!
 
 function tapD(id){if(!F||F.paused||F.ended)return false;if(F.sim.tapDist(id)){SND.pop();return true;}return false;}
 function distOn(d){
+  if(d.type==='toy'){
+    const b=document.createElement('button');b.className='fx ftoy';b.setAttribute('aria-label','玩偶');b.innerHTML=TOY_SVG[d.kind]||TOY_SVG.bear;
+    b.onclick=()=>{if(tapD(d.id)){tone(1400,.12,'square',.08,0,900);b.remove();}};$('#belt').appendChild(b);F.dEls[d.id]=[b];renderBelt();return;
+  }
   if(d.type==='bubbles'||d.type==='cat')$('#win').classList.add('busy');
   if(d.type==='bubbles'){
     for(let i=0;i<d.n;i++){const b=document.createElement('button');b.className='fx fbub';b.setAttribute('aria-label','泡泡');
@@ -1399,7 +1434,7 @@ function showFocusResult(){
     </div>
     <div class="sect"><h3>每 10 秒的正確率（整局 ${m.acc}%）</h3>
       <div class="chart">${chart}</div>
-      <div class="legend">長條上方的字是那 10 秒出現的干擾：泡＝泡泡、貓＝窗外的貓、通＝通知、電＝手機、嗶＝警報、假＝假規則、規＝真的換規則、換＝版面換位置、算＝算術題</div>
+      <div class="legend">長條上方的字是那 10 秒出現的干擾：泡＝泡泡、貓＝窗外的貓、通＝通知、電＝手機、嗶＝警報、假＝假規則、規＝真的換規則、換＝版面換位置、偶＝輸送帶玩偶、算＝算術題</div>
       <p style="margin:8px 0 0">${esc(insight)}</p></div>
     <div class="sect"><h3>被吸引過去的干擾與規則變化</h3><p style="margin:0">${tappedNames.length?esc(tappedNames.join('、')):'一次都沒點，全部忍住了。'}（可以點的干擾共 ${m.distTotal} 次）</p>${fakeLine}</div>
     <div class="sect"><h3>想一想</h3><ul><li>哪一種干擾最難忍住不看？為什麼？</li><li>正確率掉下來的那一段，你當時在想什麼？</li><li>下次你想用什麼方法把自己拉回來？例如只盯輸送帶、心裡默念規則。</li></ul></div>
