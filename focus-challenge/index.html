@@ -82,7 +82,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 .box small{font-size:12px;font-weight:700;opacity:.95}
 .box.sel{outline:4px solid var(--acc);outline-offset:3px}
 .box.lift{opacity:.3}
-.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;opacity:.9;transform-origin:center}
+.dragghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;opacity:.9;transform-origin:center}
 .cabinet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--cab);padding:10px;border-radius:14px}
 .drawer{background:#8a6246;border-radius:10px;padding:10px;min-height:130px;position:relative;border:3px solid transparent}
 .drawer .zone-label{color:#f3e2cf;display:flex;justify-content:space-between;align-items:center}
@@ -213,7 +213,8 @@ h1,h2,h3{margin:0;line-height:1.1}
 .phone.ring .pick{display:block}
 .phone .idle{font-size:14px;color:#5a6266}
 .phone.ring .idle{display:none}
-.banner{position:fixed;right:14px;top:10px;z-index:20;background:#fff;color:#1d2326;border:3px solid var(--acc);border-radius:14px;padding:12px 16px;font-weight:900;font-size:18px;max-width:min(380px,82vw);box-shadow:0 10px 30px rgba(0,0,0,.3);animation:drop .3s ease;text-align:left}
+.fside{position:relative}
+.banner{position:absolute;left:8px;right:8px;top:8px;z-index:20;background:#fff;color:#1d2326;border:3px solid var(--acc);border-radius:14px;padding:12px 16px;font-weight:900;font-size:18px;max-width:min(380px,82vw);box-shadow:0 10px 30px rgba(0,0,0,.3);animation:drop .3s ease;text-align:left}
 @keyframes drop{from{transform:translateY(-30px);opacity:0}}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .tiles div{background:rgba(255,255,255,.08);border-radius:14px;padding:12px;text-align:center;font-size:14px}
@@ -238,6 +239,64 @@ h1,h2,h3{margin:0;line-height:1.1}
   .fbub,.fcat,.phone.ring svg,.banner{animation:none!important}
   .fcat{left:30%}
 }
+
+/* ===== 縮放舞台（v2.2）：遊戲畫面用固定設計尺寸排好，再整體等比縮放到螢幕裡 ===== */
+body.staging{overflow:hidden;background:#0c262c}
+#game.staged,#fgame.staged{position:fixed;left:50%;top:50%;width:var(--sw);height:var(--sh);min-height:0;transform:translate(-50%,-50%) scale(var(--sc));transform-origin:center;overflow:hidden;grid-template-rows:auto auto minmax(0,1fr)}
+.staged .top{padding:6px 12px;gap:10px;flex-wrap:nowrap}
+.staged .timer{font-size:24px;min-width:110px;flex:none}
+.staged .lvtag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staged .top .btn{flex:none}
+.staged .lamps{flex-wrap:nowrap;gap:6px}
+.staged .lamp{width:60px}
+.staged .bulb{width:40px;height:40px}
+.staged .overlay .card{max-height:calc(var(--sh) - 32px);overflow:auto}
+/* 記憶模式 */
+#game.staged .wall{padding:8px 12px 10px}
+#game.staged .room{overflow:hidden;padding:10px;gap:10px;min-height:0}
+#game.staged .col{gap:10px;min-height:0}
+#game.staged .col:first-child{grid-template-rows:minmax(0,1fr) auto}
+#game.staged.land .room{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#game.staged.port .room{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+#game.staged .table{min-height:0;padding:10px;overflow:hidden}
+#game.staged .box{width:72px;height:72px}
+#game.staged .box b{font-size:28px}
+#game.staged .drawer{min-height:112px;padding:8px}
+#game.staged .drawer .boxes{min-height:58px}
+#game.staged .drawer .box{width:54px;height:54px}
+#game.staged .drawer .box b{font-size:22px}
+#game.staged .station{grid-template-columns:auto minmax(0,1fr);gap:10px}
+#game.staged .panel{padding:8px 10px}
+#game.staged .zone-label{margin-bottom:2px;font-size:13px;line-height:1.4}
+#game.staged .bellbtn{min-width:96px;padding:6px 10px}
+#game.staged .bellbtn svg{width:58px;height:58px}
+#game.staged .plant svg{width:46px;height:52px}
+#game.staged .keypad .disp{height:36px;line-height:36px;font-size:22px;margin-bottom:5px}
+#game.staged .keys{gap:5px}
+#game.staged .keys button{min-height:38px;font-size:19px}
+/* 專注模式 */
+#fgame.staged .rulebar{padding:6px 10px;gap:6px}
+#fgame.staged .rule{font-size:17px;min-height:44px;padding:4px 10px}
+#fgame.staged.land .rulebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}
+#fgame.staged.land .rule.lamprule{grid-column:auto}
+#fgame.staged.port .rulebar{grid-template-columns:1fr 1fr}
+#fgame.staged.port .rule.lamprule{grid-column:1/-1}
+#fgame.staged .froom{overflow:hidden;padding:10px;gap:10px;min-height:0}
+#fgame.staged.land .froom{grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#fgame.staged.port .froom{grid-template-columns:1fr;grid-template-rows:minmax(0,1.6fr) minmax(0,1fr)}
+#fgame.staged .fmain{gap:10px;grid-template-rows:auto 132px minmax(0,1fr);min-height:0}
+#fgame.staged .fmain .wall{padding:8px}
+#fgame.staged .belt{height:132px}
+#fgame.staged .belt .box{width:82px;height:82px;top:19px}
+#fgame.staged .sortbtns{min-height:0;grid-template-rows:minmax(0,1fr)}
+#fgame.staged .sortbtns button{min-height:0;height:100%;font-size:26px}
+#fgame.staged .fside{gap:10px;min-height:0}
+#fgame.staged.land .fside{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+#fgame.staged.port .fside{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#fgame.staged .window{height:auto;min-height:0}
+/* 直拿提示 */
+.rotate-ico{width:84px;height:84px;margin:0 auto 6px;display:block}
+.hint{font-size:14px;opacity:.8;margin-top:8px}
 </style>
 </head>
 <body>
@@ -254,6 +313,7 @@ h1,h2,h3{margin:0;line-height:1.1}
         <button class="btn" id="go">開始挑戰</button>
         <button class="btn ghost small" id="mute1" aria-pressed="false">音效：開</button>
       </div>
+      <div class="hint">建議把手機或平板橫過來玩，畫面比較大。</div>
       <div class="history" id="history"></div>
       <div class="foot"><button id="errbtn">錯誤記錄：0 筆</button><div id="errbox" hidden></div></div>
     </div>
@@ -334,6 +394,7 @@ h1,h2,h3{margin:0;line-height:1.1}
       <div class="sortbtns"><button id="sl">◀ 左邊抽屜</button><button id="sr">右邊抽屜 ▶</button></div>
     </div>
     <div class="fside">
+      <div class="banner" id="banner" hidden role="button" tabindex="0"></div>
       <div class="window" id="win"><span class="zone-label">窗外</span></div>
       <div class="panel phone" id="phone">
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="4" width="32" height="56" rx="7" fill="#2b3a40"/><rect x="20" y="11" width="24" height="38" rx="2" fill="#9fd6f0"/><circle cx="32" cy="54" r="2.5" fill="#9aa"/></svg>
@@ -355,7 +416,6 @@ h1,h2,h3{margin:0;line-height:1.1}
   <div class="rbox" id="frbox"></div>
 </section>
 
-<div class="banner" id="banner" hidden role="button" tabindex="0"></div>
 
 <div class="overlay" id="dist" hidden><div class="card" id="dcard"></div></div>
 <div class="overlay" id="confirm" hidden>
@@ -366,6 +426,14 @@ h1,h2,h3{margin:0;line-height:1.1}
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="overlay" id="rotate" hidden>
+  <div class="card">
+    <svg class="rotate-ico" viewBox="0 0 84 84" aria-hidden="true"><rect x="28" y="8" width="28" height="48" rx="5" fill="none" stroke="#17424d" stroke-width="4"/><rect x="18" y="52" width="48" height="28" rx="5" fill="#ffc83d" stroke="#17424d" stroke-width="4"/><path d="M66 22a22 22 0 0 1 8 18" stroke="#17424d" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M70 40l4 4 4-6" stroke="#17424d" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+    <h3>把裝置橫過來玩</h3>
+    <p class="sub">橫的畫面比較大，轉過來就會自動開始。</p>
+    <button class="btn" id="rotgo">直的也可以，開始</button>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -813,7 +881,32 @@ function setMute(m){muted=m;store.set('fc_mute',m);['#mute1','#mute2','#mute3'].
 let toastT=0;
 function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,1800);}
 function shake(el){if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),500);}
-function show(id){$$('.screen').forEach(s=>s.hidden=s.id!==id);scrollTo(0,0);}
+function show(id){$$('.screen').forEach(s=>s.hidden=s.id!==id);scrollTo(0,0);fit();}
+// ===== 入口：縮放舞台（v2.2）=====
+// 遊戲畫面用固定設計尺寸排版：橫放高 560、寬 960～1400 依螢幕比例；直放寬 560、高 900～1300。再整體等比縮放到螢幕裡，所有區域都看得到。
+const STAGED=['#game','#fgame'];
+function fit(){
+  const sec=STAGED.map(s=>$(s)).find(s=>!s.hidden);
+  STAGED.forEach(s=>{const e=$(s);if(e!==sec)e.classList.remove('staged','land','port');});
+  document.body.classList.toggle('staging',!!sec);
+  const home=sec||document.body;
+  ['#dist','#confirm','#toast'].forEach(s=>{const e=$(s);if(e&&e.parentNode!==home)home.appendChild(e);});
+  if(!sec)return;
+  const vv=window.visualViewport,vw=(vv&&vv.width)||innerWidth,vh=(vv&&vv.height)||innerHeight;
+  const land=vw>=vh*0.95;let W,H;
+  if(land){H=560;W=Math.round(Math.min(1400,Math.max(960,vw/vh*H)));}
+  else{W=560;H=Math.round(Math.min(1300,Math.max(900,vh/vw*W)));}
+  const sc=Math.min(vw/W,vh/H);
+  sec.classList.add('staged');sec.classList.toggle('land',land);sec.classList.toggle('port',!land);
+  sec.style.setProperty('--sw',W+'px');sec.style.setProperty('--sh',H+'px');sec.style.setProperty('--sc',String(Math.round(sc*1000)/1000));
+}
+let pendingStart=null;
+function requestStart(fn){au();if(innerHeight>innerWidth*1.05){pendingStart=fn;$('#rotate').hidden=false;}else fn();}
+function runPending(){const f=pendingStart;pendingStart=null;$('#rotate').hidden=true;if(f)f();}
+function onResize(){if(pendingStart&&innerWidth>=innerHeight)runPending();fit();if(typeof F!=='undefined'&&F&&!F.ended&&$('#fgame').hidden===false)renderBelt();}
+addEventListener('resize',onResize);addEventListener('orientationchange',()=>setTimeout(onResize,300));
+if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
+
 
 // ===== 入口：首頁 =====
 let level=store.get('fc_level',1);
@@ -855,7 +948,8 @@ function startBrief(){
   clearInterval(briefIv);
   briefIv=setInterval(()=>{const left=10-(performance.now()-t0)/1000;$('#bcount').textContent=Math.max(0,Math.ceil(left));if(left<=0)startGame();},100);
 }
-$('#go').addEventListener('click',()=>mode==='focus'?startFocus():startBrief());
+$('#go').addEventListener('click',()=>requestStart(()=>mode==='focus'?startFocus():startBrief()));
+$('#rotgo').addEventListener('click',runPending);
 $('#bgo').addEventListener('click',()=>startGame());
 
 // ===== 入口：遊戲畫面 =====
@@ -917,7 +1011,7 @@ addEventListener('pointermove',e=>{
   const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
   if(!drag.moved&&Math.hypot(dx,dy)>8){
     drag.moved=true;const r=drag.el.getBoundingClientRect();
-    const g=drag.el.cloneNode(true);g.classList.add('ghost');g.classList.remove('sel');g.style.width=r.width+'px';g.style.height=r.height+'px';
+    const g=drag.el.cloneNode(true);g.classList.add('dragghost');g.classList.remove('sel');g.style.width=r.width+'px';g.style.height=r.height+'px';
     document.body.appendChild(g);drag.ghost=g;drag.w=r.width;drag.h=r.height;drag.el.classList.add('lift');
   }
   if(drag.moved){
@@ -1093,7 +1187,7 @@ function startFocus(){
   F={R,sim:new FCore.Sim(R),gt:0,last:performance.now(),paused:false,ended:false,els:{},dEls:{}};
   $('#flvtag').textContent=R.P.name+'難度・專注模式';
   renderRulebar();renderFLamps();
-  $('#belt').innerHTML='';$('#win').innerHTML='<span class="zone-label">窗外</span>';$('#banner').hidden=true;$('#phone').classList.remove('ring');
+  $('#belt').innerHTML='';$$('#win .fx').forEach(x=>x.remove());$('#banner').hidden=true;$('#phone').classList.remove('ring');
   show('fgame');
   F.last=performance.now();fraf=requestAnimationFrame(floop);
 }
@@ -1220,7 +1314,7 @@ function showFocusResult(){
 $('#frbox').addEventListener('click',e=>{if(e.target.id==='fagain')startFocus();else if(e.target.id==='fhome'){F=null;renderStart();show('start');}});
 
 // ===== 測試積木：開發用掛鉤（網址加 #test 才開）=====
-if(location.hash==='#test'){window.__fc={get G(){return G;},get F(){return F;},startDist,endGame,el,startFocus,fstep,endFocus,setMode(m){mode=m;}};}
+if(location.hash==='#test'){window.__fc={get G(){return G;},get F(){return F;},startDist,endGame,el,startFocus,fstep,endFocus,fit,setMode(m){mode=m;}};}
 
 setMute(muted);
 renderStart();
