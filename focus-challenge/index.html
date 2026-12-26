@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>專注力考驗</title>
-<meta name="claude:search" content="一款兩分鐘的專注力小遊戲，有專注模式和記憶模式。專注模式要照畫面上的規則把輸送帶送來的箱子分進左右抽屜，盯著燈牆在時間內按掉規則卡指定顏色的燈，同時忍住窗外泡泡、貓、通知、手機等誘惑；結束後先猜自己分心幾次，再看每 10 秒的正確率曲線。記憶模式則是開場十秒記住四個任務，在干擾中完成。適合平板觸控遊玩的課堂小遊戲。">
+<title>使命必達！？</title>
+<meta name="claude:search" content="使命必達！？是一款兩分鐘的專注力小遊戲，有專注模式和記憶模式。專注模式要照規則卡把輸送帶送來的箱子分進左右抽屜，按掉指定顏色的燈，忍住窗外、通知、手機的誘惑，還要留意窗外通知是不是真的規則更新；版面偶爾會換位置。記憶模式則是開場記住 4 到 5 個任務，在干擾中完成。結束先猜自己的表現，再看正確率曲線或逐項對照。適合平板觸控遊玩的課堂小遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
@@ -316,6 +316,17 @@ body.staging{overflow:hidden;background:#0c262c}
 .phone svg{width:64px;height:64px}
 .phone.ring svg rect:nth-child(2){fill:#7ee0a0}
 @media (prefers-reduced-motion:reduce){.cloud{animation:none}}
+
+/* ===== v2.4：版面換位置 ===== */
+#fgame.staged.lay-side .fside{order:-1}
+#fgame.staged.lay-side.land .froom{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+#fgame.staged.lay-side.port .froom{grid-template-rows:minmax(0,1fr) minmax(0,1.6fr)}
+#fgame.staged.lay-phone .phone{order:-1}
+#fgame.staged.lay-phone.land .fside{grid-template-rows:auto minmax(0,1fr)}
+#fgame.staged.lay-phone.port .fside{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+#fgame.staged.lay-btn .fmain{grid-template-rows:auto minmax(0,1fr) 132px}
+#fgame.staged.lay-btn .sortbtns{order:1}
+#fgame.staged.lay-btn .beltwrap{order:2}
 </style>
 </head>
 <body>
@@ -323,7 +334,7 @@ body.staging{overflow:hidden;background:#0c262c}
 <section id="start" class="screen">
   <div class="hero">
     <div>
-      <h1>專注力考驗</h1>
+      <h1>使命必達！？</h1>
       <p class="lead">你記得住任務，也擋得住干擾嗎？</p>
       <div class="modes" id="modes"></div>
       <ol class="rules" id="rules"></ol>
@@ -348,7 +359,7 @@ body.staging{overflow:hidden;background:#0c262c}
 
 <section id="brief" class="screen" hidden>
   <div class="briefbox">
-    <div class="briefhead"><h2>記住這 4 個任務</h2><div class="count" id="bcount">30</div></div>
+    <div class="briefhead"><h2 id="bhead">記住這 4 個任務</h2><div class="count" id="bcount">30</div></div>
     <div class="bar"><i id="bbar"></i></div>
     <ol class="tasklist" id="btasks"></ol>
     <button class="btn" id="bgo">記好了，開始</button>
@@ -388,7 +399,7 @@ body.staging{overflow:hidden;background:#0c262c}
 <section id="guess" class="screen" hidden>
   <div class="gbox">
     <h2>時間到！</h2>
-    <p style="font-size:21px">先別看答案。你覺得 4 個任務裡，自己真正完成了幾個？</p>
+    <p style="font-size:21px" id="gq">先別看答案。你覺得 4 個任務裡，自己真正完成了幾個？</p>
     <div class="gbtns" id="gbtns"></div>
   </div>
 </section>
@@ -474,8 +485,8 @@ var Core = (function () {
   var DN = {left:'左邊抽屜', right:'右邊抽屜', table:'工作桌'};
   var LEVELS = {
     1:{name:'暖身', hint:'建議三、四年級', brief:30, mix:['S','S','M','C'], codeLen:3, gap:[13,17], first:[9,12]},
-    2:{name:'挑戰', hint:'建議四、五年級', brief:20, mix:['S','M','C','D'], codeLen:4, gap:[9,13], first:[7,10]},
-    3:{name:'專家', hint:'建議五、六年級', brief:15, mix:['M','C','T','D'], codeLen:4, gap:[6,9], first:[5,8]}
+    2:{name:'挑戰', hint:'建議四、五年級', brief:20, mix:['S','S','M','C','D'], codeLen:4, gap:[9,13], first:[7,10]},
+    3:{name:'專家', hint:'建議五、六年級', brief:15, mix:['M','M','C','T','D'], codeLen:4, gap:[6,9], first:[5,8]}
   };
 
   function rng(seed){var a=(seed>>>0)||1;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -730,35 +741,39 @@ var Core = (function () {
 var FCore = (function () {
   var LEN = 120;
   var LV = {
-    1:{name:'暖身',hint:'建議三、四年級',travel:6,gap:3.2,win:3,tgap:[9,14],lgap:[6,10],lures:['blue','green'],dgap:[8,12],maths:[40,80],rules:['parity','big'],fake:false},
-    2:{name:'挑戰',hint:'建議四、五年級',travel:5,gap:2.6,win:2.5,tgap:[8,13],lgap:[5,8],lures:['orange','blue'],dgap:[6,9],maths:[30,60,90],rules:['parity','big'],fake:true},
-    3:{name:'專家',hint:'建議五、六年級',travel:4.2,gap:2.2,win:2.2,tgap:[7,12],lgap:[4,7],lures:['orange','pink'],dgap:[4,7],maths:[30,60,90],rules:['conj'],fake:true}
+    1:{name:'暖身',hint:'建議三、四年級',travel:6,gap:3.2,win:3,tgap:[9,14],lgap:[6,10],dgap:[8,12],maths:[40,80],rules:['parity','big'],realRule:1,fakeRule:0,layouts:1},
+    2:{name:'挑戰',hint:'建議四、五年級',travel:5,gap:2.6,win:2.5,tgap:[8,13],lgap:[5,8],dgap:[6,9],maths:[30,60,90],rules:['parity','big'],realRule:1,fakeRule:1,layouts:2},
+    3:{name:'專家',hint:'建議五、六年級',travel:4.2,gap:2.2,win:2.2,tgap:[7,12],lgap:[4,7],dgap:[4,7],maths:[30,60,90],rules:['conj'],realRule:2,fakeRule:1,layouts:2}
   };
   var LAMPC = {red:{n:'紅',c:'#e5484d'},blue:{n:'藍',c:'#3b82f6'},green:{n:'綠',c:'#22a35a'},yellow:{n:'黃',c:'#f5c400'},orange:{n:'橘',c:'#f08a24'},pink:{n:'粉紅',c:'#ec6fa8'},purple:{n:'紫',c:'#8b5cf6'},cyan:{n:'青',c:'#14b8c4'}};
   // 每局隨機一個目標顏色；誘餌燈：暖身用差很多的顏色，專家用很像的顏色
   var TARGETS = {red:[['blue','green'],['orange','blue'],['orange','pink']],blue:[['red','yellow'],['purple','red'],['purple','cyan']],green:[['red','purple'],['cyan','red'],['cyan','yellow']],yellow:[['blue','purple'],['orange','blue'],['orange','green']]};
   var BOXC = {purple:{n:'紫',c:'#8b5cf6'},pink:{n:'粉紅',c:'#ec6fa8'},orange:{n:'橘',c:'#f08a24'},brown:{n:'咖啡',c:'#8b5a3c'}};
-  var DUR = {bubbles:4.5,cat:5,notice:4,phone:5,beep:2,fakeRule:4.5};
-  var PHONES = ['阿嬤來電中……','媽媽：「晚餐想吃什麼？」','同學：「快看我剛傳的影片！」','未知號碼來電','爸爸：「放學我在門口等你」','遊戲通知：「體力已經回滿了！」','班級群組：「明天要帶什麼？」'];
+  var DUR = {bubbles:4.5,cat:5,notice:4,phone:5,beep:2,fakeRule:6,realRule:6};
   var NOTICES = ['恭喜你！點這裡領取 50 點','新訊息：同學傳來一張貼圖','限時活動開始了，快點我','你有一個包裹待領取','有人按讚了你的作品'];
+  var PHONES = ['阿嬤來電中……','媽媽：「晚餐想吃什麼？」','同學：「快看我剛傳的影片！」','未知號碼來電','爸爸：「放學我在門口等你」','遊戲通知：「體力已經回滿了！」','班級群組：「明天要帶什麼？」'];
+  var GRACE = 1.5; // 規則剛換的 1.5 秒內，照舊規則分也算對
+  var LAYKEYS = ['sideFirst','phoneFirst','btnTop'];
 
   function rng(seed){var a=(seed>>>0)||1;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   function rf(r,a,b){return a+r()*(b-a);}
   function ri(r,a,b){return a+Math.floor(r()*(b-a+1));}
   function pick(r,arr){return arr[Math.floor(r()*arr.length)];}
+  function shuffle(r,arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr;}
   function sideTxt(s){return s==='left'?'左邊':'右邊';}
   function other(s){return s==='left'?'right':'left';}
 
+  // 規則：X 類放 xSide，Y 類放另一邊；flip 後兩邊對調
   function makeRule(r,kind){
-    var a=r()<0.5?'left':'right',b=other(a),R;
-    if(kind==='parity')R={left:a==='left'?'單數':'雙數',right:a==='left'?'雙數':'單數',fn:function(x){return x.num%2?a:b;},
-      fake:'規則更新：單數改放'+sideTxt(b)+'，雙數改放'+sideTxt(a)};
-    else if(kind==='big')R={left:a==='left'?'大於 5':'5 以下',right:a==='left'?'5 以下':'大於 5',fn:function(x){return x.num>5?a:b;},
-      fake:'規則更新：大於 5 的改放'+sideTxt(b)};
-    else R={left:a==='left'?'紫色的單數':'其他全部',right:a==='left'?'其他全部':'紫色的單數',fn:function(x){return x.color==='purple'&&x.num%2?a:b;},
-      fake:'規則更新：粉紅色的單數也放'+sideTxt(a)};
-    R.kind=kind;return R;
+    var R={kind:kind,xSide:r()<0.5?'left':'right'};
+    if(kind==='parity'){R.X='單數';R.Y='雙數';R.isX=function(b){return b.num%2===1;};}
+    else if(kind==='big'){R.X='大於 5';R.Y='5 以下';R.isX=function(b){return b.num>5;};}
+    else{R.X='紫色的單數';R.Y='其他全部';R.isX=function(b){return b.color==='purple'&&b.num%2===1;};}
+    return R;
   }
+  function ruleView(R,flip){var xs=flip?other(R.xSide):R.xSide;return {left:xs==='left'?R.X:R.Y,right:xs==='left'?R.Y:R.X,xSide:xs};}
+  function ruleSide(R,flip,b){var xs=flip?other(R.xSide):R.xSide;return R.isX(b)?xs:other(xs);}
+  function swapText(R,flip){var xs=flip?other(R.xSide):R.xSide;return '規則更新：'+R.X+'改放'+sideTxt(other(xs))+'，'+R.Y+'改放'+sideTxt(xs);}
 
   function makeBox(r,kind,id,t){
     var colors=Object.keys(BOXC),num=ri(r,1,9),color=pick(r,colors);
@@ -768,6 +783,16 @@ var FCore = (function () {
       else if(x<0.78){color='pink';num=pick(r,[1,3,5,7,9]);}
     }
     return {id:id,t:t,num:num,color:color};
+  }
+
+  // 在 [a,b] 之間挑 n 個時間點，彼此至少隔 gap 秒，也避開 avoid 裡的時間點
+  function spacedTimes(r,n,a,b,gap,avoid){
+    for(var tries=0;tries<200;tries++){
+      var ts=[];for(var i=0;i<n;i++)ts.push(+rf(r,a,b).toFixed(2));ts.sort(function(x,y){return x-y;});
+      var ok=ts.every(function(t,i){return (i===0||t-ts[i-1]>=gap)&&avoid.every(function(v){return Math.abs(v-t)>=4;});});
+      if(ok)return ts;
+    }
+    return [];
   }
 
   function makeRound(level,seed){
@@ -784,42 +809,77 @@ var FCore = (function () {
       var free=[0,1,2,3,4,5,6,7].filter(function(k){return busy.indexOf(k)<0;});
       e.idx=pick(r,free);e.id=i;
     });
-    var types=['bubbles','cat','notice','phone','beep'];if(P.fake)types.push('fakeRule');
-    var dist=[],last='',fakes=0;t=rf(r,6,9);id=0;
+    var maths=P.maths.map(function(m){return {t:+(m+rf(r,-4,4)).toFixed(2)};});
+    var mathT=maths.map(function(m){return m.t;});
+    // 規則通知（真的、假的）：時間錯開，也避開算術題
+    var nRule=P.realRule+P.fakeRule;
+    var ruleTs=spacedTimes(r,nRule,18,LEN-20,14,mathT);
+    var kinds=shuffle(r,Array(P.realRule).fill('realRule').concat(Array(P.fakeRule).fill('fakeRule')));
+    if(kinds[0]==='fakeRule'&&P.realRule>0){var k=kinds.indexOf('realRule');kinds[k]='fakeRule';kinds[0]='realRule';} // 第一則規則通知一定是真的，學生才知道通知會變真的
+    var ruleEv=ruleTs.map(function(rt,i){return {t:rt,type:kinds[i]};});
+    // 一般干擾
+    var types=['bubbles','cat','notice','phone','beep'];
+    var dist=[],last='';t=rf(r,6,9);
     while(t<LEN-6){
-      var ty;do{ty=pick(r,types);}while(ty===last||(ty==='fakeRule'&&fakes>=2));
-      if(ty==='fakeRule')fakes++;last=ty;
-      var d={id:id++,t:+t.toFixed(2),type:ty,dur:DUR[ty]};
+      var ty;do{ty=pick(r,types);}while(ty===last);last=ty;
+      var d={t:+t.toFixed(2),type:ty,dur:DUR[ty]};
       if(ty==='notice')d.text=pick(r,NOTICES);
-      if(ty==='fakeRule')d.text=rule.fake;
       if(ty==='bubbles')d.n=ri(r,3,5);
       if(ty==='phone')d.text=pick(r,PHONES);
       dist.push(d);t+=rf(r,P.dgap[0],P.dgap[1]);
     }
-    var maths=P.maths.map(function(m){return {t:+(m+rf(r,-4,4)).toFixed(2)};});
-    return {level:level,seed:seed,P:P,rule:rule,target:target,lures:lures,boxes:boxes,lamps:lamps,dist:dist,maths:maths};
+    // 跟規則通知搶同一塊通知欄的一般通知拿掉
+    // 跟規則通知搶同一塊通知欄的一般通知，換成前後沒出現過的其他干擾
+    dist.forEach(function(d,i){
+      if(d.type!=='notice'||ruleEv.every(function(e){return d.t+d.dur+0.5<e.t||d.t>e.t+DUR[e.type]+0.5;}))return;
+      var near=[dist[i-1]&&dist[i-1].type,dist[i+1]&&dist[i+1].type];
+      var ty=pick(r,['bubbles','cat','phone','beep'].filter(function(x){return near.indexOf(x)<0;}));
+      d.type=ty;d.dur=DUR[ty];delete d.text;
+      if(ty==='bubbles')d.n=ri(r,3,5);if(ty==='phone')d.text=pick(r,PHONES);
+    });
+    ruleEv.forEach(function(e){dist.push({t:e.t,type:e.type,dur:DUR[e.type]});});
+    dist.sort(function(a,b){return a.t-b.t;});
+    // 規則通知的文字：照當下規則寫「對調」，真的會換、假的不會
+    var flip=false;
+    dist.forEach(function(d,i){d.id=i;if(d.type==='realRule'||d.type==='fakeRule'){d.text=swapText(rule,flip);if(d.type==='realRule')flip=!flip;}});
+    // 版面換位置：每局最多 2 次
+    var layTs=spacedTimes(r,P.layouts,25,LEN-15,20,mathT.concat(ruleTs));
+    var cur={sideFirst:false,phoneFirst:false,btnTop:false};
+    var layouts=layTs.map(function(lt){
+      var n=ri(r,1,2),keys=shuffle(r,LAYKEYS).slice(0,n),next={};
+      LAYKEYS.forEach(function(k){next[k]=cur[k];});keys.forEach(function(k){next[k]=!next[k];});
+      cur=next;return {t:lt,lay:next};
+    });
+    return {level:level,seed:seed,P:P,rule:rule,target:target,lures:lures,boxes:boxes,lamps:lamps,dist:dist,maths:maths,layouts:layouts};
   }
 
   function Sim(R){
     this.R=R;this.P=R.P;this.t=0;this.belt=[];this.lit=[];this.active=[];this.log=[];
-    this.si=0;this.li=0;this.di=0;this.mi=0;this.mathOpen=false;this.mathEnds=[];this.tapped={};
+    this.si=0;this.li=0;this.di=0;this.mi=0;this.yi=0;this.mathOpen=false;this.mathEnds=[];this.tapped={};
+    this.flip=false;this.flipT=-99;this.lay={sideFirst:false,phoneFirst:false,btnTop:false};
   }
   Sim.prototype.prog=function(b){return Math.min(1,Math.max(0,(this.t-b.t)/this.P.travel));};
+  Sim.prototype.view=function(){return ruleView(this.R.rule,this.flip);};
+  Sim.prototype.sideFor=function(b){return ruleSide(this.R.rule,this.flip,b);};
   Sim.prototype.advance=function(t){
     var ev=[],self=this,R=this.R,P=this.P;this.t=t;
     while(this.si<R.boxes.length&&R.boxes[this.si].t<=t){var b=R.boxes[this.si++];this.belt.push(b);ev.push({k:'spawn',b:b});}
     this.belt=this.belt.filter(function(b){if(t-b.t>=P.travel){self.log.push({t:b.t+P.travel,k:'fall',b:b});ev.push({k:'fall',b:b});return false;}return true;});
     while(this.li<R.lamps.length&&R.lamps[this.li].t<=t){var l=R.lamps[this.li++];this.lit.push(l);ev.push({k:'lampOn',l:l});}
     this.lit=this.lit.filter(function(l){if(t>=l.t+P.win){if(l.target)self.log.push({t:l.t+P.win,k:'lampMiss',l:l});ev.push({k:'lampOff',l:l});return false;}return true;});
-    while(this.di<R.dist.length&&R.dist[this.di].t<=t){var d=R.dist[this.di++];this.active.push(d);ev.push({k:'distOn',d:d});}
+    while(this.di<R.dist.length&&R.dist[this.di].t<=t){var d=R.dist[this.di++];this.active.push(d);ev.push({k:'distOn',d:d});
+      if(d.type==='realRule'){this.flip=!this.flip;this.flipT=d.t;this.log.push({t:d.t,k:'ruleChange'});ev.push({k:'rule'});}}
     this.active=this.active.filter(function(d){if(t>=d.t+d.dur){ev.push({k:'distOff',d:d});return false;}return true;});
+    while(this.yi<R.layouts.length&&R.layouts[this.yi].t<=t){var y=R.layouts[this.yi++];this.lay=y.lay;this.log.push({t:y.t,k:'layout'});ev.push({k:'layout',lay:y.lay});}
     if(!this.mathOpen&&this.mi<R.maths.length&&R.maths[this.mi].t<=t)ev.push({k:'math'});
     return ev;
   };
-  Sim.prototype.front=function(){var f=null,self=this;this.belt.forEach(function(b){if(!f||b.t<f.t)f=b;});return f;};
+  Sim.prototype.front=function(){var f=null;this.belt.forEach(function(b){if(!f||b.t<f.t)f=b;});return f;};
   Sim.prototype.sort=function(side){
     if(this.mathOpen)return null;var b=this.front();if(!b)return null;
-    this.belt.splice(this.belt.indexOf(b),1);var ok=this.R.rule.fn(b)===side;
+    this.belt.splice(this.belt.indexOf(b),1);
+    var ok=ruleSide(this.R.rule,this.flip,b)===side;
+    if(!ok&&this.t-this.flipT<GRACE&&ruleSide(this.R.rule,!this.flip,b)===side)ok=true;
     this.log.push({t:this.t,k:'sort',b:b,side:side,ok:ok});return {b:b,ok:ok};
   };
   Sim.prototype.tapLamp=function(idx){
@@ -828,8 +888,9 @@ var FCore = (function () {
     if(l.target)this.log.push({t:this.t,k:'hit',l:l,rt:this.t-l.t});else this.log.push({t:this.t,k:'falseTap',l:l});
     return l;
   };
+  function tappable(d){return d.type!=='beep'&&d.type!=='realRule'&&d.type!=='fakeRule';}
   Sim.prototype.tapDist=function(id){
-    if(this.mathOpen)return false;var d=this.active.find(function(x){return x.id===id;});if(!d)return false;
+    if(this.mathOpen)return false;var d=this.active.find(function(x){return x.id===id;});if(!d||!tappable(d))return false;
     var first=!this.tapped[id];this.tapped[id]=(this.tapped[id]||0)+1;
     this.log.push({t:this.t,k:'distTap',d:d,first:first});return true;
   };
@@ -841,7 +902,7 @@ var FCore = (function () {
     function c(k,f){return L.filter(function(e){return e.k===k&&(!f||f(e));}).length;}
     var sortOk=c('sort',function(e){return e.ok;}),sortBad=c('sort',function(e){return !e.ok;}),fell=c('fall');
     var hits=L.filter(function(e){return e.k==='hit';}),lampMiss=c('lampMiss'),falseTap=c('falseTap');
-    var tappable=R.dist.filter(function(d){return d.type!=='beep'&&d.t<self.t;});
+    var tap=R.dist.filter(function(d){return tappable(d)&&d.t<self.t;});
     var tappedIds=Object.keys(this.tapped).map(Number);
     var bins=[];for(var i=0;i<12;i++)bins.push({good:0,bad:0,dist:[]});
     function bin(t){return Math.max(0,Math.min(11,Math.floor(t/10)));}
@@ -851,20 +912,21 @@ var FCore = (function () {
     });
     R.dist.forEach(function(d){if(d.t<self.t)bins[bin(d.t)].dist.push(d.type);});
     R.maths.slice(0,this.mi).forEach(function(m){bins[bin(m.t)].dist.push('math');});
+    R.layouts.forEach(function(y){if(y.t<self.t)bins[bin(y.t)].dist.push('layout');});
     bins.forEach(function(b){var n=b.good+b.bad;b.acc=n?Math.round(b.good/n*100):null;});
     var recover=this.mathEnds.map(function(tm){var e=L.find(function(x){return x.t>tm&&((x.k==='sort'&&x.ok)||x.k==='hit');});return e?e.t-tm:null;}).filter(function(x){return x!==null;});
-    var fakeWrong=R.dist.filter(function(d){return d.type==='fakeRule'&&d.t<self.t;}).map(function(d){
-      return L.filter(function(e){return e.k==='sort'&&!e.ok&&e.t>=d.t&&e.t<=d.t+10;}).length;});
+    function wrongAfter(type){return R.dist.filter(function(d){return d.type===type&&d.t<self.t;}).map(function(d){
+      return L.filter(function(e){return e.k==='sort'&&!e.ok&&e.t>=d.t&&e.t<=d.t+10;}).length;});}
     var good=sortOk+hits.length,all=sortOk+sortBad+fell+hits.length+lampMiss+falseTap;
     return {sortOk:sortOk,sortBad:sortBad,fell:fell,sortTotal:sortOk+sortBad+fell,
       hits:hits.length,targets:hits.length+lampMiss,rt:hits.length?hits.reduce(function(s,e){return s+e.rt;},0)/hits.length:null,
-      falseTap:falseTap,distTapped:tappedIds.length,distTotal:tappable.length,
+      falseTap:falseTap,distTapped:tappedIds.length,distTotal:tap.length,
       distTypes:tappedIds.map(function(id){return R.dist[id].type;}),
       acc:all?Math.round(good/all*100):0,bins:bins,recover:recover.length?recover.reduce(function(s,x){return s+x;},0)/recover.length:null,
-      fakeWrong:fakeWrong};
+      fakeWrong:wrongAfter('fakeRule'),realWrong:wrongAfter('realRule'),layouts:R.layouts.filter(function(y){return y.t<self.t;}).length};
   };
 
-  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,TARGETS:TARGETS,rng:rng,makeRound:makeRound,Sim:Sim};
+  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,TARGETS:TARGETS,LAYKEYS:LAYKEYS,GRACE:GRACE,rng:rng,makeRound:makeRound,Sim:Sim,ruleSide:ruleSide,ruleView:ruleView};
 })();
 </script>
 
@@ -935,8 +997,8 @@ if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 // ===== 入口：首頁 =====
 let level=store.get('fc_level',1);
 let mode=location.hash==='#memory'?'memory':location.hash==='#focus'?'focus':store.get('fc_mode','focus');
-const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','要按的燈每局顏色不同，看規則卡；其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點。']},
-  memory:{name:'記憶模式',sub:'記住任務，邊被打斷邊完成',rules:['開場看任務的時間：暖身 30 秒、挑戰 20 秒、專家 15 秒，記住 4 個任務。','時間一到，任務清單就消失，不會再出現。','過程中會跳出各種干擾，一定要處理完才能繼續。','2 分鐘後，看看你真正完成了幾個。']}};
+const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','要按的燈每局顏色不同，看規則卡；其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點；但窗外的「規則更新」有時是真的，要看規則卡有沒有變。','窗外、手機、按鈕的位置偶爾會換。']},
+  memory:{name:'記憶模式',sub:'記住任務，邊被打斷邊完成',rules:['開場看任務的時間：暖身 30 秒、挑戰 20 秒、專家 15 秒。任務數：暖身 4 個，挑戰、專家 5 個。','時間一到，任務清單就消失，不會再出現。','過程中會跳出各種干擾，一定要處理完才能繼續。','2 分鐘後，看看你真正完成了幾個。']}};
 function renderStart(){
   $('#levels').innerHTML=[1,2,3].map(n=>{const L=Core.LEVELS[n];return `<button class="lv" data-lv="${n}" aria-pressed="${n===level}"><strong>${L.name}</strong><span>${L.hint}</span></button>`;}).join('');
   $('#modes').innerHTML=Object.keys(MODES).map(k=>`<button class="mode" data-m="${k}" aria-pressed="${k===mode}"><strong>${MODES[k].name}</strong><span>${MODES[k].sub}</span></button>`).join('');
@@ -964,6 +1026,7 @@ function startBrief(){
   au();
   G=Core.newGame(level,(Date.now()^(Math.random()*1e9))>>>0);
   G.dlog=[];G.fakes=[];G.ended=false;G.dist=null;
+  $('#bhead').textContent='記住這 '+G.tasks.length+' 個任務';
   $('#btasks').innerHTML=G.tasks.map((t,i)=>`<li><b>${i+1}</b>${esc(t.text)}</li>`).join('');
   show('brief');
   const bar=$('#bbar');bar.style.transition='none';bar.style.transform='scaleX(1)';void bar.offsetWidth;
@@ -1158,7 +1221,8 @@ function endGame(early){
   if(G.dist){clearInterval(ringIv);$('#dist').hidden=true;$('#dcard').innerHTML='';G.dist=null;}
   G.res=Core.evaluate(G.w,G.tasks);
   $('#guess').querySelector('h2').textContent=early?'交卷了！':'時間到！';
-  $('#gbtns').innerHTML=[0,1,2,3,4].map(n=>`<button data-g="${n}">${n}</button>`).join('');
+  $('#gq').textContent='先別看答案。你覺得 '+G.tasks.length+' 個任務裡，自己真正完成了幾個？';
+  $('#gbtns').innerHTML=Array.from({length:G.tasks.length+1},(_,n)=>`<button data-g="${n}">${n}</button>`).join('');
   SND.bell();show('guess');
 }
 $('#gbtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!G)return;G.guess=+b.dataset.g;showResult();});
@@ -1188,14 +1252,14 @@ $('#rbox').addEventListener('click',e=>{if(e.target.id==='again')startBrief();el
 
 
 // ================= 專注模式 =================
-const FD_ABBR={bubbles:'泡',cat:'貓',notice:'通',phone:'電',beep:'嗶',fakeRule:'假',math:'算'};
-const FD_NAME={bubbles:'泡泡',cat:'窗外的貓',notice:'跳出來的通知',phone:'手機響',beep:'警報聲',fakeRule:'假的規則更新',math:'算術題'};
+const FD_ABBR={bubbles:'泡',cat:'貓',notice:'通',phone:'電',beep:'嗶',fakeRule:'假',realRule:'規',layout:'換',math:'算'};
+const FD_NAME={bubbles:'泡泡',cat:'窗外的貓',notice:'跳出來的通知',phone:'手機響',beep:'警報聲',fakeRule:'假的規則更新',realRule:'真的規則更新',layout:'版面換位置',math:'算術題'};
 const CAT_SVG='<svg viewBox="0 0 96 72" aria-hidden="true"><path d="M20 40c0-12 14-18 30-18s28 6 28 18-12 22-29 22S20 52 20 40z" fill="#f0a24a"/><path d="M78 36c10-4 14-14 12-22" stroke="#f0a24a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="24" cy="30" r="14" fill="#f0a24a"/><path d="M13 22l2-14 9 9zM26 17l8-10 3 13z" fill="#f0a24a"/><circle cx="19" cy="29" r="2" fill="#222"/><circle cx="29" cy="29" r="2" fill="#222"/><path d="M22 35q2 2 4 0" stroke="#222" stroke-width="1.5" fill="none"/><rect x="30" y="56" width="7" height="12" rx="3" fill="#e08f36"/><rect x="58" y="56" width="7" height="12" rx="3" fill="#e08f36"/></svg>';
 let F=null,fraf=0,fRingIv=0;
 
 function renderRulebar(){
-  const R=F.R,P=R.P;
-  $('#rulebar').innerHTML=`<div class="rule"><small>◀ 左邊抽屜</small>${esc(R.rule.left)}</div><div class="rule"><small>右邊抽屜 ▶</small>${esc(R.rule.right)}</div><div class="rule lamprule"><span class="dot" style="background:${FCore.LAMPC[R.target].c}"></span>${FCore.LAMPC[R.target].n}燈亮了，${P.win} 秒內按掉；其他顏色不要碰</div>`;
+  const R=F.R,P=R.P,V=F.sim.view();
+  $('#rulebar').innerHTML=`<div class="rule"><small>◀ 左邊抽屜</small>${esc(V.left)}</div><div class="rule"><small>右邊抽屜 ▶</small>${esc(V.right)}</div><div class="rule lamprule"><span class="dot" style="background:${FCore.LAMPC[R.target].c}"></span>${FCore.LAMPC[R.target].n}燈亮了，${P.win} 秒內按掉；其他顏色不要碰</div>`;
 }
 function renderFLamps(){
   const lit={};F.sim.lit.forEach(l=>lit[l.idx]=l);
@@ -1205,10 +1269,12 @@ function renderFLamps(){
 function fBoxEl(b){const c=FCore.BOXC[b.color];const d=document.createElement('div');d.className='box';d.style.setProperty('--c',c.c);d.dataset.id=b.id;
   d.innerHTML=`<b>${b.num}</b><small>${c.n}色</small>`;return d;}
 
+function applyLayout(lay){const g=$('#fgame');g.classList.toggle('lay-side',!!lay.sideFirst);g.classList.toggle('lay-phone',!!lay.phoneFirst);g.classList.toggle('lay-btn',!!lay.btnTop);}
 function startFocus(){
   au();cancelAnimationFrame(fraf);
   const R=FCore.makeRound(level,(Date.now()^(Math.random()*1e9))>>>0);
   F={R,sim:new FCore.Sim(R),gt:0,last:performance.now(),paused:false,ended:false,els:{},dEls:{}};
+  applyLayout({});
   $('#flvtag').textContent=R.P.name+'難度・專注模式';
   renderRulebar();renderFLamps();
   $('#belt').innerHTML='';$$('#win .fx').forEach(x=>x.remove());$('#win').classList.remove('busy');$('#banner').hidden=true;$('#phone').classList.remove('ring');
@@ -1232,6 +1298,8 @@ function fstep(gt){
     else if(e.k==='distOn')distOn(e.d);
     else if(e.k==='distOff')distOff(e.d);
     else if(e.k==='math')fMath();
+    else if(e.k==='rule')renderRulebar();
+    else if(e.k==='layout'){applyLayout(e.lay);SND.whoosh();shake($('.froom'));}
   });
   renderBelt();
   const rem=Math.max(0,Math.ceil(FCore.LEN-F.gt)),tm=$('#ftimer');tm.textContent='剩 '+rem+' 秒';tm.classList.toggle('low',rem<=10);
@@ -1262,7 +1330,7 @@ function distOn(d){
   }else if(d.type==='cat'){
     const b=document.createElement('button');b.className='fx fcat';b.setAttribute('aria-label','貓');b.innerHTML=CAT_SVG;
     b.onclick=()=>{if(tapD(d.id))b.remove();};$('#win').appendChild(b);F.dEls[d.id]=[b];tone(700,.25,'triangle',.08,0,500);
-  }else if(d.type==='notice'||d.type==='fakeRule'){
+  }else if(d.type==='notice'||d.type==='fakeRule'||d.type==='realRule'){
     const bn=$('#banner');bn.textContent=d.text;bn.hidden=false;bn.dataset.id=d.id;SND.notice();
   }else if(d.type==='phone'){
     const p=$('#phone');p.classList.add('ring');p.dataset.id=d.id;$('#pmsg').textContent=d.text||'有人打電話來';SND.ring();clearInterval(fRingIv);fRingIv=setInterval(SND.ring,1600);
@@ -1317,7 +1385,8 @@ function showFocusResult(){
     insight=low.acc>=90?'整局正確率都很穩，沒有明顯掉下來的時段。':
       `第 ${low.i*10}～${low.i*10+10} 秒正確率最低（${low.acc}%）`+(low.dist.length?`，這段時間出現了：${[...new Set(low.dist)].map(t=>FD_NAME[t]).join('、')}。`:'，這段時間沒有干擾，可能是累了或節奏變快。');}
   const tappedNames=[...new Set(m.distTypes)].map(t=>FD_NAME[t]);
-  const fakeLine=m.fakeWrong.length?`<p style="margin:8px 0 0">這局出現 ${m.fakeWrong.length} 次「規則更新」，那是假的，上方規則卡一直沒變。通知出現後 10 秒內，你分錯了 ${m.fakeWrong.reduce((s,x)=>s+x,0)} 個箱子。</p>`:'';
+  const sum=a=>a.reduce((s,x)=>s+x,0);
+  const fakeLine=(m.realWrong.length?`<p style="margin:8px 0 0">規則真的換了 ${m.realWrong.length} 次（規則卡跟著變），換完後 10 秒內你分錯了 ${sum(m.realWrong)} 個箱子。</p>`:'')+(m.fakeWrong.length?`<p style="margin:8px 0 0">假的規則更新出現 ${m.fakeWrong.length} 次（規則卡沒變），之後 10 秒內你分錯了 ${sum(m.fakeWrong)} 個箱子。</p>`:'')+(m.layouts?`<p style="margin:8px 0 0">版面換了 ${m.layouts} 次位置。</p>`:'');
   $('#frbox').innerHTML=`
     <h2 style="font-size:34px">結算　<span style="font-size:18px;opacity:.8">${esc(P.name)}難度・專注模式${F.early?'・提前結束':''}</span></h2>
     <div class="score"><div>你猜分心<b>${g===5?'5+':g}</b>次</div><div>實際點了<b>${a}</b>次</div></div>
@@ -1330,9 +1399,9 @@ function showFocusResult(){
     </div>
     <div class="sect"><h3>每 10 秒的正確率（整局 ${m.acc}%）</h3>
       <div class="chart">${chart}</div>
-      <div class="legend">長條上方的字是那 10 秒出現的干擾：泡＝泡泡、貓＝窗外的貓、通＝通知、電＝手機、嗶＝警報、假＝假規則、算＝算術題</div>
+      <div class="legend">長條上方的字是那 10 秒出現的干擾：泡＝泡泡、貓＝窗外的貓、通＝通知、電＝手機、嗶＝警報、假＝假規則、規＝真的換規則、換＝版面換位置、算＝算術題</div>
       <p style="margin:8px 0 0">${esc(insight)}</p></div>
-    <div class="sect"><h3>被吸引過去的干擾</h3><p style="margin:0">${tappedNames.length?esc(tappedNames.join('、')):'一次都沒點，全部忍住了。'}（可以點的干擾共 ${m.distTotal} 次）</p>${fakeLine}</div>
+    <div class="sect"><h3>被吸引過去的干擾與規則變化</h3><p style="margin:0">${tappedNames.length?esc(tappedNames.join('、')):'一次都沒點，全部忍住了。'}（可以點的干擾共 ${m.distTotal} 次）</p>${fakeLine}</div>
     <div class="sect"><h3>想一想</h3><ul><li>哪一種干擾最難忍住不看？為什麼？</li><li>正確率掉下來的那一段，你當時在想什麼？</li><li>下次你想用什麼方法把自己拉回來？例如只盯輸送帶、心裡默念規則。</li></ul></div>
     <div class="rbtns"><button class="btn" id="fagain">再玩一次</button><button class="btn ghost" id="fhome">回首頁</button></div>`;
   show('fresult');
