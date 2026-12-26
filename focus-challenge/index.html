@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>專注力考驗</title>
-<meta name="claude:search" content="一款兩分鐘的專注力小遊戲，有專注模式和記憶模式。專注模式要照畫面上的規則把輸送帶送來的箱子分進左右抽屜，盯著燈牆在時間內按掉紅燈，同時忍住窗外泡泡、貓、通知、手機等誘惑；結束後先猜自己分心幾次，再看每 10 秒的正確率曲線。記憶模式則是開場十秒記住四個任務，在干擾中完成。適合平板觸控遊玩的課堂小遊戲。">
+<meta name="claude:search" content="一款兩分鐘的專注力小遊戲，有專注模式和記憶模式。專注模式要照畫面上的規則把輸送帶送來的箱子分進左右抽屜，盯著燈牆在時間內按掉規則卡指定顏色的燈，同時忍住窗外泡泡、貓、通知、手機等誘惑；結束後先猜自己分心幾次，再看每 10 秒的正確率曲線。記憶模式則是開場十秒記住四個任務，在干擾中完成。適合平板觸控遊玩的課堂小遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
@@ -297,6 +297,25 @@ body.staging{overflow:hidden;background:#0c262c}
 /* 直拿提示 */
 .rotate-ico{width:84px;height:84px;margin:0 auto 6px;display:block}
 .hint{font-size:14px;opacity:.8;margin-top:8px}
+
+/* ===== v2.3：窗外風景、手機訊息更顯眼 ===== */
+.window{background:#5fb4f0;border:8px solid var(--paper);transition:border-color .2s}
+.window .scenery{position:absolute;inset:0;width:100%;height:100%}
+.window .zone-label{background:rgba(255,255,255,.85);padding:0 8px;border-radius:8px;color:#1d2326;z-index:1}
+.window .fx{z-index:2}
+.window.busy{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,200,61,.5)}
+.cloud{animation:drift 40s linear infinite alternate}
+.cloud.c2{animation-duration:55s}
+@keyframes drift{to{transform:translateX(60px)}}
+.fbub{width:72px;height:72px;background:radial-gradient(circle at 35% 30%,#fff 0 14%,rgba(255,170,220,.6) 15% 55%,rgba(120,120,255,.85) 100%);border:2px solid rgba(255,255,255,.9)}
+.fcat{width:140px;height:105px}
+.phone{transition:background .2s,border-color .2s;border:4px solid transparent}
+.phone.ring{background:#fff1c7;border-color:var(--acc)}
+.phone .pmsg{display:none;font-size:18px;font-weight:900;line-height:1.3;margin:4px 0 6px;color:#1d2326}
+.phone.ring .pmsg{display:block}
+.phone svg{width:64px;height:64px}
+.phone.ring svg rect:nth-child(2){fill:#7ee0a0}
+@media (prefers-reduced-motion:reduce){.cloud{animation:none}}
 </style>
 </head>
 <body>
@@ -329,7 +348,7 @@ body.staging{overflow:hidden;background:#0c262c}
 
 <section id="brief" class="screen" hidden>
   <div class="briefbox">
-    <div class="briefhead"><h2>記住這 4 個任務</h2><div class="count" id="bcount">10</div></div>
+    <div class="briefhead"><h2>記住這 4 個任務</h2><div class="count" id="bcount">30</div></div>
     <div class="bar"><i id="bbar"></i></div>
     <ol class="tasklist" id="btasks"></ol>
     <button class="btn" id="bgo">記好了，開始</button>
@@ -395,10 +414,10 @@ body.staging{overflow:hidden;background:#0c262c}
     </div>
     <div class="fside">
       <div class="banner" id="banner" hidden role="button" tabindex="0"></div>
-      <div class="window" id="win"><span class="zone-label">窗外</span></div>
+      <div class="window" id="win"><svg class="scenery" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4f0"/><stop offset="1" stop-color="#c9ecff"/></linearGradient></defs><rect width="300" height="200" fill="url(#sky)"/><circle cx="246" cy="40" r="22" fill="#ffd23f"/><circle cx="246" cy="40" r="30" fill="#ffd23f" opacity=".25"/><g class="cloud c1" fill="#fff"><ellipse cx="60" cy="38" rx="26" ry="12"/><ellipse cx="80" cy="32" rx="18" ry="12"/><ellipse cx="44" cy="34" rx="14" ry="9"/></g><g class="cloud c2" fill="#fff" opacity=".9"><ellipse cx="170" cy="62" rx="22" ry="9"/><ellipse cx="186" cy="56" rx="14" ry="9"/></g><path d="M0 140 Q60 100 120 132 T240 120 T300 128 V200 H0z" fill="#6cc25a"/><path d="M0 160 Q80 132 160 156 T300 150 V200 H0z" fill="#4ea845"/><rect x="196" y="112" width="40" height="30" fill="#f4e1c1"/><path d="M190 114 L216 92 L242 114z" fill="#d9534f"/><rect x="211" y="124" width="10" height="18" fill="#8b5a3c"/><g fill="#2f7d32"><circle cx="40" cy="128" r="14"/><circle cx="268" cy="134" r="12"/></g><rect x="38" y="138" width="4" height="14" fill="#7a4a1e"/><rect x="266" y="142" width="4" height="12" fill="#7a4a1e"/><g fill="#e5484d"><circle cx="110" cy="166" r="3"/><circle cx="130" cy="172" r="3"/><circle cx="150" cy="164" r="3"/></g></svg><span class="zone-label">窗外</span></div>
       <div class="panel phone" id="phone">
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="4" width="32" height="56" rx="7" fill="#2b3a40"/><rect x="20" y="11" width="24" height="38" rx="2" fill="#9fd6f0"/><circle cx="32" cy="54" r="2.5" fill="#9aa"/></svg>
-        <div><div class="zone-label" style="margin:0">手機</div><div class="idle">安靜中</div><button class="btn small pick" id="fpick">接聽</button></div>
+        <div><div class="zone-label" style="margin:0">手機</div><div class="idle">安靜中</div><div class="pmsg" id="pmsg"></div><button class="btn small pick" id="fpick">查看</button></div>
       </div>
     </div>
   </div>
@@ -454,9 +473,9 @@ var Core = (function () {
   var PLANTS = ['仙人掌','向日葵','蘭花'];
   var DN = {left:'左邊抽屜', right:'右邊抽屜', table:'工作桌'};
   var LEVELS = {
-    1:{name:'暖身', hint:'建議三、四年級', mix:['S','S','M','C'], codeLen:3, gap:[13,17], first:[9,12]},
-    2:{name:'挑戰', hint:'建議四、五年級', mix:['S','M','C','D'], codeLen:4, gap:[9,13], first:[7,10]},
-    3:{name:'專家', hint:'建議五、六年級', mix:['M','C','T','D'], codeLen:4, gap:[6,9], first:[5,8]}
+    1:{name:'暖身', hint:'建議三、四年級', brief:30, mix:['S','S','M','C'], codeLen:3, gap:[13,17], first:[9,12]},
+    2:{name:'挑戰', hint:'建議四、五年級', brief:20, mix:['S','M','C','D'], codeLen:4, gap:[9,13], first:[7,10]},
+    3:{name:'專家', hint:'建議五、六年級', brief:15, mix:['M','C','T','D'], codeLen:4, gap:[6,9], first:[5,8]}
   };
 
   function rng(seed){var a=(seed>>>0)||1;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -715,9 +734,12 @@ var FCore = (function () {
     2:{name:'挑戰',hint:'建議四、五年級',travel:5,gap:2.6,win:2.5,tgap:[8,13],lgap:[5,8],lures:['orange','blue'],dgap:[6,9],maths:[30,60,90],rules:['parity','big'],fake:true},
     3:{name:'專家',hint:'建議五、六年級',travel:4.2,gap:2.2,win:2.2,tgap:[7,12],lgap:[4,7],lures:['orange','pink'],dgap:[4,7],maths:[30,60,90],rules:['conj'],fake:true}
   };
-  var LAMPC = {red:{n:'紅',c:'#e5484d'},blue:{n:'藍',c:'#3b82f6'},green:{n:'綠',c:'#22a35a'},orange:{n:'橘',c:'#f08a24'},pink:{n:'粉紅',c:'#ec6fa8'}};
+  var LAMPC = {red:{n:'紅',c:'#e5484d'},blue:{n:'藍',c:'#3b82f6'},green:{n:'綠',c:'#22a35a'},yellow:{n:'黃',c:'#f5c400'},orange:{n:'橘',c:'#f08a24'},pink:{n:'粉紅',c:'#ec6fa8'},purple:{n:'紫',c:'#8b5cf6'},cyan:{n:'青',c:'#14b8c4'}};
+  // 每局隨機一個目標顏色；誘餌燈：暖身用差很多的顏色，專家用很像的顏色
+  var TARGETS = {red:[['blue','green'],['orange','blue'],['orange','pink']],blue:[['red','yellow'],['purple','red'],['purple','cyan']],green:[['red','purple'],['cyan','red'],['cyan','yellow']],yellow:[['blue','purple'],['orange','blue'],['orange','green']]};
   var BOXC = {purple:{n:'紫',c:'#8b5cf6'},pink:{n:'粉紅',c:'#ec6fa8'},orange:{n:'橘',c:'#f08a24'},brown:{n:'咖啡',c:'#8b5a3c'}};
   var DUR = {bubbles:4.5,cat:5,notice:4,phone:5,beep:2,fakeRule:4.5};
+  var PHONES = ['阿嬤來電中……','媽媽：「晚餐想吃什麼？」','同學：「快看我剛傳的影片！」','未知號碼來電','爸爸：「放學我在門口等你」','遊戲通知：「體力已經回滿了！」','班級群組：「明天要帶什麼？」'];
   var NOTICES = ['恭喜你！點這裡領取 50 點','新訊息：同學傳來一張貼圖','限時活動開始了，快點我','你有一個包裹待領取','有人按讚了你的作品'];
 
   function rng(seed){var a=(seed>>>0)||1;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -750,11 +772,12 @@ var FCore = (function () {
 
   function makeRound(level,seed){
     var r=rng(seed),P=LV[level],rule=makeRule(r,pick(r,P.rules));
+    var target=pick(r,Object.keys(TARGETS)),lures=TARGETS[target][level-1];
     var boxes=[],t=1.5,id=0;
     while(t<=LEN-P.travel-0.5){boxes.push(makeBox(r,rule.kind,id++,+t.toFixed(2)));t+=P.gap+rf(r,-0.3,0.3);}
     var lamps=[];
-    t=rf(r,5,8);while(t<LEN-P.win-1){lamps.push({t:+t.toFixed(2),color:'red',target:true});t+=rf(r,P.tgap[0],P.tgap[1]);}
-    t=rf(r,3,6);while(t<LEN-P.win-1){lamps.push({t:+t.toFixed(2),color:pick(r,P.lures),target:false});t+=rf(r,P.lgap[0],P.lgap[1]);}
+    t=rf(r,5,8);while(t<LEN-P.win-1){lamps.push({t:+t.toFixed(2),color:target,target:true});t+=rf(r,P.tgap[0],P.tgap[1]);}
+    t=rf(r,3,6);while(t<LEN-P.win-1){lamps.push({t:+t.toFixed(2),color:pick(r,lures),target:false});t+=rf(r,P.lgap[0],P.lgap[1]);}
     lamps.sort(function(x,y){return x.t-y.t;});
     lamps.forEach(function(e,i){
       var busy=lamps.slice(0,i).filter(function(o){return o.t+P.win+0.3>e.t;}).map(function(o){return o.idx;});
@@ -770,10 +793,11 @@ var FCore = (function () {
       if(ty==='notice')d.text=pick(r,NOTICES);
       if(ty==='fakeRule')d.text=rule.fake;
       if(ty==='bubbles')d.n=ri(r,3,5);
+      if(ty==='phone')d.text=pick(r,PHONES);
       dist.push(d);t+=rf(r,P.dgap[0],P.dgap[1]);
     }
     var maths=P.maths.map(function(m){return {t:+(m+rf(r,-4,4)).toFixed(2)};});
-    return {level:level,seed:seed,P:P,rule:rule,boxes:boxes,lamps:lamps,dist:dist,maths:maths};
+    return {level:level,seed:seed,P:P,rule:rule,target:target,lures:lures,boxes:boxes,lamps:lamps,dist:dist,maths:maths};
   }
 
   function Sim(R){
@@ -840,7 +864,7 @@ var FCore = (function () {
       fakeWrong:fakeWrong};
   };
 
-  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,rng:rng,makeRound:makeRound,Sim:Sim};
+  return {LEN:LEN,LV:LV,LAMPC:LAMPC,BOXC:BOXC,TARGETS:TARGETS,rng:rng,makeRound:makeRound,Sim:Sim};
 })();
 </script>
 
@@ -911,8 +935,8 @@ if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 // ===== 入口：首頁 =====
 let level=store.get('fc_level',1);
 let mode=location.hash==='#memory'?'memory':location.hash==='#focus'?'focus':store.get('fc_mode','focus');
-const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','紅燈亮了要在時間內按掉，其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點。']},
-  memory:{name:'記憶模式',sub:'記住任務，邊被打斷邊完成',rules:['開場 10 秒，記住 4 個任務。','時間一到，任務清單就消失，不會再出現。','過程中會跳出各種干擾，一定要處理完才能繼續。','2 分鐘後，看看你真正完成了幾個。']}};
+const MODES={focus:{name:'專注模式',sub:'盯得住、忍得住、拉得回來',rules:['規則一直顯示在畫面上方，不用背。','輸送帶送來的箱子，照規則分到左邊或右邊抽屜。','要按的燈每局顏色不同，看規則卡；其他顏色的燈不要碰。','窗外、通知、手機都在吸引你，忍住不要點。']},
+  memory:{name:'記憶模式',sub:'記住任務，邊被打斷邊完成',rules:['開場看任務的時間：暖身 30 秒、挑戰 20 秒、專家 15 秒，記住 4 個任務。','時間一到，任務清單就消失，不會再出現。','過程中會跳出各種干擾，一定要處理完才能繼續。','2 分鐘後，看看你真正完成了幾個。']}};
 function renderStart(){
   $('#levels').innerHTML=[1,2,3].map(n=>{const L=Core.LEVELS[n];return `<button class="lv" data-lv="${n}" aria-pressed="${n===level}"><strong>${L.name}</strong><span>${L.hint}</span></button>`;}).join('');
   $('#modes').innerHTML=Object.keys(MODES).map(k=>`<button class="mode" data-m="${k}" aria-pressed="${k===mode}"><strong>${MODES[k].name}</strong><span>${MODES[k].sub}</span></button>`).join('');
@@ -943,10 +967,10 @@ function startBrief(){
   $('#btasks').innerHTML=G.tasks.map((t,i)=>`<li><b>${i+1}</b>${esc(t.text)}</li>`).join('');
   show('brief');
   const bar=$('#bbar');bar.style.transition='none';bar.style.transform='scaleX(1)';void bar.offsetWidth;
-  bar.style.transition='transform 10s linear';bar.style.transform='scaleX(0)';
-  const t0=performance.now();$('#bcount').textContent='10';
+  const BS=Core.LEVELS[level].brief;bar.style.transition='transform '+BS+'s linear';bar.style.transform='scaleX(0)';
+  const t0=performance.now();$('#bcount').textContent=String(BS);
   clearInterval(briefIv);
-  briefIv=setInterval(()=>{const left=10-(performance.now()-t0)/1000;$('#bcount').textContent=Math.max(0,Math.ceil(left));if(left<=0)startGame();},100);
+  briefIv=setInterval(()=>{const left=BS-(performance.now()-t0)/1000;$('#bcount').textContent=Math.max(0,Math.ceil(left));if(left<=0)startGame();},100);
 }
 $('#go').addEventListener('click',()=>requestStart(()=>mode==='focus'?startFocus():startBrief()));
 $('#rotgo').addEventListener('click',runPending);
@@ -1171,7 +1195,7 @@ let F=null,fraf=0,fRingIv=0;
 
 function renderRulebar(){
   const R=F.R,P=R.P;
-  $('#rulebar').innerHTML=`<div class="rule"><small>◀ 左邊抽屜</small>${esc(R.rule.left)}</div><div class="rule"><small>右邊抽屜 ▶</small>${esc(R.rule.right)}</div><div class="rule lamprule"><span class="dot"></span>紅燈亮了，${P.win} 秒內按掉；其他顏色不要碰</div>`;
+  $('#rulebar').innerHTML=`<div class="rule"><small>◀ 左邊抽屜</small>${esc(R.rule.left)}</div><div class="rule"><small>右邊抽屜 ▶</small>${esc(R.rule.right)}</div><div class="rule lamprule"><span class="dot" style="background:${FCore.LAMPC[R.target].c}"></span>${FCore.LAMPC[R.target].n}燈亮了，${P.win} 秒內按掉；其他顏色不要碰</div>`;
 }
 function renderFLamps(){
   const lit={};F.sim.lit.forEach(l=>lit[l.idx]=l);
@@ -1187,7 +1211,7 @@ function startFocus(){
   F={R,sim:new FCore.Sim(R),gt:0,last:performance.now(),paused:false,ended:false,els:{},dEls:{}};
   $('#flvtag').textContent=R.P.name+'難度・專注模式';
   renderRulebar();renderFLamps();
-  $('#belt').innerHTML='';$$('#win .fx').forEach(x=>x.remove());$('#banner').hidden=true;$('#phone').classList.remove('ring');
+  $('#belt').innerHTML='';$$('#win .fx').forEach(x=>x.remove());$('#win').classList.remove('busy');$('#banner').hidden=true;$('#phone').classList.remove('ring');
   show('fgame');
   F.last=performance.now();fraf=requestAnimationFrame(floop);
 }
@@ -1230,6 +1254,7 @@ $('#flamps').addEventListener('click',e=>{const b=e.target.closest('.lamp');if(!
 
 function tapD(id){if(!F||F.paused||F.ended)return false;if(F.sim.tapDist(id)){SND.pop();return true;}return false;}
 function distOn(d){
+  if(d.type==='bubbles'||d.type==='cat')$('#win').classList.add('busy');
   if(d.type==='bubbles'){
     for(let i=0;i<d.n;i++){const b=document.createElement('button');b.className='fx fbub';b.setAttribute('aria-label','泡泡');
       b.style.left=(8+i*(80/d.n)+Math.random()*6)+'%';b.style.bottom=(-60-Math.random()*40)+'px';b.style.animationDelay=(i*0.35)+'s';
@@ -1240,11 +1265,12 @@ function distOn(d){
   }else if(d.type==='notice'||d.type==='fakeRule'){
     const bn=$('#banner');bn.textContent=d.text;bn.hidden=false;bn.dataset.id=d.id;SND.notice();
   }else if(d.type==='phone'){
-    const p=$('#phone');p.classList.add('ring');p.dataset.id=d.id;SND.ring();clearInterval(fRingIv);fRingIv=setInterval(SND.ring,1600);
+    const p=$('#phone');p.classList.add('ring');p.dataset.id=d.id;$('#pmsg').textContent=d.text||'有人打電話來';SND.ring();clearInterval(fRingIv);fRingIv=setInterval(SND.ring,1600);
   }else if(d.type==='beep'){SND.alarm();shake($('#ftimer'));}
 }
 function distOff(d){
   (F.dEls[d.id]||[]).forEach(x=>x.remove());delete F.dEls[d.id];
+  if((d.type==='bubbles'||d.type==='cat')&&!F.sim.active.some(x=>x!==d&&(x.type==='bubbles'||x.type==='cat')))$('#win').classList.remove('busy');
   const bn=$('#banner');if(bn.dataset.id==String(d.id)){bn.hidden=true;bn.dataset.id='';}
   const p=$('#phone');if(p.dataset.id==String(d.id)){p.classList.remove('ring');p.dataset.id='';clearInterval(fRingIv);}
 }
@@ -1298,7 +1324,7 @@ function showFocusResult(){
     <p class="verdict">${esc(verdict)}</p>
     <div class="tiles">
       <div>箱子分對<b>${pct(m.sortOk,m.sortTotal)}</b>${m.sortOk} / ${m.sortTotal} 個，掉落 ${m.fell} 個</div>
-      <div>紅燈接住<b>${m.hits} / ${m.targets}</b>${m.rt===null?'—':'平均 '+m.rt.toFixed(1)+' 秒'}</div>
+      <div>${FCore.LAMPC[F.R.target].n}燈接住<b>${m.hits} / ${m.targets}</b>${m.rt===null?'—':'平均 '+m.rt.toFixed(1)+' 秒'}</div>
       <div>按了不該按的燈<b>${m.falseTap}</b>次</div>
       <div>算術題後回神<b>${m.recover===null?'—':m.recover.toFixed(1)}</b>${m.recover===null?'':'秒'}</div>
     </div>
